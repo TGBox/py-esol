@@ -2,7 +2,7 @@
 
 All notable changes to `py-esol` are documented in this file.
 
-## Unreleased (`overhaul` branch — Internationalization & Codebase Modernization)
+## [1.2.0] - 2026-12-10 (Internationalization & Codebase Modernization)
 
 ### Changed
 
