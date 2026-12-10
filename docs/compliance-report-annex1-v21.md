@@ -6,9 +6,43 @@
 
 # Part 1: Compliance Audit Against Technical Annex 1 (TP5 V21)
 
-Basis: *Technische Anlage 1 zu den Richtlinien des GKV-Spitzenverbandes nach § 302 SGB V* (effective 01.10.2025, Version 21).
+Basis: *Technische Anlage 1 zu den Richtlinien nach § 302 SGB V*, GKV-Spitzenverband, Version 21, dated 2025-02-17, effective 2025-10-01, 176 pages (`Anlage_1_TP5_V21_20250217.pdf`).
 
-Additional automated cross-checks ensure that none of the tightened rules trigger false positives on valid real-world datasets (skipped in CI where private datasets are excluded).
+Audit date: 2026-09-08.
+
+---
+
+## 1. Methodology and Coverage
+
+The annex was not compared by reading alone. Its segment tables were extracted into structured data and compared field by field against `schema/schema.py` (now `src/py_esol/schema/schema.py`). The reason is reliability: with 57 segments of up to 18 fields each, a human reviewer reliably misses something, a table column does not.
+
+The extraction scripts (`parse_anlage.py`, `diff_schema.py`) still live outside the repository (see Section 6), so the comparison can be repeated when Version 22 is published.
+
+| Annex Chapter | Content | Check |
+|---|---|---|
+| 5.1 | General rules, control characters, length counting | Read manually, paragraphs (1)–(11) |
+| 5.2 / 5.3 | File structure and presentation, invoice kinds 1–3 | Read manually |
+| 5.4 | File layout `UNB`/`UNH`/`UNT`/`UNZ` | Compared automatically |
+| 5.5.2 | `SLGA` (`FKT`, `REC`, `UST`, `SKO`, `GES`, `NAM`) | Compared automatically |
+| 5.5.3.1 | `SLLA` base segments (`FKT`, `REC`, `INV`, `URI`, `NAD`, `IMG`, `EVO`) | Compared automatically |
+| 5.5.3.3 | `SLLA` sector `B` *Heilmittel* (`EHE`, `TXT`, `MWS`, `ZHE`, `DIA`, `SKZ`, `BES`, `GZF`) | Compared automatically |
+| 6 | Error procedure, validation levels 1–4 | Read manually |
+| 7 | Correction procedure, `VKZ` 02/03/04/10 | Read manually |
+| 5.5.3.2, 5.5.3.4 – 5.5.3.13 | Service sectors `A`, `C`–`S` | **Not completed**, see Section 5 |
+
+---
+
+## 2. Result of the Field Descriptions
+
+**25 segments, 0 deviations.**
+
+For every field the audit compared the number of digits, decimal places, field type (`AN`/`N`), and field kind (mandatory `M` / conditional `K`). Across `UNB`, `UNH`, `UNT`, `UNZ`, `FKT`, `REC`, `UST`, `SKO`, `GES`, `NAM`, `INV`, `URI`, `NAD`, `IMG`, `EVO`, `EHE`, `TXT`, `MWS`, `ZHE`, `DIA`, `SKZ`, `BES`, and `GZF`, the schema matches the annex in every single field, including the composite fields (`EHE.Leistungserbringergruppe`, `REC.Rechnungsnummer`, `UNH.Nachrichtenkennung`, `UNB.Datum/Uhrzeit`) and the deprecated field `ZHE.Behandlungsbeginn`.
+
+The field descriptions are therefore the most reliable part of the program. All findings concern the validation rules, not the schema.
+
+`tests/test_annex1_compliance.py` (originally `tests/test_anlage1_konformitaet.py`) transcribes the annex tables for `ZHE`, `BES`, and `GZF` and pins the comparison so it cannot regress unnoticed.
+
+The tests run on `tests/fixtures/valid_esol_smoke` and change exactly one spot per test. The first version used `testdata/in/ESOL0001`, which worked locally but not in CI: `testdata/` contains real billing files and is not part of the repository. Where that directory exists, an additional cross-check per test file confirms that none of the tightened rules fires on real data; in CI it is skipped.
 
 ---
 
@@ -155,13 +189,42 @@ Covered in Part 2 § 2.5 via Warning Rule **1.3.9.15**.
 - **Level 4** (Section 6.4): Annex 1 defines no cross-insurer mandatory Level 4 rules.
 - **Chapters 1–4**: Transport & encryption layer outside EDIFACT payload inspection.
 
+The 62 automated differences in sectors `A` and `C`–`S` were **not verified manually**, unlike chapters 5.4, 5.5.2, 5.5.3.1, and 5.5.3.3, so some of them may be artifacts of the table extraction. They are therefore not reported as findings. Annex 3 key values were only checked as references in Part 1 and are audited in Part 2.
+
+---
+
+## 6. Changed Files (Part 1)
+
+Paths in parentheses are the current locations after the `src/py_esol/` migration.
+
+| File | Change |
+|---|---|
+| `validation_context.py` (`core/context.py`) | Parameter order of `create_validation_error`, the core of the fix |
+| `rules/level2/segment_order_rule.py` | New rule 1.2.1.6 (segment occurrence) |
+| `rules/level2/field_presence_rule.py` | New rule 1.2.2.8 (surplus fields) |
+| `rules/level2/field_length_rule.py` | Minimum length check |
+| `rules/level3/gzf_content_rule.py` | 1.3.12.3 only fires for co-payment indicator `"0"` |
+| `schema/schema.py` | `minLen: 22` for `EVO.eVO-ID` |
+| `tools/generate_correction.py` (`core/correction.py`) | Indicator `"1"` no longer excludes records; `"1"`/`"5"` are preserved |
+| `tests/test_anlage1_konformitaet.py` (`tests/test_annex1_compliance.py`) | **New**, 18 tests against the annex |
+| `tests/test_vk02_correction.py` | Tests for indicator `"1"` updated; two incomplete templates completed |
+| `tests/test_generate_correction.py` | One indicator test updated |
+
+Test run at the time: **318 passed, 0 failed** (6 skipped).
+
+Recommendation: move the annex extraction scripts into the repository (for example under `src/py_esol/tools/annex1/`). With them, the next version change of the Technical Annex is a matter of minutes instead of a day.
+
 ---
 
 # Part 2: Compliance Audit Against Annex 3 (Code Lists)
 
 Basis: *Schlüsselverzeichnisse — Anlage 3 zu den Richtlinien nach § 302 SGB V*, GKV-Spitzenverband, Version 21 (dated 2025-09-19, effective 2025-10-01, 58 pages).
 
-## 1. Coverage Matrix
+Annex 1 refers to Annex 3 for every key value, so Part 1 could only record those references, not check them. Part 2 closes that gap.
+
+## 1. Methodology and Coverage Matrix
+
+First, the fields of the segments processed by `py-esol` that refer to a section of Annex 3 were extracted automatically from Annex 1. Exactly those sections were then read and compared with the code lists and the validation rules.
 
 | Section | Key | Usage | Outcome |
 |---|---|---|---|
@@ -182,7 +245,7 @@ Basis: *Schlüsselverzeichnisse — Anlage 3 zu den Richtlinien nach § 302 SGB 
 | 8.5 | Country Codes | `NAD` | Points to external DEÜV Annex 8 document |
 | 8.6 | Quantity Units | *(other sectors)* | Populated list |
 
-Sections 8.1.10, 8.1.13, 8.1.15, 8.1.16, 8.1.19, 8.2.2–8.2.14, 8.3, and 8.4 apply to other sectors (medical aids, midwifery, intensive care); 8.1.1 and 8.1.8 are deprecated.
+Not covered because they apply to other sectors: 8.1.10 (medical aids), 8.1.13 (co-payment kind, medical aids), 8.1.15 (place of use, medical aids), 8.1.16 (child's date of birth, midwifery), 8.1.19 (substitute employee number, intensive care), 8.2.2–8.2.14, 8.3, and 8.4. Also not covered: 8.1.1 (insured status on the health insurance card, unused since 2014-10-01) and 8.1.8 (dropped as of TA 3 Version 16).
 
 ---
 
@@ -223,7 +286,7 @@ Expanded `data/codelisten.json` across `verordnungsart`, `verordnungsbesonderhei
 - **1.3.8.7**: `EHE.Abrechnungscode` must match `UNB.Leistungsbereich` per 8.1.14 (`21`–`29`, `71`–`74` for sector `B`).
 - **1.3.8.8**: Assigned tariff area check on digits 1–2 of `EHE.Tarifkennzeichen` (flagging unassigned ranges `26`–`49` / `76`–`89`).
 - **1.3.13.8**: `GES.Status` key validation per 8.1.6.
-- **1.3.14.1 – 1.3.14.4**: Full `SKZ` approval segment content checks (`rules/level3/skz_content_rule.py`) including `B2` sector alignment.
+- **1.3.14.1 – 1.3.14.4**: Full `SKZ` approval segment content checks (`rules/level3/skz_content_rule.py`): approval indicator, approval date, and approval kind against 8.1.17, including the check that its first character matches the service sector. For *Heilmittel* only **`B2`** is assigned; `B1` is listed as unassigned. None of the 53 real-world files contains an `SKZ` segment, so the rule only fires once a cost approval is transmitted.
 
 ---
 
@@ -231,7 +294,28 @@ Expanded `data/codelisten.json` across `verordnungsart`, `verordnungsbesonderhei
 
 Carried forward to [docs/roadmap.md](roadmap.md):
 
-1. Plain-text lookup for `ZHE` therapy frequency (`1`–`9`), left unlabelled in Annex 3.
-2. External country codes (Annex 8 to DEÜV).
-3. Service-sector `VKZ` filtering (`10` physiotherapy vs. empty `ZHE.Heilmittel-Bereich` handling).
-4. Optional support-hotline payer-response inspection using Annex 3 Section 8.1.9 (*Schlüssel Prüfvermerk*: `01`–`05`).
+1. **Therapy frequency (`ZHE`, field 17).** Annex 3 has no key for it. Annex 1 only says how the value is formed: for a frequency range the highest value (`"1-3"` → `3`), and `"0"` for podiatry, nutritional therapy, or prescriptions without a frequency. What `1` to `9` mean in plain text is not defined there, so the list stays empty and the UI shows "no plain text stored" until the meaning is confirmed.
+2. **Country codes (8.5).** The annex refers to *Anlage 8 zum Gemeinsamen Rundschreiben DEÜV* on gkv-datenaustausch.de, which is where the country files come from.
+3. **Processing indicators per service sector (Part 1, § 4.3).** Annex 3 Section 8.1.7 explicitly refers back: "The applicability of the key values (except '01') follows from the table in Annex 1, Section 7.1." Observation: in all 140 `ZHE` segments of the real-world files, the field `Heilmittel-Bereich` contains `"1"` (physiotherapy). `VKZ 10` is therefore valid for those files, and a check is feasible once the behavior for an empty field is agreed.
+4. **Audit remark key (8.1.9, *Schlüssel Prüfvermerk*).** Applies to the payer's response to the provider (`01` paid, `02` rejected, `03` corrected, `04` reduced, `05` under review), not to the billing file. As a code list it would help the support hotline when reading payer responses.
+
+## 4. Changed Files (Part 2)
+
+| File | Change |
+|---|---|
+| `data/codelisten.json` | Seven lists filled or corrected, sources documented per list |
+| `codelisten.py` (`core/code_lists.py`) | `special_tariff_area()` (then `sondertarif_bereich()`): ranges of digits 3–5 per 8.1.5.2 |
+| `verordnung.py` (`core/prescription.py`) | Special tariff text now derived from these ranges |
+| `rules/level3/content_helper.py` | `summary_status()` (then `summenstatus()`) per 8.1.6 |
+| `rules/level3/zhe_content_rule.py` | Co-payment `0`–`5`, prescription kind against 8.1.12, three new checks, warning for `Behandlungsbeginn` |
+| `rules/level3/ehe_content_rule.py` | Item number exactly 5 digits, billing code against 8.1.14, tariff area against 8.1.5.2 |
+| `rules/level3/inv_content_rule.py` | Receipt information `0`–`2` |
+| `rules/level3/ges_content_rule.py` | Summary status per 8.1.6, reconciliation per status row (1.3.13.7), key check (1.3.13.8) |
+| `rules/level3/skz_content_rule.py` | **New**, content checks for the `SKZ` segment |
+| `esol_validator.py` (`core/validator.py`) | `SKZ` rule registered |
+| `tools/generate_correction.py` (`core/correction.py`) | Summary status derived from the insured status instead of the original's `GES` rows |
+| `tests/test_anlage3_schluessel.py` (`tests/test_annex3_keys.py`) | **New**, 19 tests against the code lists |
+| `tests/anlage_basis.py` (`tests/annex_base.py`) | **New**, shared helpers of both audit test modules |
+| `tests/test_verordnung.py` (`tests/test_prescription.py`) | Tests adapted to the filled lists |
+
+Test run at the time: **318 passed, 0 failed** (6 skipped). All 53 files in `testdata/in/` still reported exactly the same 7 errors as before the audit (1.2.3.1 in `ESOL0167`, `ESOL0305`, `ESOL0325`), so none of the new checks produced a false positive on real data.
