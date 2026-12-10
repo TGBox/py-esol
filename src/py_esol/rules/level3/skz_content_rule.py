@@ -90,9 +90,9 @@ class SkzContentRule(RuleInterface):
                     3,
                     "1.3.14.1",
                     tr(
-                        'SKZ (block {block_idx}): Approval indicator "{kennzeichen}" '
+                        'SKZ (block {block_idx}): Approval indicator "{indicator}" '
                         "exceeds 20 characters."
-                    ).format(block_idx=block_idx, kennzeichen=indicator),
+                    ).format(block_idx=block_idx, indicator=indicator),
                     "SKZ",
                     seg_index,
                 )
@@ -105,9 +105,9 @@ class SkzContentRule(RuleInterface):
                     3,
                     "1.3.14.2",
                     tr(
-                        'SKZ (block {block_idx}): Approval date "{datum}" '
+                        'SKZ (block {block_idx}): Approval date "{date_value}" '
                         "is not a valid date (YYYYMMDD expected)."
-                    ).format(block_idx=block_idx, datum=approval_date),
+                    ).format(block_idx=block_idx, date_value=approval_date),
                     "SKZ",
                     seg_index,
                 )
@@ -117,8 +117,8 @@ class SkzContentRule(RuleInterface):
                 ValidationError.warning(
                     3,
                     "1.3.14.2",
-                    tr('SKZ (block {block_idx}): Approval date "{datum}" is in the future.').format(
-                        block_idx=block_idx, datum=approval_date
+                    tr('SKZ (block {block_idx}): Approval date "{date_value}" is in the future.').format(
+                        block_idx=block_idx, date_value=approval_date
                     ),
                     "SKZ",
                     seg_index,
@@ -168,13 +168,13 @@ class SkzContentRule(RuleInterface):
                     "1.3.14.4",
                     tr(
                         'SKZ (block {block_idx}): Approval type "{art}" belongs to '
-                        "service area '{v2}', but the file states '{leistungsbereich}' "
+                        "service area '{v2}', but the file states '{service_sector}' "
                         "in the UNB segment."
                     ).format(
                         block_idx=block_idx,
                         art=approval_type,
                         v2=approval_type[0],
-                        leistungsbereich=service_area,
+                        service_sector=service_area,
                     ),
                     "SKZ",
                     seg_index,

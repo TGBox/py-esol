@@ -57,9 +57,9 @@ class UntContentRule(RuleInterface):
                                 3,
                                 "1.3.UNT.1",
                                 tr(
-                                    "UNT: 'Number of units' (\"{anzahl_einheiten}\") must be "
+                                    "UNT: 'Number of units' (\"{count_units}\") must be "
                                     "exactly 6 numeric digits (with leading zeros)."
-                                ).format(anzahl_einheiten=unit_count),
+                                ).format(count_units=unit_count),
                                 "UNT",
                                 seg_index,
                             )
@@ -75,10 +75,10 @@ class UntContentRule(RuleInterface):
                                     3,
                                     "1.3.UNT.1",
                                     tr(
-                                        "UNT: Stated number of units ({anzahl_einheiten}) does not "
+                                        "UNT: Stated number of units ({count_units}) does not "
                                         "match the actual segment count ({actual_segment_count})."
                                     ).format(
-                                        anzahl_einheiten=unit_count,
+                                        count_units=unit_count,
                                         actual_segment_count=actual_segment_count,
                                     ),
                                     "UNT",

@@ -79,13 +79,13 @@ class FieldPresenceRule(RuleInterface):
                     "1.2.2.8",
                     tr(
                         "{tag} segment at position {seg_index}: {n_fields} fields, "
-                        "Technical Annex 1 provides for {erwartet}. Surplus: {liste}."
+                        "Technical Annex 1 provides for {expected}. Surplus: {listing}."
                     ).format(
                         tag=tag,
                         seg_index=seg_index,
                         n_fields=len(fields),
-                        erwartet=expected_count,
-                        liste=", ".join(f'"{f}"' for f in extra_fields),
+                        expected=expected_count,
+                        listing=", ".join(f'"{f}"' for f in extra_fields),
                     ),
                     tag,
                     seg_index,

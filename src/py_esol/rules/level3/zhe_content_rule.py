@@ -98,9 +98,9 @@ class ZheContentRule(RuleInterface):
                     3,
                     "1.3.9.3",
                     tr(
-                        'ZHE (block {block_idx}): Prescription date "{verordnungs_datum}" '
+                        'ZHE (block {block_idx}): Prescription date "{prescription_date}" '
                         "is not a valid date."
-                    ).format(block_idx=block_idx, verordnungs_datum=prescription_date),
+                    ).format(block_idx=block_idx, prescription_date=prescription_date),
                     "ZHE",
                     seg_index,
                 )
@@ -131,9 +131,9 @@ class ZheContentRule(RuleInterface):
                         3,
                         "1.3.9.5",
                         tr(
-                            'ZHE (block {block_idx}): Diagnosis group "{diag_gruppe}" '
+                            'ZHE (block {block_idx}): Diagnosis group "{diag_group}" '
                             "exceeds 4 characters."
-                        ).format(block_idx=block_idx, diag_gruppe=diag_group),
+                        ).format(block_idx=block_idx, diag_group=diag_group),
                         "ZHE",
                         seg_index,
                     )
@@ -144,9 +144,9 @@ class ZheContentRule(RuleInterface):
                         3,
                         "1.3.9.5",
                         tr(
-                            'ZHE (block {block_idx}): Diagnosis group "{diag_gruppe}" '
+                            'ZHE (block {block_idx}): Diagnosis group "{diag_group}" '
                             "may only contain digits and letters (no umlauts, no spaces)."
-                        ).format(block_idx=block_idx, diag_gruppe=diag_group),
+                        ).format(block_idx=block_idx, diag_group=diag_group),
                         "ZHE",
                         seg_index,
                     )
@@ -160,9 +160,9 @@ class ZheContentRule(RuleInterface):
                     3,
                     "1.3.9.6",
                     tr(
-                        'ZHE (block {block_idx}): Prescription type "{verordnungsart}" '
+                        'ZHE (block {block_idx}): Prescription type "{prescription_type}" '
                         "must be 2 numeric digits."
-                    ).format(block_idx=block_idx, verordnungsart=prescription_type),
+                    ).format(block_idx=block_idx, prescription_type=prescription_type),
                     "ZHE",
                     seg_index,
                 )
@@ -173,12 +173,12 @@ class ZheContentRule(RuleInterface):
                     3,
                     "1.3.9.6",
                     tr(
-                        'ZHE (block {block_idx}): Prescription type "{verordnungsart}" is not '
-                        "a key value according to Annex 3 section 8.1.12. Permitted: {liste}."
+                        'ZHE (block {block_idx}): Prescription type "{prescription_type}" is not '
+                        "a key value according to Annex 3 section 8.1.12. Permitted: {listing}."
                     ).format(
                         block_idx=block_idx,
-                        verordnungsart=prescription_type,
-                        liste=", ".join(self.VALID_PRESCRIPTION_TYPE),
+                        prescription_type=prescription_type,
+                        listing=", ".join(self.VALID_PRESCRIPTION_TYPE),
                     ),
                     "ZHE",
                     seg_index,
@@ -194,12 +194,12 @@ class ZheContentRule(RuleInterface):
                     "1.3.9.12",
                     tr(
                         "ZHE (block {block_idx}): Indicator prescription particularities "
-                        '"{besonderheit}" is not a key value according to '
-                        "Annex 3 section 8.1.11. Permitted: {liste}."
+                        '"{special}" is not a key value according to '
+                        "Annex 3 section 8.1.11. Permitted: {listing}."
                     ).format(
                         block_idx=block_idx,
-                        besonderheit=particularity,
-                        liste=", ".join(self.VALID_PRESCRIPTION_SPECIAL),
+                        special=particularity,
+                        listing=", ".join(self.VALID_PRESCRIPTION_SPECIAL),
                     ),
                     "ZHE",
                     seg_index,
@@ -214,12 +214,12 @@ class ZheContentRule(RuleInterface):
                     3,
                     "1.3.9.13",
                     tr(
-                        'ZHE (block {block_idx}): Accident indicator "{unfall}" is not '
-                        "a key value according to Annex 3 section 8.1.2. Permitted: {liste}."
+                        'ZHE (block {block_idx}): Accident indicator "{accident}" is not '
+                        "a key value according to Annex 3 section 8.1.2. Permitted: {listing}."
                     ).format(
                         block_idx=block_idx,
-                        unfall=accident_ind,
-                        liste=", ".join(self.VALID_ACCIDENT_INDICATOR),
+                        accident=accident_ind,
+                        listing=", ".join(self.VALID_ACCIDENT_INDICATOR),
                     ),
                     "ZHE",
                     seg_index,
@@ -252,9 +252,9 @@ class ZheContentRule(RuleInterface):
                     "1.3.9.15",
                     tr(
                         "ZHE (block {block_idx}): The treatment start field is filled with "
-                        '"{behandlungsbeginn}". According to Annex 1 it is no longer filled '
+                        '"{treatment_start}". According to Annex 1 it is no longer filled '
                         "and is transmitted as an empty field."
-                    ).format(block_idx=block_idx, behandlungsbeginn=treatment_start),
+                    ).format(block_idx=block_idx, treatment_start=treatment_start),
                     "ZHE",
                     seg_index,
                 )
@@ -269,9 +269,9 @@ class ZheContentRule(RuleInterface):
                         3,
                         "1.3.9.7",
                         tr(
-                            'ZHE (block {block_idx}): Leading symptoms "{leitsym}" '
+                            'ZHE (block {block_idx}): Leading symptoms "{lead_sym}" '
                             "must have 4 digits."
-                        ).format(block_idx=block_idx, leitsym=leading_sym),
+                        ).format(block_idx=block_idx, lead_sym=leading_sym),
                         "ZHE",
                         seg_index,
                     )
@@ -282,9 +282,9 @@ class ZheContentRule(RuleInterface):
                         3,
                         "1.3.9.7",
                         tr(
-                            'ZHE (block {block_idx}): Leading symptoms "{leitsym}" '
+                            'ZHE (block {block_idx}): Leading symptoms "{lead_sym}" '
                             "must consist of 0 and 1 (or 9999)."
-                        ).format(block_idx=block_idx, leitsym=leading_sym),
+                        ).format(block_idx=block_idx, lead_sym=leading_sym),
                         "ZHE",
                         seg_index,
                     )
@@ -304,8 +304,8 @@ class ZheContentRule(RuleInterface):
                             "1.3.9.8",
                             tr(
                                 "ZHE (block {block_idx}): Individual leading symptoms missing "
-                                '(mandatory if leading symptoms="{leitsym}").'
-                            ).format(block_idx=block_idx, leitsym=leading_sym),
+                                '(mandatory if leading symptoms="{lead_sym}").'
+                            ).format(block_idx=block_idx, lead_sym=leading_sym),
                             "ZHE",
                             seg_index,
                         )
@@ -319,9 +319,9 @@ class ZheContentRule(RuleInterface):
                     3,
                     "1.3.9.9",
                     tr(
-                        'ZHE (block {block_idx}): Urgent need for treatment "{dringend}" '
+                        'ZHE (block {block_idx}): Urgent need for treatment "{urgent}" '
                         "must be 0 or 1."
-                    ).format(block_idx=block_idx, dringend=urgent),
+                    ).format(block_idx=block_idx, urgent=urgent),
                     "ZHE",
                     seg_index,
                 )
@@ -334,8 +334,8 @@ class ZheContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.9.10",
-                    tr('ZHE (block {block_idx}): Remedy area "{hm_bereich}" must be 1-5.').format(
-                        block_idx=block_idx, hm_bereich=remedy_area
+                    tr('ZHE (block {block_idx}): Remedy area "{remedy_area}" must be 1-5.').format(
+                        block_idx=block_idx, remedy_area=remedy_area
                     ),
                     "ZHE",
                     seg_index,
@@ -350,9 +350,9 @@ class ZheContentRule(RuleInterface):
                     3,
                     "1.3.9.11",
                     tr(
-                        'ZHE (block {block_idx}): Therapy frequency "{therapie_freq}" '
+                        'ZHE (block {block_idx}): Therapy frequency "{therapy_freq}" '
                         "must be a single digit."
-                    ).format(block_idx=block_idx, therapie_freq=therapy_freq),
+                    ).format(block_idx=block_idx, therapy_freq=therapy_freq),
                     "ZHE",
                     seg_index,
                 )

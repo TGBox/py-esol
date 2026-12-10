@@ -50,9 +50,9 @@ class InvContentRule(RuleInterface):
                                 3,
                                 "1.3.5.1",
                                 tr(
-                                    'INV (block {block_idx}): Insurance number "{vers_nr}" '
+                                    'INV (block {block_idx}): Insurance number "{insured_nr}" '
                                     "exceeds 12 characters."
-                                ).format(block_idx=block_idx, vers_nr=insured_nr),
+                                ).format(block_idx=block_idx, insured_nr=insured_nr),
                                 "INV",
                                 seg_index,
                             )
@@ -64,9 +64,9 @@ class InvContentRule(RuleInterface):
                                 3,
                                 "1.3.5.1",
                                 tr(
-                                    'INV (block {block_idx}): Insurance number "{vers_nr}" '
+                                    'INV (block {block_idx}): Insurance number "{insured_nr}" '
                                     "has an invalid format (letter + digits expected)."
-                                ).format(block_idx=block_idx, vers_nr=insured_nr),
+                                ).format(block_idx=block_idx, insured_nr=insured_nr),
                                 "INV",
                                 seg_index,
                             )
@@ -110,9 +110,9 @@ class InvContentRule(RuleInterface):
                             3,
                             "1.3.5.3",
                             tr(
-                                'INV (block {block_idx}): Record information "{beleg_info}" '
+                                'INV (block {block_idx}): Record information "{record_info}" '
                                 "is invalid according to key 8.1.18."
-                            ).format(block_idx=block_idx, beleg_info=record_info),
+                            ).format(block_idx=block_idx, record_info=record_info),
                             "INV",
                             seg_index,
                         )
@@ -127,9 +127,9 @@ class InvContentRule(RuleInterface):
                                 3,
                                 "1.3.5.4",
                                 tr(
-                                    'INV (block {block_idx}): Record number "{beleg_nr}" '
+                                    'INV (block {block_idx}): Record number "{record_no}" '
                                     "exceeds 10 characters."
-                                ).format(block_idx=block_idx, beleg_nr=record_nr),
+                                ).format(block_idx=block_idx, record_no=record_nr),
                                 "INV",
                                 seg_index,
                             )
@@ -142,9 +142,9 @@ class InvContentRule(RuleInterface):
                                     3,
                                     "1.3.5.4",
                                     tr(
-                                        'INV (block {block_idx}): Record number "{beleg_nr}" '
+                                        'INV (block {block_idx}): Record number "{record_no}" '
                                         "is not unique within the overall invoice."
-                                    ).format(block_idx=block_idx, beleg_nr=record_nr),
+                                    ).format(block_idx=block_idx, record_no=record_nr),
                                     "INV",
                                     seg_index,
                                 )

@@ -34,9 +34,9 @@ class RecContentRule(RuleInterface):
                                 3,
                                 "1.3.4.2",
                                 tr(
-                                    'REC: Collective invoice number "{sammel_nr}" '
+                                    'REC: Collective invoice number "{batch_nr}" '
                                     "exceeds 14 characters."
-                                ).format(sammel_nr=collective_nr),
+                                ).format(batch_nr=collective_nr),
                                 "REC",
                                 seg_index,
                             )
@@ -47,9 +47,9 @@ class RecContentRule(RuleInterface):
                                 3,
                                 "1.3.4.1",
                                 tr(
-                                    'REC: Collective invoice number "{sammel_nr}" '
+                                    'REC: Collective invoice number "{batch_nr}" '
                                     "contains invalid characters or formatting."
-                                ).format(sammel_nr=collective_nr),
+                                ).format(batch_nr=collective_nr),
                                 "REC",
                                 seg_index,
                             )
@@ -63,8 +63,8 @@ class RecContentRule(RuleInterface):
                                 3,
                                 "1.3.4.3",
                                 tr(
-                                    'REC: Single invoice number "{einzel_nr}" exceeds 6 characters.'
-                                ).format(einzel_nr=single_nr),
+                                    'REC: Single invoice number "{single_nr}" exceeds 6 characters.'
+                                ).format(single_nr=single_nr),
                                 "REC",
                                 seg_index,
                             )
@@ -77,9 +77,9 @@ class RecContentRule(RuleInterface):
                                 3,
                                 "1.3.4.1",
                                 tr(
-                                    'REC: Single invoice number "{einzel_nr}" '
+                                    'REC: Single invoice number "{single_nr}" '
                                     "contains invalid characters or formatting."
-                                ).format(einzel_nr=single_nr),
+                                ).format(single_nr=single_nr),
                                 "REC",
                                 seg_index,
                             )
@@ -94,8 +94,8 @@ class RecContentRule(RuleInterface):
                                 3,
                                 "1.3.4.4",
                                 tr(
-                                    'REC: Invoice date "{datum}" is not a valid date (YYYYMMDD).'
-                                ).format(datum=invoice_date),
+                                    'REC: Invoice date "{date_value}" is not a valid date (YYYYMMDD).'
+                                ).format(date_value=invoice_date),
                                 "REC",
                                 seg_index,
                             )
@@ -105,8 +105,8 @@ class RecContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.4.4",
-                                tr('REC: Invoice date "{datum}" is in the future.').format(
-                                    datum=invoice_date
+                                tr('REC: Invoice date "{date_value}" is in the future.').format(
+                                    date_value=invoice_date
                                 ),
                                 "REC",
                                 seg_index,
@@ -153,17 +153,17 @@ class RecContentRule(RuleInterface):
                             "1.3.4.6",
                             tr(
                                 "SLLA.REC: Invoice data does not match SLGA.REC "
-                                '(collective no.: "{sammel_nr}" vs "{sammelNr}", '
-                                'single no.: "{einzel_nr}" vs "{einzelNr}", '
-                                'date: "{datum}" vs "{datum2}", '
+                                '(collective no.: "{batch_nr}" vs "{batchNr}", '
+                                'single no.: "{single_nr}" vs "{singleNr}", '
+                                'date: "{date_value}" vs "{date_value2}", '
                                 'type: "{art}" vs "{art2}").'
                             ).format(
-                                sammel_nr=collective_nr,
-                                sammelNr=slga_rec_data["sammelNr"],
-                                einzel_nr=single_nr,
-                                einzelNr=slga_rec_data["einzelNr"],
-                                datum=invoice_date,
-                                datum2=slga_rec_data["datum"],
+                                batch_nr=collective_nr,
+                                batchNr=slga_rec_data["sammelNr"],
+                                single_nr=single_nr,
+                                singleNr=slga_rec_data["einzelNr"],
+                                date_value=invoice_date,
+                                date_value2=slga_rec_data["datum"],
                                 art=invoice_type,
                                 art2=slga_rec_data["art"],
                             ),

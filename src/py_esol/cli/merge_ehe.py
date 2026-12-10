@@ -34,7 +34,7 @@ def main() -> None:
     for name in args.files:
         source_path = Path(name)
         if not source_path.is_file():
-            print(tr("ERROR: File not found: {quelle}").format(quelle=source_path))
+            print(tr("ERROR: File not found: {source}").format(source=source_path))
             has_error = True
             continue
         try:
@@ -52,7 +52,7 @@ def main() -> None:
                 )
             )
         else:
-            print(tr("Cleaned file written: {ziel}").format(ziel=target_path))
+            print(tr("Cleaned file written: {target}").format(target=target_path))
             print(tr("The original is unchanged."))
     sys.exit(1 if has_error else 0)
 

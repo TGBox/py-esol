@@ -347,14 +347,14 @@ class RecordDashboardFrame(ttk.Frame):
         self.info_box.insert(tk.END, tr("PATIENT: {name}\n").format(name=name))
         self.info_box.insert(
             tk.END,
-            tr("Insurance number: {versichertennummer}\n").format(
-                versichertennummer=record.get("versichertennummer", "-")
+            tr("Insurance number: {insured_number}\n").format(
+                insured_number=record.get("versichertennummer", "-")
             ),
         )
         self.info_box.insert(
             tk.END,
-            tr("Tariff code: {tarifkennzeichen}\n\n").format(
-                tarifkennzeichen=record.get("tarifkennzeichen", "-")
+            tr("Tariff code: {tariff_indicator}\n\n").format(
+                tariff_indicator=record.get("tarifkennzeichen", "-")
             ),
         )
 
@@ -376,9 +376,9 @@ class RecordDashboardFrame(ttk.Frame):
                 self.info_box.insert(
                     tk.END,
                     tr(
-                        "• {p_code}: {p_bez}\n   Quantity: {p_menge} × {p_einzel} € = {p_ges} €\n"
+                        "• {p_code}: {p_bez}\n   Quantity: {p_quantity} × {p_single} € = {p_ges} €\n"
                     ).format(
-                        p_code=p_code, p_bez=p_desc, p_menge=p_qty, p_einzel=p_unit, p_ges=p_total
+                        p_code=p_code, p_bez=p_desc, p_quantity=p_qty, p_single=p_unit, p_ges=p_total
                     ),
                 )
             self.info_box.insert(tk.END, "\n")

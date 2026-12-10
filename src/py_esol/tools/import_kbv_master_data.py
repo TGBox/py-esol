@@ -404,7 +404,7 @@ def main() -> None:
 
     if not sdhm_path and not sdhma_path:
         print(
-            tr("Error: no sdhm*/sdhma* XML found in {quellen}.").format(quellen=sources_dir),
+            tr("Error: no sdhm*/sdhma* XML found in {sources}.").format(sources=sources_dir),
             file=sys.stderr,
         )
         sys.exit(2)
@@ -418,7 +418,7 @@ def main() -> None:
             print(tr("Skipped: no source file for {was}.").format(was=label))
             continue
         if not source_path.is_file():
-            print(tr("Error: File not found: {pfad}").format(pfad=source_path), file=sys.stderr)
+            print(tr("Error: File not found: {path}").format(path=source_path), file=sys.stderr)
             sys.exit(2)
         try:
             data = parser_fn(source_path)
@@ -433,21 +433,21 @@ def main() -> None:
         written_count += 1
 
         meta = data["_quelle"]
-        print(tr("{was} read: {datei}").format(was=label, datei=meta["datei"]))
+        print(tr("{was} read: {file}").format(was=label, file=meta["datei"]))
         print(
-            tr("  Interface {schnittstelle} version {version}, valid {gueltig}").format(
-                schnittstelle=meta.get("schnittstelle", "?"),
+            tr("  Interface {interface} version {version}, valid {valid}").format(
+                interface=meta.get("schnittstelle", "?"),
                 version=meta.get("version", "?"),
-                gueltig=meta.get("gueltig", "?"),
+                valid=meta.get("gueltig", "?"),
             )
         )
         if label == "Diagnosegruppen":
             print(
                 tr(
-                    "  {anzahl_diagnosegruppen} diagnosis groups in {anzahl_kapitel} chapters"
+                    "  {count_diagnosis_groups} diagnosis groups in {count_chapter} chapters"
                 ).format(
-                    anzahl_diagnosegruppen=meta["anzahl_diagnosegruppen"],
-                    anzahl_kapitel=meta["anzahl_kapitel"],
+                    count_diagnosis_groups=meta["anzahl_diagnosegruppen"],
+                    count_chapter=meta["anzahl_kapitel"],
                 )
             )
             for chap in data["kapitel"]:
@@ -455,22 +455,22 @@ def main() -> None:
         else:
             print(
                 tr(
-                    "  {anzahl_icd} ICD codes from {anzahl_verordnungsbedarfe} "
+                    "  {count_icd} ICD codes from {count_prescription_needs} "
                     "prescription requirements"
                 ).format(
-                    anzahl_icd=meta["anzahl_icd"],
-                    anzahl_verordnungsbedarfe=meta["anzahl_verordnungsbedarfe"],
+                    count_icd=meta["anzahl_icd"],
+                    count_prescription_needs=meta["anzahl_verordnungsbedarfe"],
                 )
             )
             for annex, count in meta["anlagen"].items():
                 print(f"    {count:4}  {annex}")
             if meta["ohne_icd_code"]:
                 print(
-                    tr("    {ohne_icd_code:4}  entries without ICD code skipped").format(
-                        ohne_icd_code=meta["ohne_icd_code"]
+                    tr("    {without_icd_code:4}  entries without ICD code skipped").format(
+                        without_icd_code=meta["ohne_icd_code"]
                     )
                 )
-        print(tr("  Written: {ziel}\n").format(ziel=target_path))
+        print(tr("  Written: {target}\n").format(target=target_path))
 
     if written_count:
         print(tr("Activate in the program via 'Reload code lists' in the prescription form."))

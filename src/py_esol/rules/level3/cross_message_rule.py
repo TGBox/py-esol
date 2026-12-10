@@ -118,9 +118,9 @@ class CrossMessageRule(RuleInterface):
                                     3,
                                     "1.3.15.4",
                                     tr(
-                                        'INV: Record number "{beleg_nr}" is not unique within '
+                                        'INV: Record number "{record_no}" is not unique within '
                                         "the overall invoice (first at position {v2})."
-                                    ).format(beleg_nr=record_nr, v2=all_record_numbers[record_nr]),
+                                    ).format(record_no=record_nr, v2=all_record_numbers[record_nr]),
                                     "INV",
                                     inv_seg_index,
                                 )

@@ -282,10 +282,10 @@ def hmp_description() -> str:
     if not info:
         return tr("No remedy price descriptions loaded")
     dates = ", ".join(info.get("gueltigkeitsstaende", {})) or tr("no date")
-    return tr("{anzahl_positionen} item descriptions from {datei} (version {staende})").format(
-        anzahl_positionen=info.get("anzahl_positionen", 0),
-        datei=info.get("datei", "HMP-Stammdatei"),
-        staende=dates,
+    return tr("{count_positions} item descriptions from {file} (version {states})").format(
+        count_positions=info.get("anzahl_positionen", 0),
+        file=info.get("datei", "HMP-Stammdatei"),
+        states=dates,
     )
 
 
@@ -301,31 +301,31 @@ def source_descriptions() -> list[str]:
     catalog_meta = _source_info(_catalog_src)
     if _catalog_src.path and catalog_meta:
         lines.append(
-            tr("{anzahl_positionen} items from the remedy catalogue / BG / HP").format(
-                anzahl_positionen=catalog_meta.get("anzahl_positionen", 0)
+            tr("{count_positions} items from the remedy catalogue / BG / HP").format(
+                count_positions=catalog_meta.get("anzahl_positionen", 0)
             )
         )
 
     payers_meta = _source_info(_payers_src)
     if _payers_src.path and payers_meta:
         lines.append(
-            tr("{anzahl_ik} institution codes").format(anzahl_ik=payers_meta.get("anzahl_ik", 0))
+            tr("{count_ik} institution codes").format(count_ik=payers_meta.get("anzahl_ik", 0))
         )
 
     dg_meta = _source_info(_diag_groups_src)
     if _diag_groups_src.path and dg_meta:
         lines.append(
-            tr("{anzahl_diagnosegruppen} diagnosis groups ({datei})").format(
-                anzahl_diagnosegruppen=dg_meta.get("anzahl_diagnosegruppen", 0),
-                datei=dg_meta.get("datei", "KBV-Stammdatei"),
+            tr("{count_diagnosis_groups} diagnosis groups ({file})").format(
+                count_diagnosis_groups=dg_meta.get("anzahl_diagnosegruppen", 0),
+                file=dg_meta.get("datei", "KBV-Stammdatei"),
             )
         )
 
     rx_meta = _source_info(_rx_need_src)
     if _rx_need_src.path and rx_meta:
         lines.append(
-            tr("{anzahl_icd} ICD codes with prescription requirement (valid {gueltig})").format(
-                anzahl_icd=rx_meta.get("anzahl_icd", 0), gueltig=rx_meta.get("gueltig", "?")
+            tr("{count_icd} ICD codes with prescription requirement (valid {valid})").format(
+                count_icd=rx_meta.get("anzahl_icd", 0), valid=rx_meta.get("gueltig", "?")
             )
         )
 
@@ -783,7 +783,7 @@ def ik_lines(ik: Any) -> list[str]:
         if p
     )
     if valid_range:
-        lines.append(tr("Valid from {gueltig}").format(gueltig=valid_range))
+        lines.append(tr("Valid from {valid}").format(valid=valid_range))
 
     for office_key, label in (
         ("dfu", tr("Data receiving office (DFÜ)")),
@@ -933,19 +933,19 @@ def _requirement_text(result: dict[str, Any]) -> str:
     text = " / ".join(annex_texts)
 
     if result["treffer"] and not result["genau"]:
-        text += tr(" — entry for the parent code {quelle_code}").format(
-            quelle_code=result["quelle_code"]
+        text += tr(" — entry for the parent code {source_code}").format(
+            source_code=result["quelle_code"]
         )
     elif result["unterformen"]:
         count = len(result["unterformen"])
         examples = ", ".join(sorted(result["unterformen"])[:4])
         template = (
-            tr(" — not for {icd} itself, but for {anzahl} subcodes ({beispiele})")
+            tr(" — not for {icd} itself, but for {count} subcodes ({examples})")
             if count != 1
-            else tr(" — not for {icd} itself, but for {anzahl} subcode ({beispiele})")
+            else tr(" — not for {icd} itself, but for {count} subcode ({examples})")
         )
         text += template.format(
-            icd=result["icd"], anzahl=count, beispiele=examples + (", ..." if count > 4 else "")
+            icd=result["icd"], count=count, examples=examples + (", ..." if count > 4 else "")
         )
     return text
 
@@ -966,7 +966,7 @@ def prescription_requirement_lines(code: Any) -> list[str]:
             if area and groups:
                 lines.append(f"{area}: {groups}")
             elif groups:
-                lines.append(tr("Diagnosis groups: {gruppen}").format(gruppen=groups))
+                lines.append(tr("Diagnosis groups: {groups}").format(groups=groups))
         if entry.get("alter_ab") or entry.get("alter_bis"):
             limits = " ".join(
                 p
@@ -980,25 +980,25 @@ def prescription_requirement_lines(code: Any) -> list[str]:
                 ]
                 if p
             )
-            lines.append(tr("Age limit: {grenzen}").format(grenzen=limits))
+            lines.append(tr("Age limit: {limits}").format(limits=limits))
         if entry.get("zeitraum_akutereignis"):
             lines.append(
-                tr("Period after acute event: {zeitraum_akutereignis}").format(
-                    zeitraum_akutereignis=entry["zeitraum_akutereignis"]
+                tr("Period after acute event: {period_acute_event}").format(
+                    period_acute_event=entry["zeitraum_akutereignis"]
                 )
             )
         if entry.get("sekundaercode"):
             lines.append(
-                tr("Secondary code: {liste}").format(liste=", ".join(entry["sekundaercode"]))
+                tr("Secondary code: {listing}").format(listing=", ".join(entry["sekundaercode"]))
             )
         if entry.get("geltungsbereich_kv"):
             lines.append(
-                tr("Only in KV region {liste}").format(liste=", ".join(entry["geltungsbereich_kv"]))
+                tr("Only in KV region {listing}").format(listing=", ".join(entry["geltungsbereich_kv"]))
             )
 
     version = _source_info(_rx_need_src).get("gueltig", "")
     if version:
-        lines.append(tr("Master file version: {stand}").format(stand=version))
+        lines.append(tr("Master file version: {as_of}").format(as_of=version))
     return lines
 
 

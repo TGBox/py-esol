@@ -75,9 +75,9 @@ class NadContentRule(RuleInterface):
                                     3,
                                     "1.3.7.3",
                                     tr(
-                                        'NAD (block {block_idx}): Date of birth "{geb_datum}" '
+                                        'NAD (block {block_idx}): Date of birth "{birth_date}" '
                                         "is not a valid date."
-                                    ).format(block_idx=block_idx, geb_datum=birth_date),
+                                    ).format(block_idx=block_idx, birth_date=birth_date),
                                     "NAD",
                                     seg_index,
                                 )
@@ -88,9 +88,9 @@ class NadContentRule(RuleInterface):
                                     3,
                                     "1.3.7.3",
                                     tr(
-                                        'NAD (block {block_idx}): Date of birth "{geb_datum}" '
+                                        'NAD (block {block_idx}): Date of birth "{birth_date}" '
                                         "is in the future."
-                                    ).format(block_idx=block_idx, geb_datum=birth_date),
+                                    ).format(block_idx=block_idx, birth_date=birth_date),
                                     "NAD",
                                     seg_index,
                                 )

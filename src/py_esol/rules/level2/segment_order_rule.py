@@ -123,8 +123,8 @@ class SegmentOrderRule(RuleInterface):
                         "1.2.1.6",
                         tr(
                             "SLGA message {refNr}: Segment {t} occurs {ist} times, "
-                            "according to the segment layout {grenze}."
-                        ).format(refNr=msg.get("refNr"), t=t, ist=actual_count, grenze=limit_desc),
+                            "according to the segment layout {limit}."
+                        ).format(refNr=msg.get("refNr"), t=t, ist=actual_count, limit=limit_desc),
                         t,
                         msg["start"],
                     )
@@ -644,14 +644,14 @@ class SegmentOrderRule(RuleInterface):
                         "1.2.1.6",
                         tr(
                             "SLLA message {msg_ref_nr}, INV block #{block_num}: "
-                            "Segment {tag} occurs {ist} times, at most {grenze} times permitted "
+                            "Segment {tag} occurs {ist} times, at most {limit} times permitted "
                             "(service area '{lb}')."
                         ).format(
                             msg_ref_nr=msg_ref_nr,
                             block_num=block_num,
                             tag=tag,
                             ist=actual_count,
-                            grenze=max_limit,
+                            limit=max_limit,
                             lb=lb,
                         ),
                         tag,

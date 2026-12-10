@@ -286,7 +286,7 @@ def main() -> None:
     xml_paths = [Path(p) for p in args.xml]
     for path in xml_paths:
         if not path.is_file():
-            print(tr("Error: File not found: {pfad}").format(pfad=path), file=sys.stderr)
+            print(tr("Error: File not found: {path}").format(path=path), file=sys.stderr)
             sys.exit(2)
 
     try:
@@ -304,37 +304,37 @@ def main() -> None:
     for src in source_meta["dateien"]:
         print(
             tr(
-                "  {anzahl_positionen:5}  {datei}  (HMP {hmp_version} / schema {schema_version})"
+                "  {count_positions:5}  {file}  (HMP {hmp_version} / schema {schema_version})"
             ).format(
-                anzahl_positionen=src["anzahl_positionen"],
-                datei=src["datei"],
+                count_positions=src["anzahl_positionen"],
+                file=src["datei"],
                 hmp_version=src["hmp_version"],
                 schema_version=src["schema_version"],
             )
         )
     print(
-        tr("\n  {anzahl_positionen} item numbers after merging").format(
-            anzahl_positionen=source_meta["anzahl_positionen"]
+        tr("\n  {count_positions} item numbers after merging").format(
+            count_positions=source_meta["anzahl_positionen"]
         )
     )
     for area, count in source_meta["heilmittelbereiche"].items():
         print(f"    {count:4}  {area}")
     print(
-        tr("  Validity dates: {liste}").format(liste=", ".join(source_meta["gueltigkeitsstaende"]))
+        tr("  Validity dates: {listing}").format(listing=", ".join(source_meta["gueltigkeitsstaende"]))
     )
     if data["_uebersprungen"]:
         print(
-            tr("  {_uebersprungen} entries without code or description skipped").format(
-                _uebersprungen=data["_uebersprungen"]
+            tr("  {_skipped} entries without code or description skipped").format(
+                _skipped=data["_uebersprungen"]
             )
         )
     if data["_doppelte_codes"]:
         print(
-            tr("  Attention: duplicate codes: {liste}").format(
-                liste=", ".join(data["_doppelte_codes"])
+            tr("  Attention: duplicate codes: {listing}").format(
+                listing=", ".join(data["_doppelte_codes"])
             )
         )
-    print(tr("\nWritten: {ziel}").format(ziel=target_path))
+    print(tr("\nWritten: {target}").format(target=target_path))
     print(tr("Activate in the program via 'Reload code lists' in the prescription form."))
 
 

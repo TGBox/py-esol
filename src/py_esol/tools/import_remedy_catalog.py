@@ -269,8 +269,8 @@ def build_catalog(sources: Path) -> dict[str, Any]:
 
     if not positions:
         raise ValueError(
-            tr("No item directories found in {quellen}. Expected: {liste}").format(
-                quellen=sources, liste=", ".join(name for name, _ in order)
+            tr("No item directories found in {sources}. Expected: {listing}").format(
+                sources=sources, listing=", ".join(name for name, _ in order)
             )
         )
 
@@ -346,17 +346,17 @@ def main() -> None:
     for name, count in meta["gelesen"].items():
         print(f"  {count:6}  {name}")
     if meta["fehlende_dateien"]:
-        print(tr("  not found: {liste}").format(liste=", ".join(meta["fehlende_dateien"])))
+        print(tr("  not found: {listing}").format(listing=", ".join(meta["fehlende_dateien"])))
     print(
-        tr("\n  {anzahl_positionen} item numbers in total").format(
-            anzahl_positionen=meta["anzahl_positionen"]
+        tr("\n  {count_positions} item numbers in total").format(
+            count_positions=meta["anzahl_positionen"]
         )
     )
     for source, count in meta["nach_quelle"].items():
         print(f"    {count:6}  {source}")
     print(
-        tr("  {anzahl_leistungsgruppen} service groups").format(
-            anzahl_leistungsgruppen=meta["anzahl_leistungsgruppen"]
+        tr("  {count_service_groups} service groups").format(
+            count_service_groups=meta["anzahl_leistungsgruppen"]
         )
     )
     if data["_abweichende_bezeichnungen"]:
@@ -367,11 +367,11 @@ def main() -> None:
             )
         )
         print(
-            tr("    (first one read wins): {liste}{v2}").format(
-                liste=", ".join(codes[:12]), v2=" ..." if len(codes) > 12 else ""
+            tr("    (first one read wins): {listing}{v2}").format(
+                listing=", ".join(codes[:12]), v2=" ..." if len(codes) > 12 else ""
             )
         )
-    print(tr("\nWritten: {ziel}").format(ziel=target_path))
+    print(tr("\nWritten: {target}").format(target=target_path))
 
 
 if __name__ == "__main__":

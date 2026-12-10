@@ -281,7 +281,7 @@ def _routing_lines(payer_ik: str, office: dict[str, str], chain: list[str]) -> l
     lines = [tr("Payer: {v2}").format(v2=code_lists.describe_ik(payer_ik))]
     if len(chain) > 1:
         lines.append(
-            tr("  refers in the payer file to: {liste}").format(liste=" -> ".join(chain[1:]))
+            tr("  refers in the payer file to: {listing}").format(listing=" -> ".join(chain[1:]))
         )
     if not office:
         lines.append(
@@ -309,7 +309,7 @@ def _routing_lines(payer_ik: str, office: dict[str, str], chain: list[str]) -> l
         if p
     )
     if address:
-        lines.append(tr("  Address: {anschrift}").format(anschrift=address))
+        lines.append(tr("  Address: {address}").format(address=address))
     return lines
 
 
@@ -328,10 +328,10 @@ def _check_size(report: OrderReport, payload: _PayloadInfo, payload_path: Path) 
             ERROR,
             tr(
                 "File size in the order record is not a number "
-                "({groesse_nutzdaten!r} / {groesse_uebertragen!r})."
+                "({size_payload_data!r} / {size_transferred!r})."
             ).format(
-                groesse_nutzdaten=fields["groesse_nutzdaten"],
-                groesse_uebertragen=fields["groesse_uebertragen"],
+                size_payload_data=fields["groesse_nutzdaten"],
+                size_transferred=fields["groesse_uebertragen"],
             ),
         )
         return
@@ -351,9 +351,9 @@ def _check_size(report: OrderReport, payload: _PayloadInfo, payload_path: Path) 
         report.add(
             ERROR,
             tr(
-                "File size does not match: order record {laut_auf} bytes, "
+                "File size does not match: order record {per_auf} bytes, "
                 "file {ist} bytes (difference {v2:+d})."
-            ).format(laut_auf=declared, ist=actual_size, v2=actual_size - expected_payload),
+            ).format(per_auf=declared, ist=actual_size, v2=actual_size - expected_payload),
         )
         if payload.crlf and expected_payload == actual_size - payload.crlf:
             report.add(
@@ -380,25 +380,25 @@ def _check_size(report: OrderReport, payload: _PayloadInfo, payload_path: Path) 
             OK,
             tr(
                 "File size matches the transferred size ({ist} bytes; "
-                "unencrypted {soll_nutz} bytes)."
-            ).format(ist=actual_size, soll_nutz=expected_payload),
+                "unencrypted {target_payload} bytes)."
+            ).format(ist=actual_size, target_payload=expected_payload),
         )
     elif actual_size == expected_payload:
         report.add(
             NOTE,
             tr(
                 "The file has the unencrypted size ({ist} bytes). According to the order record "
-                "it is transferred encrypted or compressed with {soll_ueb} bytes — "
+                "it is transferred encrypted or compressed with {target_transferred} bytes — "
                 "the deviation is therefore not an error."
-            ).format(ist=actual_size, soll_ueb=expected_transferred),
+            ).format(ist=actual_size, target_transferred=expected_transferred),
         )
     else:
         report.add(
             ERROR,
             tr(
-                "File size does not match: order record {soll_nutz} (unencrypted) / "
-                "{soll_ueb} (transferred) bytes, file {ist} bytes."
-            ).format(soll_nutz=expected_payload, soll_ueb=expected_transferred, ist=actual_size),
+                "File size does not match: order record {target_payload} (unencrypted) / "
+                "{target_transferred} (transferred) bytes, file {ist} bytes."
+            ).format(target_payload=expected_payload, target_transferred=expected_transferred, ist=actual_size),
         )
         _note_if_payload_newer(report, payload_path)
 
@@ -441,9 +441,9 @@ def _check_iks(report: OrderReport, payload: _PayloadInfo) -> list[str]:
             report.add(
                 ERROR,
                 tr(
-                    "Sender in the order record ({liste}) does not match "
-                    "the UNB sender {unb_absender}."
-                ).format(liste=" / ".join(sorted(senders)), unb_absender=payload.unb_sender),
+                    "Sender in the order record ({listing}) does not match "
+                    "the UNB sender {unb_sender}."
+                ).format(listing=" / ".join(sorted(senders)), unb_sender=payload.unb_sender),
             )
         if fields["empfaenger_physisch"] == payload.unb_recipient:
             report.add(OK, tr("Recipient matches the UNB of the payload file."))
@@ -452,9 +452,9 @@ def _check_iks(report: OrderReport, payload: _PayloadInfo) -> list[str]:
                 ERROR,
                 tr(
                     "Recipient in the order record ({v2}) does not match "
-                    "the UNB recipient {unb_empfaenger}."
+                    "the UNB recipient {unb_recipient}."
                 ).format(
-                    v2=fields["empfaenger_physisch"] or "leer", unb_empfaenger=payload.unb_recipient
+                    v2=fields["empfaenger_physisch"] or "leer", unb_recipient=payload.unb_recipient
                 ),
             )
         if fields["empfaenger_nutzer"] != fields["empfaenger_physisch"]:
@@ -480,9 +480,9 @@ def _check_routing(report: OrderReport, payload: _PayloadInfo, auf_recipient: st
         report.add(
             ERROR,
             tr(
-                "The file contains invoices for different data receiving offices: {liste}. "
+                "The file contains invoices for different data receiving offices: {listing}. "
                 "A separate delivery is needed per receiving office."
-            ).format(liste=", ".join(code_lists.describe_ik(ik) for ik in offices)),
+            ).format(listing=", ".join(code_lists.describe_ik(ik) for ik in offices)),
         )
         return
     expected_ik = next(iter(offices))
@@ -494,11 +494,11 @@ def _check_routing(report: OrderReport, payload: _PayloadInfo, auf_recipient: st
         report.add(
             ERROR,
             tr(
-                "Recipient ({liste}: {v2}) is not the data receiving office according to the "
+                "Recipient ({listing}: {v2}) is not the data receiving office according to the "
                 "payer file ({v3}). If the payer file is outdated, compare with the "
                 "current version."
             ).format(
-                liste=" / ".join(mismatches),
+                listing=" / ".join(mismatches),
                 v2=code_lists.describe_ik(to_check[mismatches[0]]),
                 v3=code_lists.describe_ik(expected_ik),
             ),
@@ -543,18 +543,18 @@ def check_order_record(path: Path) -> OrderReport:
         report.add(
             ERROR,
             tr(
-                "Order record has {n_roh} instead of {SATZLAENGE} characters — "
+                "Order record has {n_roh} instead of {RECORD_LENGTH} characters — "
                 "the fields after the deviation are shifted and not reliable below.{extra}"
-            ).format(n_roh=len(raw_bytes), SATZLAENGE=RECORD_LENGTH, extra=extra),
+            ).format(n_roh=len(raw_bytes), RECORD_LENGTH=RECORD_LENGTH, extra=extra),
         )
     else:
-        report.add(OK, tr("Length {SATZLAENGE} characters.").format(SATZLAENGE=RECORD_LENGTH))
+        report.add(OK, tr("Length {RECORD_LENGTH} characters.").format(RECORD_LENGTH=RECORD_LENGTH))
     if fields["kennung"] != "500000" or _parse_int(fields["laenge"]) != RECORD_LENGTH:
         report.add(
             ERROR,
             tr(
-                "Header of the order record invalid (identifier {kennung!r}, length {laenge!r})."
-            ).format(kennung=fields["kennung"], laenge=fields["laenge"]),
+                "Header of the order record invalid (identifier {identifier!r}, length {length!r})."
+            ).format(identifier=fields["kennung"], length=fields["laenge"]),
         )
     charset = fields["zeichensatz"].strip()
     if is_reliable and charset != "I1":
@@ -609,8 +609,8 @@ def check_order_record(path: Path) -> OrderReport:
             ERROR,
             tr(
                 "Logical file name in the order record ({v2!r}) does not match "
-                "the UNB ({logischer_name!r})."
-            ).format(v2=fields["logischer_name"].strip(), logischer_name=payload.logical_name),
+                "the UNB ({logical_name!r})."
+            ).format(v2=fields["logischer_name"].strip(), logical_name=payload.logical_name),
         )
 
     _check_size(report, payload, payload_path)

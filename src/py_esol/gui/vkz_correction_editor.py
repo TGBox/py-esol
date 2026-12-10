@@ -433,8 +433,8 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
 
         ttk.Label(
             header,
-            text=tr("VKZ {target_vk} correction specification for {n_belege} records").format(
-                target_vk=self.target_vk, n_belege=len(self.records)
+            text=tr("VKZ {target_vk} correction specification for {n_records} records").format(
+                target_vk=self.target_vk, n_records=len(self.records)
             ),
             font=("Consolas", 12, "bold"),
         ).pack(anchor="w")
@@ -550,8 +550,8 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
             return True
 
         lines = "\n".join(
-            tr("  • Record {belegnr} ({zuzahlung} €): {grund}").format(
-                belegnr=e["belegnr"], zuzahlung=e["zuzahlung"], grund=e["grund"]
+            tr("  • Record {record_nr} ({copayment} €): {reason}").format(
+                record_nr=e["belegnr"], copayment=e["zuzahlung"], reason=e["grund"]
             )
             for e in excluded[:12]
         )
@@ -563,10 +563,10 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
             messagebox.showerror(
                 tr("No claimable record"),
                 tr(
-                    "None of the {n_selected_belegnr_list} selected records has a co-payment that "
-                    "could be claimed:\n\n{zeilen}\n\nA co-payment claim under § 43c SGB V "
+                    "None of the {n_selected_record_nr_list} selected records has a co-payment that "
+                    "could be claimed:\n\n{lines}\n\nA co-payment claim under § 43c SGB V "
                     "requires a co-payment that could not be collected. No file is created."
-                ).format(n_selected_belegnr_list=len(self.selected_record_nr_list), zeilen=lines),
+                ).format(n_selected_record_nr_list=len(self.selected_record_nr_list), lines=lines),
             )
             return False
 
@@ -576,21 +576,21 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
 
                 tr(
 
-                    "{n_ausgeschlossen} of {n_selected_belegnr_list} records are not included in "
+                    "{n_excluded} of {n_selected_record_nr_list} records are not included in "
 
-                    "the file:\n\n{zeilen}\n\nThe file therefore contains {verbleibend} record(s). "
+                    "the file:\n\n{lines}\n\nThe file therefore contains {remaining} record(s). "
 
                     "Continue?"
 
                 ).format(
 
-                    n_ausgeschlossen=len(excluded),
+                    n_excluded=len(excluded),
 
-                    n_selected_belegnr_list=len(self.selected_record_nr_list),
+                    n_selected_record_nr_list=len(self.selected_record_nr_list),
 
-                    zeilen=lines,
+                    lines=lines,
 
-                    verbleibend=remaining,
+                    remaining=remaining,
 
                 ),
 
@@ -617,8 +617,8 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
             return True
 
         lines = "\n".join(
-            tr("  • Record {belegnr} ({name}): {grund}").format(
-                belegnr=t["belegnr"], name=t["name"], grund=t["grund"]
+            tr("  • Record {record_nr} ({name}): {reason}").format(
+                record_nr=t["belegnr"], name=t["name"], reason=t["grund"]
             )
             for t in matches[:12]
         )
@@ -630,9 +630,9 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
 
                 tr(
 
-                    "{n_treffer} of {n_selected_belegnr_list} records appear in the supplementary "
+                    "{n_hits} of {n_selected_record_nr_list} records appear in the supplementary "
 
-                    "claim exactly as in the initial invoice:\n\n{zeilen}\n\nAccording to "
+                    "claim exactly as in the initial invoice:\n\n{lines}\n\nAccording to "
 
                     "Annex 1, section 7.4.1, a supplementary claim (VKZ 02) may only contain "
 
@@ -646,11 +646,11 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
 
                 ).format(
 
-                    n_treffer=len(matches),
+                    n_hits=len(matches),
 
-                    n_selected_belegnr_list=len(self.selected_record_nr_list),
+                    n_selected_record_nr_list=len(self.selected_record_nr_list),
 
-                    zeilen=lines,
+                    lines=lines,
 
                 ),
 
@@ -753,7 +753,7 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
                     values=(
                         b_nr,
                         name,
-                        tr("+{differenz:g} per appointment").format(differenz=difference),
+                        tr("+{difference:g} per appointment").format(difference=difference),
                     ),
                 )
 
@@ -770,15 +770,15 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
 
         item_count = sum(b["positionen"] for b in report if not b["ausgelassen"])
         text = tr(
-            "Quantity difference {differenz:g} per appointment set: {n_mods} record(s), "
+            "Quantity difference {difference:g} per appointment set: {n_mods} record(s), "
             "{anz_pos} item(s)."
-        ).format(differenz=difference, n_mods=len(mods), anz_pos=item_count)
+        ).format(difference=difference, n_mods=len(mods), anz_pos=item_count)
         if omitted:
             text += tr(
-                "\n\nWithout a time-interval item, therefore removed from the selection:\n{liste}"
+                "\n\nWithout a time-interval item, therefore removed from the selection:\n{listing}"
             ).format(
-                liste="\n".join(
-                    tr("  • Record {belegnr} ({name})").format(belegnr=b["belegnr"], name=b["name"])
+                listing="\n".join(
+                    tr("  • Record {record_nr} ({name})").format(record_nr=b["belegnr"], name=b["name"])
                     for b in omitted[:12]
                 )
             )
@@ -786,10 +786,10 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
         if with_freetext:
             text += tr(
                 "\n\nAttention — these records contain free texts (TXT/MWS) for individual items. "
-                "Please check in the preview that they still belong to the right item:\n{liste}"
+                "Please check in the preview that they still belong to the right item:\n{listing}"
             ).format(
-                liste="\n".join(
-                    tr("  • Record {belegnr}").format(belegnr=b["belegnr"])
+                listing="\n".join(
+                    tr("  • Record {record_nr}").format(record_nr=b["belegnr"])
                     for b in with_freetext[:12]
                 )
             )
@@ -1095,13 +1095,13 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
         name = f"{b.get('nachname', '')}, {b.get('vorname', '')}".strip(", ")
         self.lbl_ins_name.config(text=tr("Insured person: {name}").format(name=name))
         self.lbl_insured_nr.config(
-            text=tr("Insurance no.: {versichertennummer}").format(
-                versichertennummer=b.get("versichertennummer", "-")
+            text=tr("Insurance no.: {insured_number}").format(
+                insured_number=b.get("versichertennummer", "-")
             )
         )
         birth_raw = b.get("geburtstag", "")
         birth_fmt = format_date_german(birth_raw) if birth_raw else "-"
-        self.lbl_birthday.config(text=tr("Date of birth: {geb_fmt}").format(geb_fmt=birth_fmt))
+        self.lbl_birthday.config(text=tr("Date of birth: {birth_fmt}").format(birth_fmt=birth_fmt))
 
         # Fill edit fields
         self.entry_tariff_code.delete(0, "end")
@@ -1199,7 +1199,7 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
         b["total_zuzahlung"] = tot_zuz
 
         self.lbl_sum_gross.config(
-            text=tr("Gross: {brutto:.2f} €").format(brutto=gross).replace(".", ",")
+            text=tr("Gross: {gross:.2f} €").format(gross=gross).replace(".", ",")
         )
         self.lbl_sum_zuz.config(
             text=tr("Co-payment: {tot_zuz:.2f} €").format(tot_zuz=tot_zuz).replace(".", ",")
@@ -1213,7 +1213,7 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
             )
         else:
             self.lbl_sum_inv.config(
-                text=tr("Invoice amount (net): {netto:.2f} €").format(netto=net).replace(".", ",")
+                text=tr("Invoice amount (net): {net:.2f} €").format(net=net).replace(".", ",")
             )
 
     def _mark_active_record_modified(self) -> None:
@@ -1557,8 +1557,8 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
             self.btn_diff_check.state(["!disabled"])
             if self.manual_content is not None:
                 self.frame_mod.config(
-                    text=tr(" New version — EDITED MANUALLY ({anzahl} records) ").format(
-                        anzahl=count
+                    text=tr(" New version — EDITED MANUALLY ({count} records) ").format(
+                        count=count
                     )
                 )
                 status = tr(
@@ -1568,7 +1568,7 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
                 )
             else:
                 self.frame_mod.config(
-                    text=tr(" New version — preview ({anzahl} records) ").format(anzahl=count)
+                    text=tr(" New version — preview ({count} records) ").format(count=count)
                 )
                 status = tr(
                     "This version is saved when generating. It is editable — it is checked "
@@ -1613,9 +1613,9 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
         for line_no, col_no, ch in check_iso_8859_1(text)[:10]:
             encoding_issues.append(
                 tr(
-                    "Line {zeile}, column {spalte}: '{zeichen}' (U+{v2:04X}) cannot be saved "
+                    "Line {line}, column {column}: '{chars}' (U+{v2:04X}) cannot be saved "
                     "in ISO-8859-1"
-                ).format(zeile=line_no, spalte=col_no, zeichen=ch, v2=ord(ch))
+                ).format(line=line_no, column=col_no, chars=ch, v2=ord(ch))
             )
 
         errors: list[str] = []
@@ -1645,17 +1645,17 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
                 tr("Character cannot be saved"),
                 tr(
                     "The version contains characters that ISO-8859-1 does not know:\n\n"
-                    "{liste}\n\nTypical cause: text pasted from Word or Outlook "
+                    "{listing}\n\nTypical cause: text pasted from Word or Outlook "
                     "(typographic quotes, dashes)."
-                ).format(liste="\n".join(enc)),
+                ).format(listing="\n".join(enc)),
             )
             return
 
         if errors:
             messagebox.showerror(
                 tr("Check failed"),
-                tr("{n_fehler} errors found:\n\n{liste}").format(
-                    n_fehler=len(errors), liste="\n".join(f"• {f}" for f in errors[:15])
+                tr("{n_errors} errors found:\n\n{listing}").format(
+                    n_errors=len(errors), listing="\n".join(f"• {f}" for f in errors[:15])
                 ),
             )
             return
@@ -1663,8 +1663,8 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
         if warnings:
             messagebox.showwarning(
                 tr("Valid with warnings"),
-                tr("No errors, but {n_warnungen} warnings:\n\n{liste}").format(
-                    n_warnungen=len(warnings), liste="\n".join(f"• {w}" for w in warnings[:15])
+                tr("No errors, but {n_warnungen} warnings:\n\n{listing}").format(
+                    n_warnungen=len(warnings), listing="\n".join(f"• {w}" for w in warnings[:15])
                 ),
             )
             return
@@ -1697,9 +1697,9 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
                 tr("Character cannot be saved"),
                 tr(
                     "The edited version contains characters that ISO-8859-1 does not know and "
-                    "that therefore cannot be saved:\n\n{liste}\n\nTypical cause: text pasted "
+                    "that therefore cannot be saved:\n\n{listing}\n\nTypical cause: text pasted "
                     "from Word or Outlook."
-                ).format(liste="\n".join(enc)),
+                ).format(listing="\n".join(enc)),
             )
             return False
 
@@ -1707,12 +1707,12 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
             messagebox.showerror(
                 tr("Edited version is invalid"),
                 tr(
-                    "The file was NOT saved. {n_fehler} errors:\n\n{liste}{v2}\n\n"
+                    "The file was NOT saved. {n_errors} errors:\n\n{listing}{v2}\n\n"
                     "Most common cause after manual editing: segment counter in UNT, totals "
                     "in GES or the message count in UNZ no longer match the changed content."
                 ).format(
-                    n_fehler=len(errors),
-                    liste="\n".join(f"• {f}" for f in errors[:15]),
+                    n_errors=len(errors),
+                    listing="\n".join(f"• {f}" for f in errors[:15]),
                     v2="\n…" if len(errors) > 15 else "",
                 ),
             )
@@ -1720,9 +1720,9 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
 
         if warnings and not messagebox.askyesno(
             tr("Warnings in the edited version"),
-            tr("No errors, but {n_warnungen} warnings:\n\n{liste}{v2}\n\nSave anyway?").format(
+            tr("No errors, but {n_warnungen} warnings:\n\n{listing}{v2}\n\nSave anyway?").format(
                 n_warnungen=len(warnings),
-                liste="\n".join(f"• {w}" for w in warnings[:10]),
+                listing="\n".join(f"• {w}" for w in warnings[:10]),
                 v2="\n…" if len(warnings) > 10 else "",
             ),
         ):

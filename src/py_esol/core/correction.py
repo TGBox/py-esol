@@ -797,15 +797,15 @@ def generate_correction_esol(
 
             if not selected_set:
                 lines_str = "\n".join(
-                    tr("  Record {belegnr}: {grund}").format(belegnr=e["belegnr"], grund=e["grund"])
+                    tr("  Record {record_nr}: {reason}").format(record_nr=e["belegnr"], reason=e["grund"])
                     for e in excluded
                 )
                 raise ValueError(
                     tr(
-                        "No record is left for a co-payment claim:\n{zeilen}\n\n"
+                        "No record is left for a co-payment claim:\n{lines}\n\n"
                         "A co-payment claim under § 43c SGB V requires a co-payment "
                         "that could not be collected."
-                    ).format(zeilen=lines_str)
+                    ).format(lines=lines_str)
                 )
 
     # First pass: extract header metadata and calculate per-status totals for selected records

@@ -124,9 +124,9 @@ def merge_ehe_segments(text: str) -> tuple[str, list[str]]:
             if (item_code, service_date) in first_per_day:
                 report.append(
                     tr(
-                        "Record {v2}: item {position} on {datum} occurs more than once "
+                        "Record {v2}: item {position} on {date_value} occurs more than once "
                         "but differs in price, co-payment etc. - not merged."
-                    ).format(v2=record_nr or "?", position=item_code, datum=service_date)
+                    ).format(v2=record_nr or "?", position=item_code, date_value=service_date)
                 )
             else:
                 first_per_day[(item_code, service_date)] = i
@@ -200,9 +200,9 @@ def merge_ehe_file(source: Path, out_dir: Path | None = None) -> tuple[Path | No
         line_no, col_no, char = unencodable[0]
         raise ValueError(
             tr(
-                "Line {zeile}, column {spalte}: '{zeichen}' (U+{v2:04X}) "
+                "Line {line}, column {column}: '{chars}' (U+{v2:04X}) "
                 "cannot be saved in ISO-8859-1."
-            ).format(zeile=line_no, spalte=col_no, zeichen=char, v2=ord(char))
+            ).format(line=line_no, column=col_no, chars=char, v2=ord(char))
         )
 
     dst_path = target_path(source, out_dir)

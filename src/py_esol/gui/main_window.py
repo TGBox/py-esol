@@ -871,8 +871,8 @@ class EsolValidatorGUI(tk.Tk):
         after = validator.validate_string(target.read_text(encoding="iso-8859-1"))
         new_errors = {str(e) for e in after.get_errors()} - {str(e) for e in before.get_errors()}
 
-        text = tr("Anonymous copy created:\n\n{ziel}\n\n{liste}").format(
-            ziel=target, liste="\n".join(anon.report())
+        text = tr("Anonymous copy created:\n\n{target}\n\n{listing}").format(
+            target=target, listing="\n".join(anon.report())
         )
         if new_errors:
             # Either a replacement value is invalid, or fixing a level 1/2
@@ -880,8 +880,8 @@ class EsolValidatorGUI(tk.Tk):
             level12_errors = [
                 e for e in before.get_errors() if str(e).startswith(("ERROR [1.1", "ERROR [1.2"))
             ]
-            text += tr("\n\nThe copy shows errors that the original did not show:\n{liste}").format(
-                liste="\n".join(sorted(new_errors)[:5])
+            text += tr("\n\nThe copy shows errors that the original did not show:\n{listing}").format(
+                listing="\n".join(sorted(new_errors)[:5])
             )
             text += (
                 tr(
@@ -928,8 +928,8 @@ class EsolValidatorGUI(tk.Tk):
         self.clipboard_append(ticket_text)
         messagebox.showinfo(
             tr("Support report"),
-            tr("The support report was copied to the clipboard.\n\n{liste}").format(
-                liste="\n".join(header_lines)
+            tr("The support report was copied to the clipboard.\n\n{listing}").format(
+                listing="\n".join(header_lines)
             ),
         )
 

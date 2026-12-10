@@ -537,8 +537,8 @@ def check_prescription(record: dict[str, Any]) -> list[dict[str, str]]:
                     "stufe": "fehler",
                     "text": tr(
                         "First treatment ({v2:%d.%m.%Y}) is BEFORE the prescription date "
-                        "({vo_datum:%d.%m.%Y})."
-                    ).format(v2=treatment_dates[0], vo_datum=rx_date),
+                        "({rx_date:%d.%m.%Y})."
+                    ).format(v2=treatment_dates[0], rx_date=rx_date),
                 }
             )
         span_days = (treatment_dates[-1] - rx_date).days
@@ -547,17 +547,17 @@ def check_prescription(record: dict[str, Any]) -> list[dict[str, str]]:
                 {
                     "stufe": "warnung",
                     "text": tr(
-                        "Last treatment is {spanne} days after the prescription date — "
+                        "Last treatment is {span} days after the prescription date — "
                         "check the validity of the prescription."
-                    ).format(spanne=span_days),
+                    ).format(span=span_days),
                 }
             )
     if rx_date and rx_date > datetime.date.today():
         hints.append(
             {
                 "stufe": "fehler",
-                "text": tr("Prescription date ({vo_datum:%d.%m.%Y}) is in the future.").format(
-                    vo_datum=rx_date
+                "text": tr("Prescription date ({rx_date:%d.%m.%Y}) is in the future.").format(
+                    rx_date=rx_date
                 ),
             }
         )
@@ -681,46 +681,46 @@ def prescription_text_lines(record: dict[str, Any]) -> list[str]:
     )
 
     lines = [
-        tr("Prescription of:    {verordnungsdatum_text}").format(
-            verordnungsdatum_text=zhe.get("verordnungsdatum_text", "—")
+        tr("Prescription of:    {prescription_date_text}").format(
+            prescription_date_text=zhe.get("verordnungsdatum_text", "—")
         ),
-        tr("Prescribing physician: {arzt_text}").format(arzt_text=zhe.get("arzt_text", "—")),
-        tr("Prescription type:  {verordnungsart_text}").format(
-            verordnungsart_text=zhe.get("verordnungsart_text", "—")
+        tr("Prescribing physician: {doctor_text}").format(doctor_text=zhe.get("arzt_text", "—")),
+        tr("Prescription type:  {prescription_type_text}").format(
+            prescription_type_text=zhe.get("verordnungsart_text", "—")
         ),
-        tr("Diagnosis group:    {diagnosegruppe_text}").format(
-            diagnosegruppe_text=zhe.get("diagnosegruppe_text", "—")
+        tr("Diagnosis group:    {diagnosis_group_text}").format(
+            diagnosis_group_text=zhe.get("diagnosegruppe_text", "—")
         ),
-        tr("Leading symptoms:   {leitsymptomatik_text}").format(
-            leitsymptomatik_text=zhe.get("leitsymptomatik_text", "—")
+        tr("Leading symptoms:   {lead_symptoms_text}").format(
+            lead_symptoms_text=zhe.get("leitsymptomatik_text", "—")
         ),
     ]
     if zhe.get("ind_leitsymptomatik"):
         lines.append(
-            tr("  individual:         {ind_leitsymptomatik}").format(
-                ind_leitsymptomatik=zhe["ind_leitsymptomatik"]
+            tr("  individual:         {ind_lead_symptoms}").format(
+                ind_lead_symptoms=zhe["ind_leitsymptomatik"]
             )
         )
     lines += [
         tr("ICD-10 diagnosis(es): {dia_text}").format(dia_text=dia_text),
-        tr("Therapy frequency:  {therapiefrequenz_text}").format(
-            therapiefrequenz_text=zhe.get("therapiefrequenz_text", "—")
+        tr("Therapy frequency:  {therapy_frequency_text}").format(
+            therapy_frequency_text=zhe.get("therapiefrequenz_text", "—")
         ),
-        tr("Therapy report:     {therapiebericht_text}").format(
-            therapiebericht_text=zhe.get("therapiebericht_text", "—")
+        tr("Therapy report:     {therapy_report_text}").format(
+            therapy_report_text=zhe.get("therapiebericht_text", "—")
         ),
-        tr("Home visit:         {hausbesuch_text}").format(
-            hausbesuch_text=zhe.get("hausbesuch_text", "—")
+        tr("Home visit:         {home_visit_text}").format(
+            home_visit_text=zhe.get("hausbesuch_text", "—")
         ),
-        tr("Urgency:            {dringlich_text}").format(
-            dringlich_text=zhe.get("dringlich_text", "—")
+        tr("Urgency:            {urgent_text}").format(
+            urgent_text=zhe.get("dringlich_text", "—")
         ),
-        tr("Co-payment status: {zuzahlungskennzeichen_text}").format(
-            zuzahlungskennzeichen_text=zhe.get("zuzahlungskennzeichen_text", "—")
+        tr("Co-payment status: {copayment_indicator_text}").format(
+            copayment_indicator_text=zhe.get("zuzahlungskennzeichen_text", "—")
         ),
-        tr("Treatment period:   {zeitraum_text} ({anzahl_behandlungstage} treatment days)").format(
-            zeitraum_text=summary.get("zeitraum_text", "—"),
-            anzahl_behandlungstage=summary.get("anzahl_behandlungstage", 0),
+        tr("Treatment period:   {period_text} ({count_treatment_days} treatment days)").format(
+            period_text=summary.get("zeitraum_text", "—"),
+            count_treatment_days=summary.get("anzahl_behandlungstage", 0),
         ),
     ]
 
@@ -760,8 +760,8 @@ def prescription_text_lines(record: dict[str, Any]) -> list[str]:
     if record.get("genehmigung"):
         for skz in record["genehmigung"]:
             lines.append(
-                tr("Approval:           {kennzeichen} of {v2} (type {v3})").format(
-                    kennzeichen=skz.get("kennzeichen", "—"),
+                tr("Approval:           {indicator} of {v2} (type {v3})").format(
+                    indicator=skz.get("kennzeichen", "—"),
                     v2=format_date(skz.get("datum")),
                     v3=skz.get("art") or "—",
                 )

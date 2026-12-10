@@ -91,9 +91,9 @@ class RecipeTreeFrame(ttk.Frame):
 
         count = len(self._index)
         if hits_only is None:
-            self.lbl_status.config(text=tr("{anzahl} nodes").format(anzahl=count))
+            self.lbl_status.config(text=tr("{count} nodes").format(count=count))
         else:
-            self.lbl_status.config(text=tr("{anzahl} hits").format(anzahl=count))
+            self.lbl_status.config(text=tr("{count} hits").format(count=count))
 
     def _insert_node(
         self, parent_iid: str, node: dict[str, Any], depth: int, hits_only: set[str] | None

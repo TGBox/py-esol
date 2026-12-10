@@ -36,7 +36,7 @@ def main() -> None:
     for name in args.files:
         file_path = Path(name)
         if not file_path.is_file():
-            print(tr("ERROR   File not found: {pfad}").format(pfad=file_path), file=sys.stderr)
+            print(tr("ERROR   File not found: {path}").format(path=file_path), file=sys.stderr)
             has_error = True
             continue
         try:
