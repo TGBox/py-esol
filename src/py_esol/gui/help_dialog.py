@@ -42,7 +42,7 @@ def _get_help_sections() -> list[_HelpSection]:
         _HelpSection(
             topic_id="overview",
             title=tr("1. Overview & getting started"),
-            keywords="overview start basics §302 sgv v exe data json shortcuts f1 f11 theme",
+            keywords="overview start basics §302 sgb v exe data json shortcuts f1 f11 theme",
             blocks=(
                 _HelpBlock("h1", tr("Overview & Getting Started")),
                 _HelpBlock(
@@ -136,7 +136,8 @@ def _get_help_sections() -> list[_HelpSection]:
                         "Level 1 (Physical & Envelope Integrity — 1.1.*): Checks ISO-8859-1 byte "
                         "encoding (rejecting UTF-8 BOM/multi-byte artifacts), UN/EDIFACT segment "
                         "terminators ('), UNB/UNH/UNT/UNZ reference pairing, message counts, "
-                        "mandatory syntax version 21, and single invoice kind per transmission."
+                        "uniform message version 21 in UNH, and single invoice kind per "
+                        "transmission."
                     ),
                 ),
                 _HelpBlock(
@@ -427,11 +428,11 @@ def _get_help_sections() -> list[_HelpSection]:
                     "code",
                     tr(
                         "Selectable field groups:\n"
-                        "  versicherter  Patient names, birth day/month (year kept), KVNR, street\n"
-                        "  arzt          Prescribing physician LANR\n"
-                        "  praxis        Practice BSNR and contact person in NAM\n"
-                        "  diagnosen     ICD-10 codes and free-text diagnoses in DIA/TXT\n"
-                        "  belegnummer   Claim and invoice reference numbers (when fully external)"
+                        "  versicherter  Last/first name, KVNR; date of birth cut to birth year\n"
+                        "  arzt          Prescribing physician LANR (BSNR is kept)\n"
+                        "  praxis        Name and e-mail from the NAM segment\n"
+                        "  diagnosen     ICD-10 codes and diagnosis free text\n"
+                        "  belegnummer   Record number, IKs of payer, health insurer and provider"
                     ),
                 ),
                 _HelpBlock(
@@ -521,9 +522,8 @@ def _get_help_sections() -> list[_HelpSection]:
                 _HelpBlock(
                     "bullet",
                     tr(
-                        "SLGA / SLLA: Collective invoice summary message (Sammelrechnung / "
-                        "Summen) and individual prescription detail message (Leistungserbringer "
-                        "Einzelabrechnung)."
+                        "SLGA / SLLA: Invoice summary message carrying the totals (SLGA) and "
+                        "individual billing message with one INV block per prescription (SLLA)."
                     ),
                 ),
                 _HelpBlock(

@@ -128,6 +128,7 @@ class RecordDashboardFrame(ttk.Frame):
         sb_y.pack(side="right", fill="y")
 
         self.record_tree.bind("<<TreeviewSelect>>", self._on_record_selected)
+        self.record_tree.bind("<Double-1>", lambda _e: self._trigger_editor())
 
         # Right Pane: Support instructions & detail focus
         right_frame = ttk.LabelFrame(paned, text=tr(" Support instructions & details "), padding=8)

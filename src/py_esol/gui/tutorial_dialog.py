@@ -206,8 +206,9 @@ def _get_tutorial_steps() -> list[_TutorialStep]:
                     "(corrective invoice), and VKZ 10 (blank prescription resumption)."
                 ),
                 tr(
-                    "Every generated correction file automatically upgrades version headers to "
-                    "V21, updates URI back-references, recalculates BES/GES totals, and validates."
+                    "Every generated correction file automatically upgrades UNH message versions "
+                    "from 20 to 21, updates URI back-references, recalculates BES/GES totals, "
+                    "and validates."
                 ),
                 tr(
                     "'Cover sheet PDF' creates print-ready § 302 Begleitzettel PDFs pre-filled "
@@ -216,7 +217,8 @@ def _get_tutorial_steps() -> list[_TutorialStep]:
             ),
             tip=tr(
                 "For VKZ 03 co-payment reclaims, py-esol preserves original exemption "
-                "indicators 1 and 5 and zeroes GES gross amounts per payer rule 1.3.13.5."
+                "indicators 1 and 5 and sets the GES gross amount to 0,00 (rule 1.3.13.5, "
+                "otherwise payer error 30209)."
             ),
         ),
         _TutorialStep(
