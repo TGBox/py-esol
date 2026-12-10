@@ -219,8 +219,7 @@ class FktContentRule(RuleInterface):
                     3,
                     "1.3.3.3",
                     tr(
-                        'SLLA.FKT: IK payer "{ik_kt}" does not match '
-                        'SLGA.FKT.IK payer "{ikPayer}".'
+                        'SLLA.FKT: IK payer "{ik_kt}" does not match SLGA.FKT.IK payer "{ikPayer}".'
                     ).format(ik_kt=ik_kt, ikPayer=slga["ikKostentraeger"]),
                     "FKT",
                     seg_index,

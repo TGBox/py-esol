@@ -880,9 +880,9 @@ class EsolValidatorGUI(tk.Tk):
             level12_errors = [
                 e for e in before.get_errors() if str(e).startswith(("ERROR [1.1", "ERROR [1.2"))
             ]
-            text += tr("\n\nThe copy shows errors that the original did not show:\n{listing}").format(
-                listing="\n".join(sorted(new_errors)[:5])
-            )
+            text += tr(
+                "\n\nThe copy shows errors that the original did not show:\n{listing}"
+            ).format(listing="\n".join(sorted(new_errors)[:5]))
             text += (
                 tr(
                     "\n\nThe original had errors at level 1/2 — the check stopped there. "

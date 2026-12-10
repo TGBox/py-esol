@@ -117,9 +117,9 @@ class SkzContentRule(RuleInterface):
                 ValidationError.warning(
                     3,
                     "1.3.14.2",
-                    tr('SKZ (block {block_idx}): Approval date "{date_value}" is in the future.').format(
-                        block_idx=block_idx, date_value=approval_date
-                    ),
+                    tr(
+                        'SKZ (block {block_idx}): Approval date "{date_value}" is in the future.'
+                    ).format(block_idx=block_idx, date_value=approval_date),
                     "SKZ",
                     seg_index,
                 )

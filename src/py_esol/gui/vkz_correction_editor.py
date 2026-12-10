@@ -563,7 +563,8 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
             messagebox.showerror(
                 tr("No claimable record"),
                 tr(
-                    "None of the {n_selected_record_nr_list} selected records has a co-payment that "
+                    "None of the {n_selected_record_nr_list} selected records has a co-payment "
+                    "that "
                     "could be claimed:\n\n{lines}\n\nA co-payment claim under § 43c SGB V "
                     "requires a co-payment that could not be collected. No file is created."
                 ).format(n_selected_record_nr_list=len(self.selected_record_nr_list), lines=lines),
@@ -571,30 +572,18 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
             return False
 
         return messagebox.askokcancel(
-
-                tr("Records without a claim will be left out"),
-
-                tr(
-
-                    "{n_excluded} of {n_selected_record_nr_list} records are not included in "
-
-                    "the file:\n\n{lines}\n\nThe file therefore contains {remaining} record(s). "
-
-                    "Continue?"
-
-                ).format(
-
-                    n_excluded=len(excluded),
-
-                    n_selected_record_nr_list=len(self.selected_record_nr_list),
-
-                    lines=lines,
-
-                    remaining=remaining,
-
-                ),
-
-            )
+            tr("Records without a claim will be left out"),
+            tr(
+                "{n_excluded} of {n_selected_record_nr_list} records are not included in "
+                "the file:\n\n{lines}\n\nThe file therefore contains {remaining} record(s). "
+                "Continue?"
+            ).format(
+                n_excluded=len(excluded),
+                n_selected_record_nr_list=len(self.selected_record_nr_list),
+                lines=lines,
+                remaining=remaining,
+            ),
+        )
 
     def _confirm_unchanged_records(self, is_manual_edit: bool) -> bool:
         """VKZ 02: warn about records copied unchanged from the initial invoice.
@@ -625,42 +614,24 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
         if len(matches) > 12:
             lines += tr("\n  • … and {v2} more").format(v2=len(matches) - 12)
         return messagebox.askyesno(
+            tr("Supplementary claim contains items already billed"),
+            tr(
+                "{n_hits} of {n_selected_record_nr_list} records appear in the supplementary "
+                "claim exactly as in the initial invoice:\n\n{lines}\n\nAccording to "
+                "Annex 1, section 7.4.1, a supplementary claim (VKZ 02) may only contain "
+                "items, quantity or price differences that were missing from the initial "
+                "invoice. Saved like this, the file claims these records a second time.\n\n"
+                'If a quantity is missing per appointment, use the button "Quantity difference '
+                'per appointment".\n\nSave anyway?'
+            ).format(
+                n_hits=len(matches),
+                n_selected_record_nr_list=len(self.selected_record_nr_list),
+                lines=lines,
+            ),
+            default="no",
+        )
 
-                tr("Supplementary claim contains items already billed"),
-
-                tr(
-
-                    "{n_hits} of {n_selected_record_nr_list} records appear in the supplementary "
-
-                    "claim exactly as in the initial invoice:\n\n{lines}\n\nAccording to "
-
-                    "Annex 1, section 7.4.1, a supplementary claim (VKZ 02) may only contain "
-
-                    "items, quantity or price differences that were missing from the initial "
-
-                    "invoice. Saved like this, the file claims these records a second time.\n\n"
-
-                    'If a quantity is missing per appointment, use the button "Quantity difference '
-
-                    'per appointment".\n\nSave anyway?'
-
-                ).format(
-
-                    n_hits=len(matches),
-
-                    n_selected_record_nr_list=len(self.selected_record_nr_list),
-
-                    lines=lines,
-
-                ),
-
-                default="no",
-
-            )
-
-    def _apply_quantity_diff(
-        self, difference: float | None = None, ask: bool = True
-    ) -> None:
+    def _apply_quantity_diff(self, difference: float | None = None, ask: bool = True) -> None:
         """VKZ 02: apply a quantity-difference supplementary claim to all records.
 
         Keeps only time-interval items (from data/zeitintervall_positionen.json)
@@ -778,7 +749,9 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
                 "\n\nWithout a time-interval item, therefore removed from the selection:\n{listing}"
             ).format(
                 listing="\n".join(
-                    tr("  • Record {record_nr} ({name})").format(record_nr=b["belegnr"], name=b["name"])
+                    tr("  • Record {record_nr} ({name})").format(
+                        record_nr=b["belegnr"], name=b["name"]
+                    )
                     for b in omitted[:12]
                 )
             )
@@ -1557,9 +1530,7 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
             self.btn_diff_check.state(["!disabled"])
             if self.manual_content is not None:
                 self.frame_mod.config(
-                    text=tr(" New version — EDITED MANUALLY ({count} records) ").format(
-                        count=count
-                    )
+                    text=tr(" New version — EDITED MANUALLY ({count} records) ").format(count=count)
                 )
                 status = tr(
                     "⚠ Edited manually. This version is saved unchanged when generating — "
@@ -1663,8 +1634,8 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
         if warnings:
             messagebox.showwarning(
                 tr("Valid with warnings"),
-                tr("No errors, but {n_warnungen} warnings:\n\n{listing}").format(
-                    n_warnungen=len(warnings), listing="\n".join(f"• {w}" for w in warnings[:15])
+                tr("No errors, but {n_warnings} warnings:\n\n{listing}").format(
+                    n_warnings=len(warnings), listing="\n".join(f"• {w}" for w in warnings[:15])
                 ),
             )
             return
@@ -1720,8 +1691,8 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
 
         if warnings and not messagebox.askyesno(
             tr("Warnings in the edited version"),
-            tr("No errors, but {n_warnungen} warnings:\n\n{listing}{v2}\n\nSave anyway?").format(
-                n_warnungen=len(warnings),
+            tr("No errors, but {n_warnings} warnings:\n\n{listing}{v2}\n\nSave anyway?").format(
+                n_warnings=len(warnings),
                 listing="\n".join(f"• {w}" for w in warnings[:10]),
                 v2="\n…" if len(warnings) > 10 else "",
             ),

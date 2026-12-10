@@ -24,12 +24,12 @@ FIXTURE = Path(__file__).resolve().parent / "fixtures" / "valid_esol_smoke"
 REAL_FILES = Path(__file__).resolve().parent.parent / "testdata" / "in"
 
 
-def basis() -> str:
+def base_esol() -> str:
     return read_esol_file_text(FIXTURE)
 
 
-def basis_lines() -> list[str]:
-    return [line for line in basis().replace("\r\n", "\n").split("\n") if line]
+def base_lines() -> list[str]:
+    return [line for line in base_esol().replace("\r\n", "\n").split("\n") if line]
 
 
 def assemble(lines) -> str:
@@ -72,26 +72,26 @@ def codes(text: str) -> set:
     return {e.code for e in _result(text).get_errors()}
 
 
-def warnungen(text: str) -> set:
+def warning_codes(text: str) -> set:
     return {w.code for w in _result(text).get_warnings()}
 
 
 def replaced(old: str, new: str) -> str:
     """Return the fixture with exactly one occurrence replaced."""
-    text = basis()
+    text = base_esol()
     assert old in text, f"Pattern {old!r} not found in fixture"
     return assemble(text.replace(old, new, 1).replace("\r\n", "\n").split("\n"))
 
 
 def without(tag: str) -> str:
     """Return the fixture without any segments starting with the given tag."""
-    return assemble([line for line in basis_lines() if not line.startswith(tag)])
+    return assemble([line for line in base_lines() if not line.startswith(tag)])
 
 
-def mit_segment(after_tag: str, segment: str) -> str:
+def with_segment(after_tag: str, segment: str) -> str:
     """Return the fixture with an additional segment inserted after each <after_tag>."""
     lines = []
-    for line in basis_lines():
+    for line in base_lines():
         lines.append(line)
         if line.startswith(after_tag):
             lines.append(segment)

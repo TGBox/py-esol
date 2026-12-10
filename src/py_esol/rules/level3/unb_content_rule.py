@@ -111,9 +111,9 @@ class UnbContentRule(RuleInterface):
                     ValidationError.warning(
                         3,
                         "1.3.1.3",
-                        tr(
-                            'UNB: Recipient IK "{recipient_ik}" has an invalid check digit.'
-                        ).format(recipient_ik=recipient_ik),
+                        tr('UNB: Recipient IK "{recipient_ik}" has an invalid check digit.').format(
+                            recipient_ik=recipient_ik
+                        ),
                         "UNB",
                         seg_index,
                     )

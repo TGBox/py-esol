@@ -469,7 +469,9 @@ class Muster13PreviewFrame(ttk.Frame):
                 self._last_canvas_size = new_size
                 self._update_canvas_display()
 
-    def load_record(self, record: dict[str, Any], validation_errors: list[str] | None = None) -> None:
+    def load_record(
+        self, record: dict[str, Any], validation_errors: list[str] | None = None
+    ) -> None:
         """Populate the virtual prescription sheet with the selected record's data."""
         self.current_record = record
         self.validation_errors = validation_errors or []
@@ -514,9 +516,7 @@ class Muster13PreviewFrame(ttk.Frame):
         total_copay = float(record.get("total_zuzahlung", 0.0))
         net = round(gross - total_copay, 2)
 
-        self.lbl_gross.config(
-            text=tr("Gross: {gross:.2f} €").format(gross=gross).replace(".", ",")
-        )
+        self.lbl_gross.config(text=tr("Gross: {gross:.2f} €").format(gross=gross).replace(".", ","))
         self.lbl_pct_copay.config(text=f"10%: {pct_copay:.2f} €".replace(".", ","))
         self.lbl_flat_copay.config(
             text=tr("€10 flat fee: {flat_copay:.2f} €")
@@ -526,9 +526,7 @@ class Muster13PreviewFrame(ttk.Frame):
         self.lbl_total_zuz.config(
             text=tr("Co-payment: {tot_zuz:.2f} €").format(tot_zuz=total_copay).replace(".", ",")
         )
-        self.lbl_net.config(
-            text=tr("Insurer share: {net:.2f} €").format(net=net).replace(".", ",")
-        )
+        self.lbl_net.config(text=tr("Insurer share: {net:.2f} €").format(net=net).replace(".", ","))
 
         # Error banner if errors apply to this record
         matching = [e for e in self.validation_errors if record_nr in e]
@@ -616,7 +614,10 @@ class Muster13PreviewFrame(ttk.Frame):
                 return val
 
         ik = str(
-            record.get("krankenkasse_ik") or record.get("kostentraeger_ik") or record.get("ik") or ""
+            record.get("krankenkasse_ik")
+            or record.get("kostentraeger_ik")
+            or record.get("ik")
+            or ""
         ).strip()
         name = code_lists.ik_name(ik)
         return name if name else (f"Krankenkasse (IK {ik})" if ik else "Krankenkasse")

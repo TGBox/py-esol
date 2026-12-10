@@ -67,10 +67,13 @@ class UniqueEheDateServiceRule(RuleInterface):
                                     message=(
                                         tr(
                                             'INV block {block_idx}: Billing item number "{code}" '
-                                            'appears more than once on date "{date_value}". The same '
+                                            'appears more than once on date "{date_value}". The '
+                                            "same "
                                             "service on the same day must have different item "
                                             "numbers or be merged via the quantity."
-                                        ).format(block_idx=block_idx, code=code, date_value=service_date)
+                                        ).format(
+                                            block_idx=block_idx, code=code, date_value=service_date
+                                        )
                                     ),
                                     segment="EHE",
                                     segment_index=entry["seg_index"],

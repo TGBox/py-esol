@@ -52,4 +52,3 @@ def translate_legacy_args(argv: list[str]) -> list[str]:
         )
         result.append(f"{new_name}{sep}{value}")
     return result
-

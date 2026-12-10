@@ -284,7 +284,10 @@ def build_table(sources: Path) -> dict[str, Any]:
     """
     order = [
         ("ktr_parsed.json", lambda p: load_payer_json(p, ART_GKV, "ktr")),
-        ("ktr_heilfuersorge.json", lambda p: load_payer_json(p, ART_HEILFUERSORGE, "heilfuersorge")),
+        (
+            "ktr_heilfuersorge.json",
+            lambda p: load_payer_json(p, ART_HEILFUERSORGE, "heilfuersorge"),
+        ),
         # bgliste before gkvliste: UV carriers appear in both directories,
         # but only bgliste includes regional administration and validity dates.
         ("bgliste.txt", load_bg_list),

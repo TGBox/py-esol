@@ -797,7 +797,9 @@ def generate_correction_esol(
 
             if not selected_set:
                 lines_str = "\n".join(
-                    tr("  Record {record_nr}: {reason}").format(record_nr=e["belegnr"], reason=e["grund"])
+                    tr("  Record {record_nr}: {reason}").format(
+                        record_nr=e["belegnr"], reason=e["grund"]
+                    )
                     for e in excluded
                 )
                 raise ValueError(

@@ -127,7 +127,9 @@ def test_generated_file_contains_only_difference():
 
 
 def test_quantity_diff_two():
-    mods, _ = quantity_diff_modifications(SOURCE_ESOL, selected_record_nr_list=["00001"], difference=2)
+    mods, _ = quantity_diff_modifications(
+        SOURCE_ESOL, selected_record_nr_list=["00001"], difference=2
+    )
     text = generate_correction_esol(
         SOURCE_ESOL, target_vk="02", selected_record_nr_list=["00001"], record_modifications=mods
     )

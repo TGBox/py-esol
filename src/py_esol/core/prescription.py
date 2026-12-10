@@ -712,9 +712,7 @@ def prescription_text_lines(record: dict[str, Any]) -> list[str]:
         tr("Home visit:         {home_visit_text}").format(
             home_visit_text=zhe.get("hausbesuch_text", "—")
         ),
-        tr("Urgency:            {urgent_text}").format(
-            urgent_text=zhe.get("dringlich_text", "—")
-        ),
+        tr("Urgency:            {urgent_text}").format(urgent_text=zhe.get("dringlich_text", "—")),
         tr("Co-payment status: {copayment_indicator_text}").format(
             copayment_indicator_text=zhe.get("zuzahlungskennzeichen_text", "—")
         ),
