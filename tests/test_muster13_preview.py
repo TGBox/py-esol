@@ -1,8 +1,12 @@
+import contextlib
 import os
-from unittest.mock import patch
 import tkinter as tk
+from unittest.mock import patch
+
 import pytest
-from gui_muster13_preview import Muster13PreviewFrame
+
+from py_esol.gui.muster13_preview import Muster13PreviewFrame
+
 
 @pytest.fixture(scope="module")
 def _shared_tk_root():
@@ -12,36 +16,32 @@ def _shared_tk_root():
     except Exception as e:
         pytest.skip(f"Tkinter not available: {e}")
     yield root
-    try:
+    with contextlib.suppress(Exception):
         root.destroy()
-    except Exception:
-        pass
 
 
 @pytest.fixture
 def tk_root(_shared_tk_root):
     for child in _shared_tk_root.winfo_children():
-        try:
+        with contextlib.suppress(Exception):
             child.destroy()
-        except Exception:
-            pass
     yield _shared_tk_root
     for child in _shared_tk_root.winfo_children():
-        try:
+        with contextlib.suppress(Exception):
             child.destroy()
-        except Exception:
-            pass
+
 
 def test_muster13_preview_frame_initialization(tk_root):
     frame = Muster13PreviewFrame(tk_root)
     assert frame is not None
     assert frame.active_side == "front"
     assert frame.zoom_mode == "fit"
-    assert frame.current_beleg is None
+    assert frame.current_record is None
 
-def test_muster13_preview_load_beleg(tk_root):
+
+def test_muster13_preview_load_record(tk_root):
     frame = Muster13PreviewFrame(tk_root)
-    sample_beleg = {
+    sample_record = {
         "belegnr": "12345",
         "ik": "104212505",
         "nachname": "Mustermann",
@@ -62,27 +62,36 @@ def test_muster13_preview_load_beleg(tk_root):
         "zuzahlung_pausch": 0.0,
         "total_zuzahlung": 0.0,
         "positions": [
-            {"code": "20501", "tag": "EHE", "anzahl": 6, "einzelbetrag": 25.00, "gesamtbetrag": 150.00, "zuzahlung": 0.0, "datum": "20251011"}
-        ]
+            {
+                "code": "20501",
+                "tag": "EHE",
+                "anzahl": 6,
+                "einzelbetrag": 25.00,
+                "gesamtbetrag": 150.00,
+                "zuzahlung": 0.0,
+                "datum": "20251011",
+            }
+        ],
     }
 
-    frame.load_beleg(sample_beleg, validation_errors=["Fehler Beleg-Nr. 12345"])
-    assert frame.current_beleg == sample_beleg
+    frame.load_record(sample_record, validation_errors=["Fehler Beleg-Nr. 12345"])
+    assert frame.current_record == sample_record
     assert frame.current_rendered_image is not None
-    assert frame.lbl_beleg_nr.cget("text") == "Beleg-Nr. 12345"
-    assert "Brutto: 150,00 €" in frame.lbl_brutto.cget("text")
+    assert frame.lbl_record_nr.cget("text") == "Record no. 12345"
+    assert "Gross: 150,00 €" in frame.lbl_gross.cget("text")
+
 
 def test_muster13_preview_side_switch(tk_root):
     frame = Muster13PreviewFrame(tk_root)
-    sample_beleg = {
+    sample_record = {
         "belegnr": "999",
         "nachname": "Tester",
         "vorname": "Hans",
         "brutto": 100.0,
         "total_zuzahlung": 10.0,
-        "positions": []
+        "positions": [],
     }
-    frame.load_beleg(sample_beleg)
+    frame.load_record(sample_record)
 
     frame._set_active_side("back")
     assert frame.active_side == "back"
@@ -91,10 +100,11 @@ def test_muster13_preview_side_switch(tk_root):
     frame._set_active_side("front")
     assert frame.active_side == "front"
 
+
 def test_muster13_preview_zoom_toggle(tk_root):
     frame = Muster13PreviewFrame(tk_root)
-    sample_beleg = {"belegnr": "100", "positions": []}
-    frame.load_beleg(sample_beleg)
+    sample_record = {"belegnr": "100", "positions": []}
+    frame.load_record(sample_record)
 
     frame._toggle_zoom()
     assert frame.zoom_mode == "100"
@@ -102,10 +112,11 @@ def test_muster13_preview_zoom_toggle(tk_root):
     frame._toggle_zoom()
     assert frame.zoom_mode == "fit"
 
+
 def test_muster13_preview_apply_theme(tk_root):
     frame = Muster13PreviewFrame(tk_root)
-    sample_beleg = {"belegnr": "200", "positions": []}
-    frame.load_beleg(sample_beleg)
+    sample_record = {"belegnr": "200", "positions": []}
+    frame.load_record(sample_record)
 
     frame.apply_theme("dark")
     frame.apply_theme("light")
@@ -125,6 +136,7 @@ def test_muster13_coords_load_dimensions(tk_root):
 
 def test_muster13_draw_checkbox_centered():
     from PIL import Image, ImageDraw
+
     img = Image.new("RGB", (100, 100), color=(255, 255, 255))
     draw = ImageDraw.Draw(img)
     box = (10, 10, 40, 40)
@@ -133,6 +145,7 @@ def test_muster13_draw_checkbox_centered():
     # Record draw.text calls
     drawn_points = []
     orig_text = draw.text
+
     def mock_text(xy, text, **kwargs):
         drawn_points.append((xy, text))
         return orig_text(xy, text, **kwargs)
@@ -153,12 +166,15 @@ def test_muster13_draw_checkbox_centered():
 
 def test_muster13_wrap_text_lines():
     from PIL import Image, ImageDraw
+
     img = Image.new("RGB", (500, 500))
     draw = ImageDraw.Draw(img)
     font, _, _ = Muster13PreviewFrame._get_fonts(Muster13PreviewFrame)
 
     # Word wrapping when text exceeds width
-    lines = Muster13PreviewFrame._wrap_text_lines(draw, "Sehr langer Text der umbrochen werden muss", font, max_width=100)
+    lines = Muster13PreviewFrame._wrap_text_lines(
+        draw, "Sehr langer Text der umbrochen werden muss", font, max_width=100
+    )
     assert len(lines) > 1
 
     # Respect explicit newline
@@ -170,6 +186,7 @@ def test_muster13_wrap_text_lines():
 
 def test_muster13_draw_text_in_box_centering():
     from PIL import Image, ImageDraw
+
     img = Image.new("RGB", (200, 200))
     draw = ImageDraw.Draw(img)
     font, _, _ = Muster13PreviewFrame._get_fonts(Muster13PreviewFrame)
@@ -177,6 +194,7 @@ def test_muster13_draw_text_in_box_centering():
     # Single line in box (y=20, h=60) -> box center y = 50
     box_single = (10, 20, 180, 60)
     drawn = []
+
     def mock_text(xy, text, **kwargs):
         drawn.append((xy, text))
 
@@ -200,29 +218,29 @@ def test_muster13_draw_text_in_box_centering():
     assert abs(block_center_y - 60.0) < 1.0
 
 
-def test_muster13_krankenkasse_name_resolution(tk_root):
+def test_muster13_payer_name_resolution(tk_root):
     frame = Muster13PreviewFrame(tk_root)
 
-    # 1. Direct name in beleg
-    beleg1 = {"krankenkasse_name": "Meine Betriebskrankenkasse"}
-    assert frame._get_krankenkasse_name(beleg1) == "Meine Betriebskrankenkasse"
+    # 1. Direct name in record
+    record1 = {"krankenkasse_name": "Meine Betriebskrankenkasse"}
+    assert frame._get_insurer_name(record1) == "Meine Betriebskrankenkasse"
 
     # 2. Known IK for TK
-    beleg2 = {"kostentraeger_ik": "101777502"}
-    assert frame._get_krankenkasse_name(beleg2) == "TECHNIKER KRANKENKASSE"
+    record2 = {"kostentraeger_ik": "101777502"}
+    assert frame._get_insurer_name(record2) == "TECHNIKER KRANKENKASSE"
 
     # 3. Known IK for AOK via 'ik'
-    beleg3 = {"ik": "104212505"}
-    assert frame._get_krankenkasse_name(beleg3) == "AOK Rheinland/Hamburg"
+    record3 = {"ik": "104212505"}
+    assert frame._get_insurer_name(record3) == "AOK Rheinland/Hamburg"
 
     # 4. Unknown IK fallback
-    beleg4 = {"ik": "999888777"}
-    assert frame._get_krankenkasse_name(beleg4) == "Krankenkasse (IK 999888777)"
+    record4 = {"ik": "999888777"}
+    assert frame._get_insurer_name(record4) == "Krankenkasse (IK 999888777)"
 
 
-def test_muster13_heilmittel_rows_and_diagnose_rendering(tk_root):
+def test_muster13_remedy_rows_and_diagnosis_rendering(tk_root):
     frame = Muster13PreviewFrame(tk_root)
-    beleg = {
+    record = {
         "belegnr": "1001",
         "kostentraeger_ik": "101777502",
         "nachname": "Mustermann",
@@ -248,25 +266,25 @@ def test_muster13_heilmittel_rows_and_diagnose_rendering(tk_root):
 
     font_reg, font_bold, font_small = frame._get_fonts()
     coords = frame._load_calibrated_coords()
-    frame._render_front_side(beleg, font_reg, font_bold, font_small)
+    frame._render_front_side(record, font_reg, font_bold, font_small)
 
-    # 1. Heilmittel Zeile 1 muss gefüllt sein mit Krankengymnastik
+    # 1. Remedy row 1 must be populated with physiotherapy (Krankengymnastik)
     row1_box = coords["hm_pos1_row1_label"]
     assert row1_box in boxes_drawn
     assert "Krankengymnastik" in boxes_drawn[row1_box]
 
-    # Heilmittel Zeile 2 und 3 dürfen NICHT für vorrangiges Heilmittel belegt sein
+    # Remedy rows 2 and 3 must NOT be used for the primary remedy
     row2_box = coords["hm_pos1_row2_label"]
     row3_box = coords["hm_pos1_row3_label"]
     assert row2_box not in boxes_drawn
     assert row3_box not in boxes_drawn
 
-    # 2. Ergänzendes Heilmittel (29901) muss in hm_pos2_label stehen
-    erg_box = coords["hm_pos2_label"]
-    assert erg_box in boxes_drawn
-    assert "Wärmetherapie" in boxes_drawn[erg_box]
+    # 2. Supplementary remedy (29901) must appear in hm_pos2_label
+    supp_box = coords["hm_pos2_label"]
+    assert supp_box in boxes_drawn
+    assert "Wärmetherapie" in boxes_drawn[supp_box]
 
-    # 3. Diagnose und ICD-10 müssen in Zeile 1 liegen
+    # 3. Diagnosis and ICD-10 must be in row 1
     diag_box = coords["diag_freitext_row1"]
     assert diag_box in boxes_drawn
     assert "Chronische Lumbalgie" in boxes_drawn[diag_box]
@@ -278,8 +296,8 @@ def test_muster13_heilmittel_rows_and_diagnose_rendering(tk_root):
 
 def test_muster13_mouse_controls_and_zoom(tk_root):
     frame = Muster13PreviewFrame(tk_root)
-    beleg = {"belegnr": "2002", "positions": []}
-    frame.load_beleg(beleg)
+    record = {"belegnr": "2002", "positions": []}
+    frame.load_record(record)
 
     # Initial zoom factor
     assert frame.zoom_factor == 1.0
@@ -312,18 +330,16 @@ def test_muster13_mouse_controls_and_zoom(tk_root):
 
 def test_muster13_export_prescription(tk_root, tmp_path):
     frame = Muster13PreviewFrame(tk_root)
-    beleg = {
+    record = {
         "belegnr": "3003",
         "kostentraeger_ik": "101777502",
         "nachname": "Export",
         "vorname": "Test",
-        "positions": [
-            {"code": "20501", "anzahl": 6.0, "einzelbetrag": 30.0}
-        ],
+        "positions": [{"code": "20501", "anzahl": 6.0, "einzelbetrag": 30.0}],
     }
-    frame.load_beleg(beleg)
+    frame.load_record(record)
 
-    with patch("gui_muster13_preview.messagebox.showinfo"):
+    with patch("py_esol.gui.muster13_preview.messagebox.showinfo"):
         # 1. Export as PDF
         pdf_target = str(tmp_path / "test_prescription.pdf")
         res_pdf = frame.export_prescription(target_path=pdf_target)
@@ -345,6 +361,7 @@ def test_muster13_export_prescription(tk_root, tmp_path):
 
 def test_muster13_draw_comb_digits():
     from PIL import Image, ImageDraw
+
     img = Image.new("RGB", (300, 100))
     draw = ImageDraw.Draw(img)
     font, _, _ = Muster13PreviewFrame._get_fonts(Muster13PreviewFrame)
@@ -369,6 +386,7 @@ def test_muster13_draw_comb_digits():
 
 def test_muster13_draw_fitted_text():
     from PIL import Image
+
     img = Image.new("RGB", (400, 100), color=(255, 255, 255))
     font, _, _ = Muster13PreviewFrame._get_fonts(Muster13PreviewFrame)
 
@@ -386,7 +404,7 @@ def test_muster13_draw_fitted_text():
 
 def test_muster13_doctor_stamp_and_signature_layout(tk_root):
     frame = Muster13PreviewFrame(tk_root)
-    beleg = {
+    record = {
         "belegnr": "5005",
         "bsnr": "123456789",
         "lanr": "987654321",
@@ -402,7 +420,7 @@ def test_muster13_doctor_stamp_and_signature_layout(tk_root):
 
     frame._draw_text_in_box = intercept
     font_reg, font_bold, font_small = frame._get_fonts()
-    frame._render_front_side(beleg, font_reg, font_bold, font_small)
+    frame._render_front_side(record, font_reg, font_bold, font_small)
 
     # Find stamp and signature in called boxes
     stamp_entries = [b for b in boxes_called if "Dr. med. Musterarzt" in b[1]]
@@ -424,13 +442,11 @@ def test_muster13_doctor_stamp_and_signature_layout(tk_root):
 
 def test_muster13_back_side_fitted_table_rendering(tk_root):
     frame = Muster13PreviewFrame(tk_root)
-    beleg = {
+    record = {
         "belegnr": "6006",
         "rechnungsnummer": "RE12345",
         "leistungserbringer_ik": "104212505",
-        "positions": [
-            {"code": "20501", "anzahl": 2, "datum": "20251002"}
-        ],
+        "positions": [{"code": "20501", "anzahl": 2, "datum": "20251002"}],
     }
 
     fitted_calls = []
@@ -450,7 +466,7 @@ def test_muster13_back_side_fitted_table_rendering(tk_root):
     frame._draw_text_in_box = intercept_text
     frame._draw_fitted_text = intercept_fitted
     font_reg, font_bold, font_small = frame._get_fonts()
-    img_back = frame._render_back_side(beleg, font_reg, font_bold, font_small)
+    img_back = frame._render_back_side(record, font_reg, font_bold, font_small)
 
     assert img_back is not None
     assert len(fitted_calls) == 2  # 2 treatment sessions
@@ -460,13 +476,9 @@ def test_muster13_back_side_fitted_table_rendering(tk_root):
         assert box[2] == 327  # Col 2 width
         assert "Krankengymnastik" in text
 
-    # Check Datum boxes in column 1: must be within x=264..378
+    # Check date boxes in column 1: must be within x=264..378
     date_entries = [b for b in drawn_text_boxes if "2025" in str(b[1])]
     assert len(date_entries) >= 2
-    for box, text in date_entries:
-        assert box[0] >= 264, f"Datum box starts to the left of the column divider line (264): {box}"
-        assert box[0] + box[2] <= 378, f"Datum box exceeds column right divider line (378): {box}"
-
-
-
-
+    for box, _text in date_entries:
+        assert box[0] >= 264, f"Date box starts to the left of the column divider line (264): {box}"
+        assert box[0] + box[2] <= 378, f"Date box exceeds column right divider line (378): {box}"

@@ -1,18 +1,14 @@
-import os
-import sys
 import tkinter as tk
-from unittest.mock import MagicMock
-import pytest
 
-import codelisten
-import support_helper as sh
-from vkz_correction_editor import PositionSearchDialog, PositionEditDialog
-from gui_beleg_dashboard import BelegDashboardFrame
-from main import EsolValidatorGUI
+from py_esol.core import code_lists
+from py_esol.core import support as sh
+from py_esol.gui.main_window import EsolValidatorGUI
+from py_esol.gui.record_dashboard import RecordDashboardFrame
+from py_esol.gui.vkz_correction_editor import PositionEditDialog, PositionSearchDialog
 
 
-def test_codelisten_alle_positionen():
-    all_pos = codelisten.alle_positionen()
+def test_code_lists_all_positions():
+    all_pos = code_lists.all_positions()
     assert len(all_pos) > 0
 
     first = all_pos[0]
@@ -22,14 +18,19 @@ def test_codelisten_alle_positionen():
     assert "quelle" in first
 
     # Test filtering by code (e.g. 54103 matches X4103 in GKV catalogue)
-    filtered_code = codelisten.alle_positionen("54103")
+    filtered_code = code_lists.all_positions("54103")
     assert len(filtered_code) > 0
     assert any("4103" in p["code"] for p in filtered_code)
 
     # Test filtering by partial description
-    filtered_text = codelisten.alle_positionen("sensomotorisch")
+    filtered_text = code_lists.all_positions("sensomotorisch")
     assert len(filtered_text) > 0
-    assert all("sensomotorisch" in p["bezeichnung"].lower() or "sensomotorisch" in p["bereich"].lower() or "sensomotorisch" in p["code"].lower() for p in filtered_text)
+    assert all(
+        "sensomotorisch" in p["bezeichnung"].lower()
+        or "sensomotorisch" in p["bereich"].lower()
+        or "sensomotorisch" in p["code"].lower()
+        for p in filtered_text
+    )
 
 
 def test_support_helper_positions_segment_summary():
@@ -42,12 +43,12 @@ def test_support_helper_positions_segment_summary():
     assert "45,50" in summary
 
 
-def test_support_helper_positions_zusatz_children():
+def test_support_helper_positions_extra_children():
     ids = sh._IdGen()
     fields = [["26", "00501"], "54103", "1,00", "45,50", "20260116", "4,55"]
-    children = sh._zusatz_children(ids, "EHE", fields)
+    children = sh._extra_children(ids, "EHE", fields)
     assert len(children) >= 1
-    assert children[0]["label"] == "Leistungsbezeichnung"
+    assert children[0]["label"] == "Service description"
     assert "Sensomotorisch" in children[0]["details"]
 
 
@@ -73,12 +74,12 @@ def test_position_edit_dialog_live_lookup():
         root.destroy()
 
 
-def test_beleg_dashboard_positions_tab_and_text():
+def test_record_dashboard_positions_tab_and_text():
     root = tk.Tk()
     root.withdraw()
     try:
-        dash = BelegDashboardFrame(root)
-        beleg = {
+        dash = RecordDashboardFrame(root)
+        record = {
             "belegnr": "12345",
             "nachname": "Mustermann",
             "vorname": "Max",
@@ -100,16 +101,16 @@ def test_beleg_dashboard_positions_tab_and_text():
                 }
             ],
         }
-        dash.load_data([beleg], [])
+        dash.load_data([record], [])
 
         # Select the item
-        dash.beleg_tree.selection_set("12345")
-        dash._on_beleg_selected(None)
+        dash.record_tree.selection_set("12345")
+        dash._on_record_selected(None)
 
         # Check positions treeview
-        pos_items = dash.beleg_pos_tree.get_children()
+        pos_items = dash.record_pos_tree.get_children()
         assert len(pos_items) == 1
-        vals = dash.beleg_pos_tree.item(pos_items[0], "values")
+        vals = dash.record_pos_tree.item(pos_items[0], "values")
         assert vals[0] == "EHE"
         assert vals[1] == "54103"
         assert "Sensomotorisch" in vals[2]

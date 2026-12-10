@@ -1,9 +1,15 @@
-import pytest
-from parser.segment_tokenizer import SegmentTokenizer
-from rules.level1 import (
-    encoding_rule, structure_rule, msg_count_rule, reference_number_rule, single_invoice_kind_rule, version_rule
+from tests.helpers import assert_error_code, assert_no_error_code, make_context
+
+from py_esol.parser.segment_tokenizer import SegmentTokenizer
+from py_esol.rules.level1 import (
+    encoding_rule,
+    msg_count_rule,
+    reference_number_rule,
+    single_invoice_kind_rule,
+    structure_rule,
+    version_rule,
 )
-from tests.helpers import make_context, assert_error_code, assert_no_error_code
+
 
 class TestSegmentTokenizer:
     def test_tokenize_segments_basic(self):
@@ -21,17 +27,18 @@ class TestSegmentTokenizer:
 
     def test_parse_segment_composite_fields(self):
         tokenizer = SegmentTokenizer()
-        parsed = tokenizer.parse_segment('UNB+UNOC:3+123456789+661430035+20260323:1040+00118')
-        assert parsed['tag'] == 'UNB'
-        assert isinstance(parsed['fields'][0], list)
-        assert parsed['fields'][0] == ['UNOC', '3']
-        assert parsed['fields'][3] == ['20260323', '1040']
+        parsed = tokenizer.parse_segment("UNB+UNOC:3+123456789+661430035+20260323:1040+00118")
+        assert parsed["tag"] == "UNB"
+        assert isinstance(parsed["fields"][0], list)
+        assert parsed["fields"][0] == ["UNOC", "3"]
+        assert parsed["fields"][3] == ["20260323", "1040"]
 
     def test_unescape(self):
         tokenizer = SegmentTokenizer()
-        assert tokenizer.unescape('?+') == '+'
+        assert tokenizer.unescape("?+") == "+"
         assert tokenizer.unescape("?'") == "'"
-        assert tokenizer.unescape('??') == '?'
+        assert tokenizer.unescape("??") == "?"
+
 
 class TestStructureRules:
     def test_structure_rule_missing_unb(self):
@@ -39,59 +46,67 @@ class TestStructureRules:
         rule = structure_rule.StructureRule()
         ctx = make_context("UNH+00001+SLGA:21:0:0'UNT+000002+00001'UNZ+000001+00001'", tokenizer)
         errors = rule.validate(ctx)
-        assert_error_code(errors, '1.1.3', 'Missing UNB should fail')
+        assert_error_code(errors, "1.1.3", "Missing UNB should fail")
 
     def test_structure_rule_missing_unz(self):
         tokenizer = SegmentTokenizer()
         rule = structure_rule.StructureRule()
         ctx = make_context("UNB+UNOC:3'UNH+00001+SLGA:21:0:0'UNT+000002+00001'", tokenizer)
         errors = rule.validate(ctx)
-        assert_error_code(errors, '1.1.4', 'Missing UNZ should fail')
-    
+        assert_error_code(errors, "1.1.4", "Missing UNZ should fail")
+
     def test_encoding_rule_valid_iso_encoding(self, tokenizer):
         rule = encoding_rule.EncodingRule()
-        # Ein gültiges EDIFACT-Segment mit UNOC-Syntaxbezeichner
+        # A valid EDIFACT segment with UNOC syntax identifier
         content = "UNB+UNOC:3+123456789'UNH+00001+SLGA:21:0:0'UNT+2+00001'UNZ+1+123456789'"
-        
+
         ctx = make_context(content, tokenizer)
         errors = rule.validate(ctx)
-        
-        # Stellt sicher, dass kein Encoding-Fehler (Code 1.1.1) geworfen wird
-        assert_no_error_code(errors, '1.1.1', 'Gültiger ISO-8859-1 / UNOC-String darf keinen Fehler werfen')
+
+        # Ensure no encoding error (code 1.1.1) is raised
+        assert_no_error_code(
+            errors, "1.1.1", "Valid ISO-8859-1 / UNOC string must not raise an error"
+        )
 
     def test_encoding_rule_invalid_syntax_identifier(self, tokenizer):
         rule = encoding_rule.EncodingRule()
-        # UTF-8 Multi-Byte Sequenzen übergeben
-        content = "UNB+UNOC:3'NAD+Testäöü'".encode("utf-8")
-        
+        # Pass UTF-8 multi-byte sequences
+        content = "UNB+UNOC:3'NAD+Testäöü'".encode()
+
         ctx = make_context(content, tokenizer)
         errors = rule.validate(ctx)
-        
-        assert_error_code(errors, '1.1.1', 'UTF-8 Multibyte-Sequenzen müssen fehlschlagen')
+
+        assert_error_code(errors, "1.1.1", "UTF-8 multi-byte sequences must fail")
 
     def test_message_count_rule_mismatch(self, tokenizer):
         rule = msg_count_rule.MessageCountRule()
-        # UNZ gibt 2 Nachrichten an, aber es ist nur 1 UNH/UNT-Block vorhanden
+        # UNZ states 2 messages, but only 1 UNH/UNT block is present
         ctx = make_context("UNB+UNOC:3'UNH+00001+SLGA:21:0:0'UNT+2+00001'UNZ+2+00001'", tokenizer)
         errors = rule.validate(ctx)
-        assert_error_code(errors, '1.1.6', 'Mismatched message count in UNZ should fail')
+        assert_error_code(errors, "1.1.6", "Mismatched message count in UNZ should fail")
 
     def test_reference_number_rule_mismatch(self, tokenizer):
         rule = reference_number_rule.ReferenceNumberRule()
-        # UNB Ref ist 12345, UNZ Ref ist 99999
-        ctx = make_context("UNB+UNOC:3+123+456+20260323:1040+12345'UNH+00001+SLGA:21:0:0'UNT+2+00001'UNZ+1+99999'", tokenizer)
+        # UNB ref is 12345, UNZ ref is 99999
+        ctx = make_context(
+            "UNB+UNOC:3+123+456+20260323:1040+12345'UNH+00001+SLGA:21:0:0'UNT+2+00001'UNZ+1+99999'",
+            tokenizer,
+        )
         errors = rule.validate(ctx)
-        assert_error_code(errors, '1.1.7', 'Mismatched reference numbers should fail')
+        assert_error_code(errors, "1.1.7", "Mismatched reference numbers should fail")
 
-    def test_single_rechnungsart_rule_mixed(self, tokenizer):
-        rule = single_invoice_kind_rule.SingleRechnungsartRule()
-        # Mischen von Rechnungsart 1 und 2 in einer Datei
-        ctx = make_context("UNB+UNOC:3'UNH+00001+SLGA:21:0:0'REC+51:0+20260122+1'UNT+3+00001'UNH+00002+SLLA:21:0:0'REC+51:0+20260122+2'UNT+3+00002'UNZ+2+00001'", tokenizer)
+    def test_single_invoice_kind_rule_mixed(self, tokenizer):
+        rule = single_invoice_kind_rule.SingleInvoiceKindRule()
+        # Mixing invoice kinds 1 and 2 in a single file
+        ctx = make_context(
+            "UNB+UNOC:3'UNH+00001+SLGA:21:0:0'REC+51:0+20260122+1'UNT+3+00001'UNH+00002+SLLA:21:0:0'REC+51:0+20260122+2'UNT+3+00002'UNZ+2+00001'",
+            tokenizer,
+        )
         errors = rule.validate(ctx)
-        assert_error_code(errors, '1.1.11', 'Mixed Rechnungsart values should fail')
+        assert_error_code(errors, "1.1.11", "Mixed invoice kind values should fail")
 
     def test_version_rule_invalid_version(self, tokenizer):
         rule = version_rule.VersionRule()
         ctx = make_context("UNB+UNOC:3'UNH+00001+SLGA:99:0:0'UNT+2+00001'UNZ+1+00001'", tokenizer)
         errors = rule.validate(ctx)
-        assert_error_code(errors, '1.1.13', 'Invalid version should fail')
+        assert_error_code(errors, "1.1.13", "Invalid version should fail")

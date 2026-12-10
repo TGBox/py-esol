@@ -1,0 +1,174 @@
+name: CI
+
+# Run lint, typechecks, and pytest on every push and on pull requests targeting main.
+# Build and smoke-test the standalone Windows EXE on pushes to main and v* tags,
+# attaching it to a GitHub Release when a version tag is pushed:
+#   1. Bump version in pyproject.toml and run `uv lock`
+#   2. git tag -a v1.2.0 -m "Release v1.2.0"
+#   3. git push origin v1.2.0
+on:
+  push:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Lint, Typecheck & Tests (Windows)
+    # windows-latest ensures Tkinter GUI tests execute rather than skipping.
+    runs-on: windows-latest
+    timeout-minutes: 15
+
+    env:
+      # Ensure UTF-8 stdout on Windows runners so € / umlauts in ESOL reports do not fail.
+      PYTHONIOENCODING: utf-8
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install Python and dependencies from uv.lock
+        run: uv sync --locked
+
+      - name: Run Ruff linter
+        run: uv run ruff check src tests
+
+      - name: Check Ruff formatting
+        run: uv run ruff format --check src tests
+
+      - name: Run strict Mypy type checks
+        run: uv run mypy src
+
+      - name: Check translation catalog completeness
+        run: uv run python -m py_esol.tools.check_translations --unused
+
+      - name: Run pytest suite
+        run: uv run pytest -v --junitxml=pytest-report.xml
+
+      - name: Upload pytest JUnit report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pytest-report
+          path: pytest-report.xml
+          if-no-files-found: warn
+
+  exe:
+    name: Build Standalone EXE
+    needs: checks
+    if: >-
+      github.event_name == 'push' &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Verify release tag matches pyproject.toml version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}".TrimStart("v")
+          $ver = (Select-String -Path pyproject.toml -Pattern '^version\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
+          if ($tag -ne $ver) {
+            throw "Tag v$tag does not match version = `"$ver`" in pyproject.toml. Bump pyproject.toml first."
+          }
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install Python and dependencies from uv.lock
+        run: uv sync --locked
+
+      - name: Build EXE with PyInstaller
+        run: uv run pyinstaller py-esol.spec --noconfirm --clean
+
+      - name: Smoke-test EXE in English and German
+        shell: pwsh
+        run: |
+          $exe = "dist/py-esol.exe"
+          if (-not (Test-Path $exe)) { throw "dist/py-esol.exe was not generated" }
+          $mb = [math]::Round((Get-Item $exe).Length / 1MB, 1)
+          Write-Host "Built EXE: $mb MB"
+
+          $outEn = & $exe "validate" "tests/fixtures/valid_esol_smoke" "--level=4" "--warnings" "--lang" "en" 2>&1 | Out-String
+          $codeEn = $LASTEXITCODE
+          Write-Host "=== EN smoke output ==="
+          Write-Host $outEn
+          if ($codeEn -ne 0) {
+            throw "EXE EN smoke test failed (exit $codeEn)"
+          }
+          if ($outEn -notmatch "VALID") {
+            throw "EXE EN smoke test did not produce expected VALID status"
+          }
+
+          $outDe = & $exe "validate" "tests/fixtures/valid_esol_smoke" "--level=4" "--warnings" "--lang" "de" 2>&1 | Out-String
+          $codeDe = $LASTEXITCODE
+          Write-Host "=== DE smoke output ==="
+          Write-Host $outDe
+          if ($codeDe -ne 0) {
+            throw "EXE DE smoke test failed (exit $codeDe)"
+          }
+          if ($outDe -notmatch "GÜLTIG") {
+            throw "EXE DE smoke test did not produce expected GÜLTIG status"
+          }
+
+      - name: Upload EXE artifact
+        uses: actions/upload-artifact@v7
+        with:
+          # Stable artifact name expected by scripts/download-exe.cmd
+          name: py-esol-exe
+          path: dist/py-esol.exe
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Write workflow summary
+        shell: pwsh
+        run: |
+          $mb = [math]::Round((Get-Item "dist/py-esol.exe").Length / 1MB, 1)
+          @"
+          ### Standalone EXE Ready
+
+          | | |
+          |---|---|
+          | File | ``py-esol.exe`` ($mb MB) |
+          | Commit | ``${{ github.sha }}`` |
+          | Download | Run ``scripts\download-exe.cmd`` |
+
+          No local Python or IDE installation is required to run the executable.
+          "@ | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
+      - name: Publish GitHub Release on tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $repo = "${{ github.repository }}"
+          gh release view $tag --repo $repo *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag "dist/py-esol.exe" --repo $repo --clobber
+          } else {
+            gh release create $tag "dist/py-esol.exe" `
+              --repo $repo `
+              --title "py-esol $tag" `
+              --generate-notes `
+              --verify-tag
+          }
+          if ($LASTEXITCODE -ne 0) { throw "GitHub release publish failed" }

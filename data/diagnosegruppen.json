@@ -5,7 +5,7 @@
     "Eigene Bezeichnungen gehören nach data/codelisten.json unter",
     "'diagnosegruppe'; die haben Vorrang.",
     "",
-    "Erzeugt mit: python tools/import_kbv_stammdaten.py",
+    "Erzeugt mit: python -m py_esol.tools.import_kbv_master_data",
     "",
     "'kapitel_nummer' ist die laufende Nummer des Kapitels im",
     "Heilmittelkatalog (I..V -> 1..5). Sie ist NICHT ohne Weiteres der",

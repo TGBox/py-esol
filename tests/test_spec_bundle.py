@@ -1,16 +1,16 @@
 """
-Wächter über py-esol.spec: alles, was zur Laufzeit von der Platte gelesen wird,
-muss in der EXE mitgeliefert sein.
+Guard over py-esol.spec: everything read from disk at runtime must be
+bundled in the EXE.
 
-Hintergrund: die Vorlagenbilder des virtuellen Verordnungsblatts fehlten in der
-Spec. Aus dem Projektbaum heraus fällt das nicht auf, weil assets/ dort immer
-gefunden wird — in der gepackten EXE zeigte das Muster-13-Fenster dagegen eine
-leere Seite, auf der die Daten an den richtigen Stellen standen. Der Renderer
-prüft nämlich mit os.path.exists() und weicht bei fehlender Vorlage
-stillschweigend auf eine leere Fläche aus.
+Background: the template images for the virtual prescription sheet were
+missing from the spec. Running from the source tree hides this because
+assets/ is always found there — in the packaged EXE, however, the Muster 13
+window showed a blank page with data positioned correctly. The renderer checks
+with os.path.exists() and silently falls back to a blank surface when the
+template is missing.
 
-Genau diese Kombination — stiller Rückfall plus Fehler nur im gepackten
-Zustand — soll hier nicht mehr unbemerkt entstehen können.
+This exact combination — silent fallback plus bug only in the packaged
+build — must never be able to slip in unnoticed again.
 """
 
 import ast
@@ -19,11 +19,11 @@ from pathlib import Path
 
 import pytest
 
-PROJEKT = Path(__file__).resolve().parent.parent
-SPEC = PROJEKT / "py-esol.spec"
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+SPEC = PROJECT_ROOT / "py-esol.spec"
 
-# Dateien, die das Programm zur Laufzeit liest. Jede muss in der Spec stehen.
-LAUFZEIT_DATEIEN = [
+# Files read by the program at runtime. Every one must appear in the spec.
+RUNTIME_FILES = [
     "data/codelisten.json",
     "data/heilmittelpreise.json",
     "data/heilmittelkatalog.json",
@@ -31,12 +31,13 @@ LAUFZEIT_DATEIEN = [
     "data/diagnosegruppen.json",
     "data/verordnungsbedarf.json",
     "data/zeitintervall_positionen.json",
+    "locale/de.json",
     "assets/Muster13_1280x1280.jpg",
     "assets/muster13_coords.json",
 ]
 
-# Dateien, die bewusst NICHT mitgeliefert werden — nur Entwicklungshilfen.
-NUR_ENTWICKLUNG = [
+# Files deliberately NOT bundled — development aids only.
+DEV_ONLY_FILES = [
     "assets/muster13_feld_nummerierung.jpg",
     "assets/muster13_grid_overlay.jpg",
     "assets/BegleitzettelBsp.pdf",
@@ -45,106 +46,107 @@ NUR_ENTWICKLUNG = [
 
 def _spec_datas() -> list:
     """
-    Liest die datas-Liste aus py-esol.spec.
+    Read the datas list from py-esol.spec.
 
-    Die Spec ist keine gewöhnliche Python-Datei (Analysis, EXE und PYZ sind zur
-    Laufzeit von PyInstaller bereitgestellt), deshalb wird sie geparst und nicht
-    ausgeführt.
+    The spec is not a regular Python file (Analysis, EXE, and PYZ are provided
+    at runtime by PyInstaller), so it is parsed with AST rather than executed.
     """
-    baum = ast.parse(SPEC.read_text(encoding="utf-8"))
-    for knoten in ast.walk(baum):
-        if not isinstance(knoten, ast.Call):
+    tree = ast.parse(SPEC.read_text(encoding="utf-8"))
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
             continue
-        if not (isinstance(knoten.func, ast.Name) and knoten.func.id == "Analysis"):
+        if not (isinstance(node.func, ast.Name) and node.func.id == "Analysis"):
             continue
-        for arg in knoten.keywords:
+        for arg in node.keywords:
             if arg.arg == "datas":
                 return ast.literal_eval(arg.value)
-    raise AssertionError("In py-esol.spec ist kein Analysis(datas=[...]) zu finden")
+    raise AssertionError("No Analysis(datas=[...]) found in py-esol.spec")
 
 
-def test_spec_ist_lesbar():
-    assert SPEC.is_file(), "py-esol.spec fehlt — ohne sie kann der CI-Build keine EXE erzeugen"
+def test_spec_is_readable():
+    assert SPEC.is_file(), "py-esol.spec missing — CI build cannot create an EXE without it"
     datas = _spec_datas()
-    assert datas, "datas ist leer — dann liegt keine einzige Tabelle in der EXE"
-    for eintrag in datas:
-        assert isinstance(eintrag, tuple) and len(eintrag) == 2, eintrag
+    assert datas, "datas is empty — no table would be bundled in the EXE"
+    for entry in datas:
+        assert isinstance(entry, tuple) and len(entry) == 2, entry
 
 
-@pytest.mark.parametrize("relativ", LAUFZEIT_DATEIEN)
-def test_laufzeitdatei_ist_in_der_spec(relativ):
-    quellen = {q.replace("\\", "/") for q, _ in _spec_datas()}
-    assert relativ in quellen, (
-        f"{relativ} wird zur Laufzeit gelesen, steht aber nicht in py-esol.spec. "
-        f"In der EXE fehlt die Datei dann — und weil der Code still auf einen "
-        f"Ersatz ausweicht, fällt das erst beim Anwender auf."
+@pytest.mark.parametrize("rel_path", RUNTIME_FILES)
+def test_runtime_file_is_in_spec(rel_path):
+    sources = {s.replace("\\", "/") for s, _ in _spec_datas()}
+    assert rel_path in sources, (
+        f"{rel_path} is read at runtime but missing from py-esol.spec. "
+        f"It will be missing from the EXE — and because the code silently "
+        f"falls back, this would only surface for end users."
     )
 
 
-@pytest.mark.parametrize("relativ", LAUFZEIT_DATEIEN)
-def test_laufzeitdatei_liegt_im_projekt(relativ):
-    """Was die Spec verspricht, muss auch da sein — sonst bricht der Build."""
-    assert (PROJEKT / relativ).is_file(), (
-        f"{relativ} steht in py-esol.spec, fehlt aber im Projekt. "
-        f"Der PyInstaller-Lauf bricht damit ab."
+@pytest.mark.parametrize("rel_path", RUNTIME_FILES)
+def test_runtime_file_exists_in_project(rel_path):
+    """Whatever the spec promises must exist — otherwise the build fails."""
+    assert (PROJECT_ROOT / rel_path).is_file(), (
+        f"{rel_path} is listed in py-esol.spec, but missing from the project. "
+        f"The PyInstaller run will fail."
     )
 
 
-@pytest.mark.parametrize("relativ", NUR_ENTWICKLUNG)
-def test_entwicklungshilfen_bleiben_draussen(relativ):
+@pytest.mark.parametrize("rel_path", DEV_ONLY_FILES)
+def test_dev_only_files_stay_excluded(rel_path):
     """
-    Kalibrierhilfen und Referenzmuster gehören nicht in die Auslieferung. Wer
-    eine davon braucht, hat sie zur Laufzeit gelesen — dann gehört sie nach
-    LAUFZEIT_DATEIEN und dieser Test ist anzupassen.
+    Calibration aids and reference templates do not belong in the distribution.
+    If one of them is needed, it is being read at runtime — move it to
+    RUNTIME_FILES and update this test.
     """
-    quellen = {q.replace("\\", "/") for q, _ in _spec_datas()}
-    assert relativ not in quellen, f"{relativ} ist eine Entwicklungshilfe und blähst die EXE auf"
+    sources = {s.replace("\\", "/") for s, _ in _spec_datas()}
+    assert rel_path not in sources, f"{rel_path} is a development aid and bloats the EXE"
 
 
-def test_jede_spec_datei_hat_ein_zielverzeichnis():
+def test_every_spec_file_has_target_directory():
     """
-    Der zweite Wert jedes Eintrags ist das Zielverzeichnis in der EXE. Steht
-    dort '.', landet die Datei im Wurzelverzeichnis und die Suchpfade in
-    codelisten.py bzw. gui_muster13_preview.py finden sie nicht.
+    The second value of each entry is the target directory inside the EXE.
+    If '.' is used, the file lands in the root directory and lookup paths in
+    code_lists.py or muster13_preview.py will not find it.
     """
-    for quelle, ziel in _spec_datas():
-        erwartet = quelle.replace("\\", "/").split("/")[0]
-        assert ziel == erwartet, (
-            f"{quelle} soll nach '{ziel}' — erwartet '{erwartet}', "
-            f"weil der Code dort danach sucht"
+    for source, target in _spec_datas():
+        expected = source.replace("\\", "/").split("/")[0]
+        assert target == expected, (
+            f"{source} goes to '{target}' — expected '{expected}', "
+            f"because the code looks for it there"
         )
 
 
-def test_pillow_ist_deklariert():
+def test_pillow_is_declared():
     """
-    Pillow zeichnet das Verordnungsblatt. Es kam lange nur als Abhängigkeit von
-    reportlab mit; fällt es dort weg, bricht gui_muster13_preview.py beim
-    Import weg.
+    Pillow draws the prescription sheet. For a long time it only came along as
+    a dependency of reportlab; if dropped there, muster13_preview.py breaks on
+    import.
     """
-    text = (PROJEKT / "pyproject.toml").read_text(encoding="utf-8")
+    text = (PROJECT_ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert re.search(r'"pillow[><=~]', text, re.IGNORECASE), (
-        "pillow fehlt in den dependencies von pyproject.toml"
+        "pillow missing from dependencies in pyproject.toml"
     )
 
 
-def test_alle_asset_pfade_im_code_sind_abgedeckt():
+def test_all_asset_paths_in_code_are_covered():
     """
-    Sucht im Quellcode nach os.path.join(..., "assets", "<datei>") und prüft,
-    dass jede so gelesene Datei entweder mitgeliefert oder ausdrücklich als
-    Entwicklungshilfe geführt wird. Damit fällt eine neu hinzugefügte Vorlage
-    auf, ohne dass jemand an diesen Test denken muss.
+    Search source code for asset accesses and verify every file read that way
+    is either bundled or explicitly listed as a dev-only aid. This catches any
+    newly added template without anyone having to remember this test.
     """
-    muster = re.compile(r'"assets"\s*,\s*"([^"]+)"')
-    gefunden = set()
-    for pfad in PROJEKT.glob("*.py"):
-        gefunden.update(muster.findall(pfad.read_text(encoding="utf-8")))
+    join_pattern = re.compile(r'"assets"\s*,\s*"([^"]+)"')
+    helper_pattern = re.compile(r'get_asset_path\(\s*"([^"]+)"\s*\)')
+    found = set()
+    for path in (PROJECT_ROOT / "src" / "py_esol").rglob("*.py"):
+        text = path.read_text(encoding="utf-8")
+        found.update(join_pattern.findall(text))
+        found.update(helper_pattern.findall(text))
 
-    assert gefunden, "keine assets-Zugriffe gefunden — ist der Renderer noch da?"
+    assert found, "no assets accesses found — is the renderer still there?"
 
-    quellen = {q.replace("\\", "/") for q, _ in _spec_datas()}
-    bekannt = quellen | set(NUR_ENTWICKLUNG)
-    for datei in sorted(gefunden):
-        assert f"assets/{datei}" in bekannt, (
-            f"assets/{datei} wird im Code gelesen, ist aber weder in py-esol.spec "
-            f"noch als Entwicklungshilfe eingetragen"
+    sources = {s.replace("\\", "/") for s, _ in _spec_datas()}
+    known = sources | set(DEV_ONLY_FILES)
+    for filename in sorted(found):
+        assert f"assets/{filename}" in known, (
+            f"assets/{filename} is read in code, but is neither in py-esol.spec "
+            f"nor listed as a development aid"
         )

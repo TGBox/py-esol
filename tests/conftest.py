@@ -1,34 +1,31 @@
+import os
 import sys
-from pathlib import Path
+
 import pytest
 
-# (Ihr bestehender Code für den Pfad)
-root_dir = Path(__file__).parent.parent
-sys.path.insert(0, str(root_dir))
+# Force English before importing py_esol modules that evaluate tr() at import time
+os.environ.setdefault("PYESOL_LANG", "en")
 
-# HIER DEN IMPORT FÜR IHREN TOKENIZER ANPASSEN
-# (Je nachdem, wie Ihre Ordnerstruktur genau heißt,
-# z.B. from pyesol.parser.segment_tokenizer import SegmentTokenizer)
-from parser.segment_tokenizer import SegmentTokenizer
+from py_esol.parser.segment_tokenizer import SegmentTokenizer
 
 
 @pytest.fixture
 def tokenizer():
-    """Stellt eine Instanz des SegmentTokenizers für alle Testfunktionen bereit."""
+    """Provide a SegmentTokenizer instance for all test functions."""
     return SegmentTokenizer()
 
 
 # ---------------------------------------------------------------------------
-# Modale Dialoge während der Tests neutralisieren
+# Neutralize modal dialogs during tests
 #
-# Ein messagebox- oder filedialog-Aufruf blockiert den Testlauf, bis jemand
-# klickt. Lokal ist das nur ärgerlich, im CI läuft der Job ins Timeout. Die
-# folgende Fixture ersetzt daher alle Dialogfunktionen von tkinter durch
-# Stubs, die sofort einen neutralen Wert liefern und den Aufruf protokollieren.
+# A messagebox or filedialog call blocks the test run until someone clicks.
+# Locally that is just annoying; in CI the job times out. The following
+# fixture therefore replaces all tkinter dialog functions with stubs that
+# immediately return a neutral value and record the call.
 # ---------------------------------------------------------------------------
 
-# Modulname -> {Funktionsname: Rückgabewert des Stubs}
-_DIALOG_RUECKGABEN = {
+# Module name -> {function name: stub return value}
+_DIALOG_RETURN_VALUES = {
     "tkinter.messagebox": {
         "showinfo": "ok",
         "showwarning": "ok",
@@ -56,82 +53,94 @@ _DIALOG_RUECKGABEN = {
 }
 
 
-class DialogProtokoll(list):
+class DialogLog(list):
     """
-    Liste der während eines Tests abgefangenen Dialogaufrufe.
-    Einträge: (voller Funktionsname, args, kwargs).
+    List of dialog calls intercepted during a test.
+    Entries: (full function name, args, kwargs).
     """
 
-    def namen(self):
-        return [eintrag[0] for eintrag in self]
+    def names(self):
+        return [entry[0] for entry in self]
 
-    def wurde_aufgerufen(self, name: str) -> bool:
-        """True, wenn ein Dialog aufgerufen wurde, dessen Name 'name' enthält."""
-        return any(name in eintrag[0] for eintrag in self)
+    def was_called(self, name: str) -> bool:
+        """Return True if a dialog whose name contains 'name' was called."""
+        return any(name in entry[0] for entry in self)
 
 
 def pytest_configure(config):
     config.addinivalue_line(
         "markers",
-        "echte_dialoge: Dialogfunktionen von tkinter NICHT durch Stubs ersetzen "
-        "(der Test muss dann selbst dafür sorgen, dass nichts blockiert).",
+        "real_dialogs: Do not replace tkinter dialog functions with stubs "
+        "(the test must then ensure nothing blocks).",
     )
 
 
 # ---------------------------------------------------------------------------
-# Codelisten-Cache zwischen den Tests leeren
+# Clear code-lists cache between tests
 #
-# codelisten.py hält die geladenen JSON-Dateien im Speicher. Ein Test, der per
-# PY_ESOL_*-Umgebungsvariable auf eine Datei unter tmp_path umlenkt, füllt
-# damit den Cache. monkeypatch räumt die Variable danach auf, den Cache aber
-# nicht — der nächste Test bekäme dann Daten aus einem inzwischen gelöschten
-# Verzeichnis zu sehen. Genau solche Fehler treten je nach Reihenfolge auf und
-# sind schwer zu finden, deshalb wird hier vor und nach jedem Test neu geladen.
+# code_lists.py keeps loaded JSON files in memory. A test that redirects via
+# a PY_ESOL_* environment variable to a file under tmp_path populates that
+# cache. monkeypatch cleans up the variable afterwards, but not the cache —
+# the next test would then see data from a deleted directory. Such order-
+# dependent bugs are hard to diagnose, so we reload before and after each test.
 # ---------------------------------------------------------------------------
 
+
 @pytest.fixture(autouse=True)
-def frische_codelisten():
-    import codelisten
-    codelisten.reload()
+def default_test_language(monkeypatch):
+    """Ensure deterministic English output during tests (the app default is German)."""
+    from py_esol import i18n
+
+    monkeypatch.setenv("PYESOL_LANG", "en")
+    old = i18n._language
+    i18n._language = None
     yield
-    codelisten.reload()
+    i18n._language = old
 
 
 @pytest.fixture(autouse=True)
-def dialog_protokoll(request, monkeypatch):
-    """
-    Ersetzt automatisch alle tkinter-Dialogfunktionen durch nicht blockierende
-    Stubs. Ein Test, der das Protokoll auswerten will, fordert diese Fixture
-    per Namen an:
+def fresh_code_lists():
+    from py_esol.core import code_lists
 
-        def test_x(dialog_protokoll):
+    code_lists.reload()
+    yield
+    code_lists.reload()
+
+
+@pytest.fixture(autouse=True)
+def dialog_log(request, monkeypatch):
+    """
+    Automatically replace all tkinter dialog functions with non-blocking
+    stubs. A test that wants to inspect the log requests this fixture by name:
+
+        def test_x(dialog_log):
             ...
-            assert dialog_protokoll.wurde_aufgerufen("showinfo")
+            assert dialog_log.was_called("showinfo")
 
-    Mit @pytest.mark.echte_dialoge bleibt tkinter unangetastet.
+    With @pytest.mark.real_dialogs tkinter remains untouched.
     """
-    protokoll = DialogProtokoll()
+    log = DialogLog()
 
-    if request.node.get_closest_marker("echte_dialoge"):
-        return protokoll
+    if request.node.get_closest_marker("real_dialogs"):
+        return log
 
-    for modulname, funktionen in _DIALOG_RUECKGABEN.items():
+    for module_name, functions in _DIALOG_RETURN_VALUES.items():
         try:
-            __import__(modulname)
-            modul = sys.modules[modulname]
+            __import__(module_name)
+            module = sys.modules[module_name]
         except Exception:
-            # Kein tkinter verfügbar (z. B. headless Linux ohne python3-tk):
-            # dann kann auch kein Dialog blockieren.
+            # No tkinter available (e.g. headless Linux without python3-tk):
+            # no dialog can block then either.
             continue
 
-        for funktionsname, rueckgabe in funktionen.items():
-            if not hasattr(modul, funktionsname):
+        for func_name, return_value in functions.items():
+            if not hasattr(module, func_name):
                 continue
 
-            def stub(*args, _n=f"{modulname}.{funktionsname}", _r=rueckgabe, **kwargs):
-                protokoll.append((_n, args, kwargs))
+            def stub(*args, _n=f"{module_name}.{func_name}", _r=return_value, **kwargs):
+                log.append((_n, args, kwargs))
                 return _r
 
-            monkeypatch.setattr(modul, funktionsname, stub, raising=False)
+            monkeypatch.setattr(module, func_name, stub, raising=False)
 
-    return protokoll
+    return log

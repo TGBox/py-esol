@@ -1,21 +1,65 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
 [project]
 name = "py-esol"
 version = "1.1.0"
-description = "A python app to validate, fix, and analyze ESOL billing files. Can create co payment requests and other related files."
+description = "Validation, analysis, conversion, and correction toolkit for German § 302 SGB V ESOL EDIFACT billing files."
 readme = "README.md"
-requires-python = ">=3.14"
+requires-python = ">=3.11"
 dependencies = [
-    "pyinstaller>=6.22.2",
-    "pytest>=9.1.1",
     "reportlab>=5.0.1",
-    # Pillow zeichnet das virtuelle Verordnungsblatt (gui_muster13_preview.py).
-    # Bisher kam es nur als Abhängigkeit von reportlab mit — das ist kein
-    # Zustand, auf den man sich verlassen sollte: fällt es dort weg, bricht das
-    # Muster-13-Fenster beim Import weg.
     "pillow>=10.0.0",
 ]
 
+[project.scripts]
+py-esol = "py_esol.cli.dispatcher:main"
+py-esol-validate = "py_esol.cli.validate:main"
+py-esol-batch = "py_esol.cli.batch_validate:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+    "pyinstaller>=6.22.2",
+    "ruff>=0.11.0",
+    "mypy>=1.15.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/py_esol"]
+
+# Ship the runtime lookup tables, translations, and form templates inside the
+# wheel so a regular (non-editable) install works; paths.py finds them there.
+[tool.hatch.build.targets.wheel.force-include]
+"data" = "py_esol/data"
+"locale" = "py_esol/locale"
+"assets" = "py_esol/assets"
+
 [tool.pytest.ini_options]
-# Nur tests/ einsammeln. Sonst findet pytest Kopien in "Claude outputs/",
-# build/ usw. und bricht bei gleichen Dateinamen mit "import file mismatch" ab.
 testpaths = ["tests"]
+pythonpath = ["src", "."]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "UP", "B", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/py_esol/schema/schema.py" = ["E501"]
+
+[tool.mypy]
+python_version = "3.11"
+mypy_path = "src"
+check_untyped_defs = true
+disallow_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+
+[[tool.mypy.overrides]]
+module = ["reportlab.*"]
+ignore_missing_imports = true

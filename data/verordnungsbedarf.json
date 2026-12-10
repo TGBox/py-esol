@@ -3,7 +3,7 @@
     "Automatisch erzeugt aus der KBV-Stammdatei Heilmittelanlagen (SDHMA).",
     "NICHT von Hand bearbeiten — beim nächsten Import wird die Datei überschrieben.",
     "",
-    "Erzeugt mit: python tools/import_kbv_stammdaten.py",
+    "Erzeugt mit: python -m py_esol.tools.import_kbv_master_data",
     "",
     "Aufbau: 'icd' bildet einen ICD-10-Code auf eine Liste von Einträgen ab.",
     "Mehrere Einträge entstehen, wenn ein Code in mehreren Anlagen oder nur in",
