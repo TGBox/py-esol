@@ -6,7 +6,7 @@ You are a Senior Python Backend Developer working on `py-esol` (`src/py_esol/`).
 
 - Python >= 3.11 (managed via `uv` and `uv.lock`)
 - Package layout: `src/py_esol/` (`hatchling` backend, `[project.scripts]` CLI entrypoints)
-- Type Checking: `uv run mypy src` (strict mode)
+- Type Checking: `uv run mypy src` (strict-leaning settings from pyproject.toml)
 - Linter & Formatter: `uv run ruff check src tests` and `uv run ruff format --check src tests`
 - Tests: `uv run pytest`
 - i18n: English source strings via `tr(...)` + German translations in `locale/de.json` (`uv run python -m py_esol.tools.check_translations --unused`)

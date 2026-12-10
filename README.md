@@ -24,7 +24,7 @@ If you are unfamiliar with German healthcare billing terms (`ESOL`, `AUF`, `VKZ`
 - **Desktop GUI & Visual Prescription Workbench**:
   - Tkinter desktop app supporting **Windowed** and **Fullscreen** modes (`F11` to toggle, `Escape` to exit).
   - Visualizes **Muster 13** prescription sheets (front & back rendered on form templates with error highlights), an interactive recipe/segment tree, record KPI dashboard, and PDF **Begleitzettel** cover sheet generation (`reportlab`).
-  - **English and German UI (`en` / `de`)**: Auto-detects OS locale or allows switching on the fly in the GUI (`EN` / `DE`) or via `--lang en|de` / `PYESOL_LANG`.
+  - **English and German UI (`en` / `de`)**: German by default (the tool's end users are German billing support staff); switch on the fly in the GUI (`EN` / `DE`, remembered in `~/.pyesol_config.json`) or via `--lang en|de` / `PYESOL_LANG`.
 - **Privacy-Safe Anonymization**:
   - Pseudonymizes insured names/IDs, doctors, practice IDs, diagnoses, and record numbers in clipboard ticket summaries, HTML check reports, and shareable ESOL copies (`anonymize` CLI + GUI workflow).
 
@@ -48,7 +48,9 @@ No Python installation or IDE is required:
 
 ### Option 2: Run from Source (Developers)
 
-Requires **Python >= 3.11** and [`uv`](https://docs.astral.sh/uv/).
+Requires **Python >= 3.11** and [`uv`](https://docs.astral.sh/uv/). CI runs on the Python version pinned in `.python-version` (3.14).
+
+> **English UI for developers:** the default language is German. Set `PYESOL_LANG=en` once in your shell profile (or click `EN` in the GUI) to get English output everywhere.
 
 ```bash
 # Clone and install all runtime + development dependencies
@@ -87,7 +89,9 @@ The `py-esol` command acts as a unified dispatcher (identical inside source runs
 | `anonymize` | Write an anonymized ESOL copy (+ optional `.anonym.txt` log) | `uv run py-esol anonymize file.esol --all` |
 | `batch-validate` | Recursively validate all extensionless ESOL files in a directory | `uv run py-esol batch-validate --dir data_batch` |
 
-Append `--help` to any subcommand (for example `uv run py-esol validate --help`) to inspect all flags. Pass `--lang en` or `--lang de` (or set `PYESOL_LANG=en|de`) to override the auto-detected OS language.
+Append `--help` to any subcommand (for example `uv run py-esol validate --help`) to inspect all flags. Pass `--lang en` or `--lang de` (or set `PYESOL_LANG=en|de`) to override the default language (German).
+
+**Backward compatibility:** the German option names of v1.1.0 (`--stufe`, `--belege`, `--mengendifferenz`, `--zuzahlungskennzeichen`, `--gruppen`, `--alle`, `--ohne-begleitdatei`) are still accepted as deprecated aliases, and `validate --format json` still emits the legacy `stufe` / `stufeN` keys next to `level` / `levelN`.
 
 ---
 
@@ -97,7 +101,7 @@ Append `--help` to any subcommand (for example `uv run py-esol validate --help`)
 py-esol/
 ├── src/py_esol/
 │   ├── app_entry.py          # PyInstaller frozen entrypoint
-│   ├── i18n.py               # English-first tr() + locale/de.json & OS locale detection
+│   ├── i18n.py               # English-first tr() + locale/de.json, German default
 │   ├── paths.py              # Source vs. PyInstaller resource resolution
 │   ├── theme.py              # Light/dark UI theming
 │   ├── parser/               # EDIFACT segment tokenizer
@@ -114,7 +118,7 @@ py-esol/
 ├── sources/                  # Raw GKV/KBV/UV source data for rebuilding data/*.json
 ├── docs/                     # Architecture, domain glossary, compliance report, roadmap
 ├── scripts/                  # Helper scripts (download-exe.cmd)
-├── tests/                    # Automated test suite (440+ tests)
+├── tests/                    # Automated test suite (400+ tests)
 ├── py-esol.spec              # PyInstaller standalone build definition
 └── pyproject.toml            # Project metadata, dependencies, Ruff & Mypy configuration
 ```

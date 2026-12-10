@@ -62,7 +62,7 @@ uv run py-esol check-auf meine_datei.esol --lang de
 uv run py-esol generate-correction meine_datei.esol --type=02 --lang de
 ```
 
-Alle Unterbefehle und Parameter sind mit `--help` abrufbar (z. B. `uv run py-esol validate --help`). Standardmäßig erkennt `py-esol` automatisch die Systemsprache (`--lang en|de` oder Umgebungsvariable `PYESOL_LANG` überschreiben dies).
+Alle Unterbefehle und Parameter sind mit `--help` abrufbar (z. B. `uv run py-esol validate --help`). Standardsprache ist Deutsch; `--lang en|de`, die Umgebungsvariable `PYESOL_LANG` oder der Sprachschalter in der GUI überschreiben dies. Die deutschen Optionsnamen aus v1.1.0 (z. B. `--stufe`, `--belege`, `--alle`) funktionieren weiterhin als veraltete Aliase.
 
 ---
 

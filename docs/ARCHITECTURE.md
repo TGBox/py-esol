@@ -11,7 +11,7 @@ src/py_esol/
 ├── app_entry.py        # Frozen PyInstaller entrypoint (frozen/GUI launcher)
 ├── __main__.py         # `python -m py_esol` entrypoint
 ├── paths.py            # Dual source-tree / frozen-EXE path resolution
-├── i18n.py             # Translation lookup tr(), locale/de.json, OS locale detection
+├── i18n.py             # Translation lookup tr(), locale/de.json, German default
 ├── theme.py            # Light & dark Tkinter palette manager
 ├── parser/             # EDIFACT segment tokenizer (segment_tokenizer.py)
 ├── schema/             # Annex 1 TP5 V21 segment & field grammar (schema.py)
@@ -75,11 +75,12 @@ The GUI executes batch operations (validate, convert, `.auf` generation, `merge-
   1. Explicit `--lang en|de` CLI argument or interactive `EN` / `DE` switcher in the GUI
   2. `PYESOL_LANG` environment variable (pinned to `"en"` during `pytest`)
   3. Saved config setting
-  4. OS locale auto-detection (`locale.getlocale()`, falling back to `"en"` when unknown or German when `de*` is detected)
+  4. German (`"de"`) as the default when nothing is configured
 - **Resource Precedence (`src/py_esol/paths.py`)**:
   When resolving `data/<name>.json`, `locale/de.json`, or `assets/<name>`, `paths.py` checks:
   1. The directory next to `py-esol.exe` when frozen (allowing live drop-in updates without rebuilding the binary),
   2. PyInstaller's `sys._MEIPASS` extraction directory when frozen,
-  3. The repository root (`PROJECT_ROOT`) when running from source.
+  3. The installed package directory (`py_esol/data`, `py_esol/locale`, `py_esol/assets`) for a regular wheel install,
+  4. The repository root (`PROJECT_ROOT`) when running from source or from an editable install.
 
 `tests/test_spec_bundle.py` enforces via AST inspection that every runtime table and asset referenced in code is included in `py-esol.spec`, while dev-only calibration images stay excluded.
