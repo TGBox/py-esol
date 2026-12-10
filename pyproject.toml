@@ -1,6 +1,6 @@
 [project]
 name = "py-esol"
-version = "1.0.0"
+version = "1.1.0"
 description = "A python app to validate, fix, and analyze ESOL billing files. Can create co payment requests and other related files."
 readme = "README.md"
 requires-python = ">=3.14"

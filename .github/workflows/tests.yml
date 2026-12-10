@@ -1,7 +1,10 @@
 name: CI
 
 # Tests laufen bei jedem Push auf jeden Branch und bei Pull Requests gegen main.
-# Die EXE wird nur für main gebaut (siehe Job "exe").
+# Die EXE wird für main und für Versions-Tags (v1.2.3) gebaut (siehe Job "exe").
+# Ein Versions-Tag erzeugt zusätzlich ein GitHub-Release mit der EXE als Download:
+#   git tag -a v1.1.0 -m "Englische Oberfläche"
+#   git push origin v1.1.0
 on:
   push:
   pull_request:
@@ -56,16 +59,32 @@ jobs:
 
   exe:
     name: Standalone-EXE bauen
-    # Nur für main und nur, wenn die Tests grün sind — es soll nie eine EXE an
-    # die Mitarbeiter gehen, die eine kaputte Testsuite hinter sich hat.
+    # Nur für main und Versions-Tags und nur, wenn die Tests grün sind — es soll
+    # nie eine EXE an die Mitarbeiter gehen, die eine kaputte Testsuite hinter sich hat.
     needs: pytest
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: >-
+      github.event_name == 'push' &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: windows-latest
     timeout-minutes: 20
+    # Schreibrecht nur für den Release-Schritt bei Tags nötig
+    permissions:
+      contents: write
 
     steps:
       - name: Repository auschecken
         uses: actions/checkout@v7
+
+      - name: Tag passt zur Version in pyproject.toml
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          # Verhindert ein Release v1.2.0, in dem intern noch 1.1.0 steht.
+          $tag = "${{ github.ref_name }}".TrimStart("v")
+          $ver = (Select-String -Path pyproject.toml -Pattern '^version\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
+          if ($tag -ne $ver) {
+            throw "Tag v$tag passt nicht zu version = `"$ver`" in pyproject.toml. Erst die Version anheben, dann taggen."
+          }
 
       - name: uv einrichten
         uses: astral-sh/setup-uv@v6
@@ -91,7 +110,8 @@ jobs:
           # Läuft das durch, sind Regelwerk, Schema, Parser und die Codelisten
           # vollständig im Bundle — ein fehlendes Modul fällt hier auf und nicht
           # erst beim Mitarbeiter. Exit 0 = gültig.
-          $out = & $exe "validate.py" "tests/fixtures/valid_esol_smoke" "--stufe=4" "--warnings" 2>&1 | Out-String
+          # --lang de: die Prüfung unten sucht nach "GÜLTIG"
+          $out = & $exe "validate.py" "tests/fixtures/valid_esol_smoke" "--stufe=4" "--warnings" "--lang" "de" 2>&1 | Out-String
           $code = $LASTEXITCODE
           Write-Host $out
           if ($code -ne 0) {
@@ -125,3 +145,18 @@ jobs:
 
           Die EXE braucht auf dem Zielrechner kein Python und keine IDE.
           "@ | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
+      - name: GitHub-Release mit der EXE anlegen
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Fester Dateiname: der Link .../releases/latest/download/py-esol.exe
+          # zeigt so immer auf die neueste Version.
+          # --generate-notes listet die Commits/PRs seit dem letzten Tag.
+          gh release create "${{ github.ref_name }}" "dist/py-esol.exe" `
+            --repo "${{ github.repository }}" `
+            --title "py-esol ${{ github.ref_name }}" `
+            --generate-notes `
+            --verify-tag
