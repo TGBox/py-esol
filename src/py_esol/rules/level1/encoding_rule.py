@@ -12,14 +12,14 @@ class EncodingRule(RuleInterface):
     File MUST be ISO-8859-1. Detect and reject UTF-8 BOM or other encodings.
     """
 
-    def get_stufe(self) -> int:
+    def get_level(self) -> int:
         return 1
 
     def validate(self, context) -> List:
         errors = []
         content: Union[str, bytes] = context.get_raw_content()
 
-        # In Bytes umwandeln, falls als ISO-8859-1 / Latin-1 String geliefert
+        # Convert to bytes if provided as an ISO-8859-1 / Latin-1 string
         if isinstance(content, str):
             content_bytes = content.encode("latin-1", errors="replace")
         else:

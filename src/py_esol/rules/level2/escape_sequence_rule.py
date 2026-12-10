@@ -15,7 +15,7 @@ class EscapeSequenceRule(RuleInterface):
 
     VALID_ESCAPED: tuple[str, ...] = ("+", "'", ":", ",", "?")
 
-    def get_stufe(self) -> int:
+    def get_level(self) -> int:
         return 2
 
     def validate(self, context) -> List:
@@ -24,8 +24,7 @@ class EscapeSequenceRule(RuleInterface):
         if isinstance(raw, bytes):
             raw = raw.decode("latin-1", errors="replace")
 
-        # Wenn ein ' Mitten im Text steht ohne ? davor
-        # Oder verwaiste Escapes vorkommen
+        # Check for unescaped single quotes or orphaned escape characters
         for idx, char in enumerate(raw):
             if char == "?":
                 if idx + 1 >= len(raw) or raw[idx + 1] not in ["+", ":", "'", "?"]:
@@ -35,7 +34,7 @@ class EscapeSequenceRule(RuleInterface):
                         )
                     )
         
-        # Falls durch kaputtes Escaping leere/ungültige Segmente beim Parsing entstanden sind:
+        # Check if broken escaping produced empty/invalid segments during parsing:
         for seg in context.get_parsed_segments():
             if seg.get("tag") == "" or seg.get("raw") == "+":
                 errors.append(

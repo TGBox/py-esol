@@ -15,7 +15,7 @@ class StructureRule(RuleInterface):
     1.1.5: UNH/UNT pairing — every UNH has a matching UNT, no nesting
     """
 
-    def get_stufe(self) -> int:
+    def get_level(self) -> int:
         return 1
 
     def validate(self, context) -> List:

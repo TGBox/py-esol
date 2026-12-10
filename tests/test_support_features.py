@@ -9,7 +9,7 @@ from py_esol.core.support import (
     generate_html_report,
     parse_esol_tree_nodes,
 )
-from py_esol.gui.record_dashboard import BelegDashboardFrame
+from py_esol.gui.record_dashboard import RecordDashboardFrame
 from py_esol.gui.recipe_tree import RecipeTreeFrame
 from py_esol.gui.muster13_preview import Muster13PreviewFrame
 from py_esol.gui import main_window as main
@@ -28,7 +28,7 @@ def test_support_helper_error_translation():
 
 
 def test_support_helper_ticket_summary():
-    belege = [
+    records = [
         {
             "belegnr": "00001",
             "nachname": "Muster",
@@ -37,7 +37,7 @@ def test_support_helper_ticket_summary():
             "total_zuzahlung": 20.0,
         }
     ]
-    summary = generate_ticket_summary("test.esol", ["R_IK_01: IK ungültig"], belege)
+    summary = generate_ticket_summary("test.esol", ["R_IK_01: IK ungültig"], records)
 
     assert "ESOL SUPPORT TICKET REPORT" in summary
     assert "test.esol" in summary
@@ -47,7 +47,7 @@ def test_support_helper_ticket_summary():
 
 
 def test_support_helper_html_report():
-    belege = [
+    records = [
         {
             "belegnr": "00001",
             "nachname": "Muster",
@@ -56,7 +56,7 @@ def test_support_helper_html_report():
             "total_zuzahlung": 20.0,
         }
     ]
-    html_doc = generate_html_report("test.esol", ["R_IK_01: IK ungültig"], belege)
+    html_doc = generate_html_report("test.esol", ["R_IK_01: IK ungültig"], records)
 
     assert "<!DOCTYPE html>" in html_doc
     assert "test.esol" in html_doc
@@ -82,23 +82,23 @@ def test_support_helper_tree_nodes():
     nodes = parse_esol_tree_nodes(raw_esol)
     assert len(nodes) > 0
 
-    # INV-Blöcke hängen unterhalb ihres Nachrichtenknotens (UNH) -> rekursiv suchen
+    # INV blocks sit underneath their message node (UNH) -> search recursively
     inv_node = _find_node(nodes, "INV")
     assert inv_node is not None
     assert "00001" in inv_node["details"]
 
-    # NAD, Leistungen (gruppierte EHE), BES
+    # NAD, services (grouped EHE), BES
     child_tags = [c["tag"] for c in inv_node["children"]]
     assert child_tags == ["NAD", "LEISTUNGEN", "BES"]
 
-    # Alle Knoten-IDs müssen eindeutig sein (Treeview-iids)
+    # All node IDs must be unique (Treeview iids)
     ids = []
     _collect_ids(nodes, ids)
     assert len(ids) == len(set(ids))
 
 
 def _find_node(nodes, tag):
-    """Sucht den ersten Knoten mit dem angegebenen Tag rekursiv."""
+    """Recursively find the first node with the given tag."""
     for n in nodes:
         if n.get("tag") == tag:
             return n
@@ -114,8 +114,8 @@ def _collect_ids(nodes, out):
         _collect_ids(n.get("children") or [], out)
 
 
-def test_tree_nodes_verordnungsdaten_klartext():
-    """ZHE muss als aufklappbarer Klartext-Knoten mit Verordnungsdaten erscheinen."""
+def test_tree_nodes_prescription_plain_text():
+    """ZHE must appear as an expandable plain-text node with prescription data."""
     raw_esol = "\n".join([
         "UNH+00002+SLLA:21:0:0'",
         "FKT+01++123456789+101777502+101777502'",
@@ -139,24 +139,24 @@ def test_tree_nodes_verordnungsdaten_klartext():
     assert "10.01.2026" in zhe["details"]
     assert "242325300" in zhe["details"]
 
-    felder = {c["label"]: c["details"] for c in zhe["children"]}
-    assert felder["Prescription date"] == "10.01.2026"
-    assert felder["Practice site number (BSNR)"] == "242325300"
-    assert felder["Lifetime physician number (LANR)"] == "963752734"
-    assert felder["Leading symptoms"].startswith("1100 — a, b")
-    assert "Therapiebericht verordnet" in felder["Therapy report"]
+    fields = {c["label"]: c["details"] for c in zhe["children"]}
+    assert fields["Prescription date"] == "10.01.2026"
+    assert fields["Practice site number (BSNR)"] == "242325300"
+    assert fields["Lifetime physician number (LANR)"] == "963752734"
+    assert fields["Leading symptoms"].startswith("1100 — a, b")
+    assert "Therapiebericht verordnet" in fields["Therapy report"]
 
-    # Diagnosen mit Text
+    # Diagnoses with description
     dia = _find_node([inv], "DIA")
     assert dia is not None
     assert "F91.9" in dia["details"]
 
-    # Gleiche Leistung an zwei Terminen -> eine Gruppe mit zwei Terminen
-    leist = _find_node([inv], "LEISTUNGEN")
-    assert leist is not None
-    assert len(leist["children"]) == 1
-    assert leist["children"][0]["details"].startswith("2×")
-    assert len(leist["children"][0]["children"]) == 2
+    # Same service on two dates -> one group with two dates
+    services = _find_node([inv], "LEISTUNGEN")
+    assert services is not None
+    assert len(services["children"]) == 1
+    assert services["children"][0]["details"].startswith("2×")
+    assert len(services["children"][0]["children"]) == 2
 
 
 def test_gui_support_components():
@@ -167,7 +167,7 @@ def test_gui_support_components():
         pytest.skip(f"Tkinter environment not available: {e}")
 
     try:
-        belege = [
+        records = [
             {
                 "belegnr": "00001",
                 "nachname": "Muster",
@@ -194,9 +194,9 @@ def test_gui_support_components():
         ]
         errors = ["R_IK_01 in Beleg 00001"]
 
-        # 1. BelegDashboardFrame
-        dash = BelegDashboardFrame(root)
-        dash.load_data(belege, errors)
+        # 1. RecordDashboardFrame
+        dash = RecordDashboardFrame(root)
+        dash.load_data(records, errors)
         assert dash.lbl_kpi_count.cget("text") == "1"
         assert "100,00" in dash.lbl_kpi_brutto.cget("text")
         dash.destroy()
@@ -210,7 +210,7 @@ def test_gui_support_components():
 
         # 3. Muster13PreviewFrame
         m13 = Muster13PreviewFrame(root)
-        m13.load_beleg(belege[0], errors)
+        m13.load_beleg(records[0], errors)
         assert m13.lbl_name.cget("text") == "Muster, Max"
         assert "100,00" in m13.lbl_brutto.cget("text")
         m13.destroy()
@@ -219,7 +219,7 @@ def test_gui_support_components():
         root.destroy()
 
 
-def test_main_gui_support_notebook_integration(tmp_path: Path, dialog_protokoll):
+def test_main_gui_support_notebook_integration(tmp_path: Path, dialog_log):
     try:
         app = main.EsolValidatorGUI()
         app.withdraw()
@@ -254,10 +254,9 @@ def test_main_gui_support_notebook_integration(tmp_path: Path, dialog_protokoll)
         assert app.last_belege_summary[0]["belegnr"] == "00001"
         assert app.muster13_view.lbl_name.cget("text") == "Muster, Max"
 
-        # Test ticket summary copy — ausdrücklich ohne Anonymisierung, damit
-        # der Klartext geprüft werden kann. Der Export fragt sonst per Dialog
-        # nach dem Umfang; der anonymisierte Weg hat eigene Tests in
-        # tests/test_anonymisierung.py.
+        # Test ticket summary copy — explicitly without anonymization so plain
+        # text can be verified. Otherwise export prompts for scope via dialog;
+        # the anonymized path has its own tests in tests/test_anonymizer.py.
         with patch.object(app, "clipboard_append") as mock_clip:
             app._copy_ticket_summary(gruppen=set())
             mock_clip.assert_called_once()
@@ -265,9 +264,9 @@ def test_main_gui_support_notebook_integration(tmp_path: Path, dialog_protokoll)
             assert "SUPPORT TICKET REPORT" in args
             assert "Muster, Max" in args
 
-        # Die Erfolgsmeldung ist gewolltes Verhalten, darf den Testlauf aber
-        # nicht blockieren — die conftest-Fixture fängt sie ab.
-        assert dialog_protokoll.wurde_aufgerufen("showinfo")
+        # The success notification is expected behavior, but must not block
+        # the test run — the conftest fixture intercepts it.
+        assert dialog_log.was_called("showinfo")
 
     finally:
         app.destroy()

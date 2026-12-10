@@ -1,39 +1,40 @@
 #!/usr/bin/env python3
+"""CLI entrypoint for validating a single ESOL file."""
+
 import argparse
 import json
 import sys
 from pathlib import Path
-from typing import Any, Dict
 
 from py_esol.core.validator import EsolValidator
-from py_esol.core.error import ValidationError
 from py_esol.core.result import ValidationResult
 from py_esol.i18n import add_lang_argument, tr
 
 
 def output_text(
-    file_path: str, result: ValidationResult, max_stufe: int
+    file_path: str, result: ValidationResult, max_level: int
 ) -> None:
+    """Print human-readable validation results to stdout."""
     print(tr("Validation: {file_path}").format(file_path=file_path))
     print("-" * 60)
 
-    for stufe in range(1, max_stufe + 1):
-        stufe_findings = result.get_by_stufe(stufe)
-        stufe_errors = [e for e in stufe_findings if e.is_error()]
-        stufe_warnings = [e for e in stufe_findings if e.is_warning()]
+    for level in range(1, max_level + 1):
+        level_findings = result.get_by_level(level)
+        level_errors = [e for e in level_findings if e.is_error()]
+        level_warnings = [e for e in level_findings if e.is_warning()]
 
-        if not stufe_findings:
-            print(tr("Check level {stufe}: OK").format(stufe=stufe))
+        if not level_findings:
+            print(tr("Check level {stufe}: OK").format(stufe=level))
         else:
             parts = []
-            if stufe_errors:
-                parts.append(tr("{n_stufe_errors} errors").format(n_stufe_errors=len(stufe_errors)))
-            if stufe_warnings:
-                parts.append(tr("{n_stufe_warnings} warnings").format(n_stufe_warnings=len(stufe_warnings)))
-            print(tr("Check level {stufe}: {liste}").format(stufe=stufe, liste=', '.join(parts)))
+            if level_errors:
+                parts.append(tr("{n_stufe_errors} errors").format(n_stufe_errors=len(level_errors)))
+            if level_warnings:
+                parts.append(tr("{n_stufe_warnings} warnings").format(n_stufe_warnings=len(level_warnings)))
+            print(tr("Check level {stufe}: {liste}").format(stufe=level, liste=", ".join(parts)))
 
-        # Stop reporting if Stufe failed and is <= 2
-        if result.has_stufe_errors(stufe) and stufe <= 2:
+        # Stop reporting if Level 1 or 2 failed
+        if result.has_level_errors(level) and level <= 2:
             break
 
     print()
@@ -58,15 +59,20 @@ def output_text(
     error_count = result.error_count()
     warning_count = result.warning_count()
     status = tr("VALID") if result.is_valid() else tr("INVALID")
-    print(tr("Result: {status} ({error_count} errors, {warning_count} warnings)").format(status=status, error_count=error_count, warning_count=warning_count))
+    print(
+        tr("Result: {status} ({error_count} errors, {warning_count} warnings)").format(
+            status=status, error_count=error_count, warning_count=warning_count
+        )
+    )
 
 
 def output_json(
-    file_path: str, result: ValidationResult, max_stufe: int
+    file_path: str, result: ValidationResult, max_level: int
 ) -> None:
+    """Print JSON-formatted validation results to stdout."""
     errors = [
         {
-            "stufe": finding.stufe,
+            "level": finding.level,
             "code": finding.code,
             "severity": finding.severity,
             "segment": finding.segment,
@@ -77,8 +83,8 @@ def output_json(
     ]
 
     summary = {
-        f"stufe{stufe}": "fail" if result.has_stufe_errors(stufe) else "pass"
-        for stufe in range(1, max_stufe + 1)
+        f"level{level}": "fail" if result.has_level_errors(level) else "pass"
+        for level in range(1, max_level + 1)
     }
 
     output_data = {
@@ -94,6 +100,7 @@ def output_json(
 
 
 def main() -> None:
+    """CLI entrypoint for single-file ESOL validation."""
     if sys.stdout and hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if sys.stderr and hasattr(sys.stderr, "reconfigure"):
@@ -105,7 +112,7 @@ def main() -> None:
     add_lang_argument(parser)
     parser.add_argument("file", nargs="?", help=tr("Path to the ESOL file"))
     parser.add_argument(
-        "--stufe",
+        "--level",
         type=int,
         default=4,
         help=tr("Only check up to level N (1–4). Default: 4."),
@@ -148,7 +155,7 @@ def main() -> None:
 
     validator = EsolValidator()
     validator.register_default_rules()
-    validator.set_max_stufe(args.stufe)
+    validator.set_max_level(args.level)
 
     result = validator.validate(str(file_path))
 
@@ -164,10 +171,10 @@ def main() -> None:
     )
 
     if args.format == "json":
-        output_json(str(file_path), result, args.stufe)
+        output_json(str(file_path), result, args.level)
     else:
         if not args.quiet:
-            output_text(str(file_path), result, args.stufe)
+            output_text(str(file_path), result, args.level)
 
     sys.exit(0 if is_valid else 1)
 

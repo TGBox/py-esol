@@ -10,32 +10,26 @@ from py_esol.i18n import tr
 
 
 class ZheContentRule(RuleInterface):
-    """Rule 1.3.9 — ZHE segment content validation (Zusatzinfo Verordnung Heilmittel)."""
+    """Rule 1.3.9 — ZHE segment content validation (remedy prescription data)."""
 
-    # Schlüssel Zuzahlung, Anlage 3 Abschnitt 8.1.3 — besetzt sind nur 0 bis 5.
-    # Vorher stand hier 0 bis 9; 6, 7, 8 und 9 gibt es in dem Schlüssel nicht.
+    # Co-payment key, Annex 3 section 8.1.3 — only 0 through 5 are assigned.
     VALID_ZUZAHLUNGSKZ = ["0", "1", "2", "3", "4", "5"]
 
-    # Schlüssel Kennzeichen Verordnungsart bei Heilmitteln, Anlage 3 Abschnitt
-    # 8.1.12: 01 bis 05, 10 und 11. Die 99 kommt aus Anlage 1 (Segment ZHE):
-    # "nur zu verwenden für Fallkonstellationen außerhalb der beiden
-    # Heilmittel-Richtlinien".
-    #
-    # Vorher stand hier 01 bis 20 und 99. Die Werte 06 bis 09 und 12 bis 20
-    # kommen im Schlüsselverzeichnis nicht vor — und die Liste wurde ohnehin
-    # nie benutzt, geprüft wurde nur "zwei Stellen, numerisch".
+    # Prescription type key for remedies, Annex 3 section 8.1.12: 01-05, 10, 11.
+    # Value 99 comes from TA1 (ZHE segment) for cases outside the two remedy
+    # directives.
     VALID_VERORDNUNGSART = ["01", "02", "03", "04", "05", "10", "11", "99"]
 
-    # Schlüssel Kennzeichen Verordnungsbesonderheiten, Anlage 3 Abschnitt 8.1.11
+    # Prescription particularities key, Annex 3 section 8.1.11
     VALID_VERORDNUNGSBESONDERHEIT = ["1", "2", "3", "4", "7", "8", "9"]
 
-    # Schlüssel Unfall/Sonstiges, Anlage 3 Abschnitt 8.1.2
+    # Accident/other key, Annex 3 section 8.1.2
     VALID_UNFALLKENNZEICHEN = ["1", "2", "3"]
 
-    # Schlüssel BVG/SER, Anlage 3 Abschnitt 8.1.2.1 — nur die 6 ist besetzt
+    # BVG/SER key, Annex 3 section 8.1.2.1 — only 6 is assigned
     VALID_BVG_SER = ["6"]
 
-    def get_stufe(self) -> int:
+    def get_level(self) -> int:
         return 3
 
     def validate(self, context: Any) -> List[Any]:
@@ -93,114 +87,114 @@ class ZheContentRule(RuleInterface):
                 )
             )
 
-        # 1.3.9.3: Verordnungsdatum
-        verordnungs_datum = ContentHelper.get_field(seg, 2)
-        if verordnungs_datum and not ContentHelper.is_valid_date(
-            verordnungs_datum
+        # 1.3.9.3: Prescription date
+        prescription_date = ContentHelper.get_field(seg, 2)
+        if prescription_date and not ContentHelper.is_valid_date(
+            prescription_date
         ):
             errors.append(
                 ValidationError.error(
                     3,
                     "1.3.9.3",
-                    tr("ZHE (block {block_idx}): Prescription date \"{verordnungs_datum}\" is not a valid date.").format(block_idx=block_idx, verordnungs_datum=verordnungs_datum),
+                    tr("ZHE (block {block_idx}): Prescription date \"{verordnungs_datum}\" is not a valid date.").format(block_idx=block_idx, verordnungs_datum=prescription_date),
                     "ZHE",
                     seg_index,
                 )
             )
 
-        # 1.3.9.4: Zuzahlungskennzeichen
-        zuz_kz = ContentHelper.get_field(seg, 3)
-        if zuz_kz and zuz_kz not in self.VALID_ZUZAHLUNGSKZ:
+        # 1.3.9.4: Co-payment indicator
+        copay_ind = ContentHelper.get_field(seg, 3)
+        if copay_ind and copay_ind not in self.VALID_ZUZAHLUNGSKZ:
             errors.append(
                 ValidationError.error(
                     3,
                     "1.3.9.4",
-                    tr("ZHE (block {block_idx}): Co-payment indicator \"{zuz_kz}\" is invalid according to key 8.1.3.").format(block_idx=block_idx, zuz_kz=zuz_kz),
+                    tr("ZHE (block {block_idx}): Co-payment indicator \"{zuz_kz}\" is invalid according to key 8.1.3.").format(block_idx=block_idx, zuz_kz=copay_ind),
                     "ZHE",
                     seg_index,
                 )
             )
 
-        # 1.3.9.5: Diagnosegruppe
-        diag_gruppe = ContentHelper.get_field(seg, 4)
-        if diag_gruppe:
-            if len(diag_gruppe) > 4:
+        # 1.3.9.5: Diagnosis group
+        diag_group = ContentHelper.get_field(seg, 4)
+        if diag_group:
+            if len(diag_group) > 4:
                 errors.append(
                     ValidationError.error(
                         3,
                         "1.3.9.5",
-                        tr("ZHE (block {block_idx}): Diagnosis group \"{diag_gruppe}\" exceeds 4 characters.").format(block_idx=block_idx, diag_gruppe=diag_gruppe),
+                        tr("ZHE (block {block_idx}): Diagnosis group \"{diag_gruppe}\" exceeds 4 characters.").format(block_idx=block_idx, diag_gruppe=diag_group),
                         "ZHE",
                         seg_index,
                     )
                 )
-            if not re.match(r"^[0-9A-Za-z]+$", diag_gruppe):
+            if not re.match(r"^[0-9A-Za-z]+$", diag_group):
                 errors.append(
                     ValidationError.error(
                         3,
                         "1.3.9.5",
-                        tr("ZHE (block {block_idx}): Diagnosis group \"{diag_gruppe}\" may only contain digits and letters (no umlauts, no spaces).").format(block_idx=block_idx, diag_gruppe=diag_gruppe),
+                        tr("ZHE (block {block_idx}): Diagnosis group \"{diag_gruppe}\" may only contain digits and letters (no umlauts, no spaces).").format(block_idx=block_idx, diag_gruppe=diag_group),
                         "ZHE",
                         seg_index,
                     )
                 )
 
-        # 1.3.9.6: Verordnungsart
-        verordnungsart = ContentHelper.get_field(seg, 5)
-        if verordnungsart and not re.match(r"^\d{2}$", verordnungsart):
+        # 1.3.9.6: Prescription type
+        prescription_type = ContentHelper.get_field(seg, 5)
+        if prescription_type and not re.match(r"^\d{2}$", prescription_type):
             errors.append(
                 ValidationError.error(
                     3,
                     "1.3.9.6",
-                    tr("ZHE (block {block_idx}): Prescription type \"{verordnungsart}\" must be 2 numeric digits.").format(block_idx=block_idx, verordnungsart=verordnungsart),
+                    tr("ZHE (block {block_idx}): Prescription type \"{verordnungsart}\" must be 2 numeric digits.").format(block_idx=block_idx, verordnungsart=prescription_type),
                     "ZHE",
                     seg_index,
                 )
             )
-        elif verordnungsart and verordnungsart not in self.VALID_VERORDNUNGSART:
+        elif prescription_type and prescription_type not in self.VALID_VERORDNUNGSART:
             errors.append(
                 ValidationError.error(
                     3,
                     "1.3.9.6",
                     tr(
                         "ZHE (block {block_idx}): Prescription type \"{verordnungsart}\" is not a key value according to Annex 3 section 8.1.12. Permitted: {liste}."
-                    ).format(block_idx=block_idx, verordnungsart=verordnungsart, liste=", ".join(self.VALID_VERORDNUNGSART)),
+                    ).format(block_idx=block_idx, verordnungsart=prescription_type, liste=", ".join(self.VALID_VERORDNUNGSART)),
                     "ZHE",
                     seg_index,
                 )
             )
 
-        # 1.3.9.12: Verordnungsbesonderheiten (Schlüssel 8.1.11)
-        besonderheit = ContentHelper.get_field(seg, 6)
-        if besonderheit and besonderheit not in self.VALID_VERORDNUNGSBESONDERHEIT:
+        # 1.3.9.12: Prescription particularities (key 8.1.11)
+        particularity = ContentHelper.get_field(seg, 6)
+        if particularity and particularity not in self.VALID_VERORDNUNGSBESONDERHEIT:
             errors.append(
                 ValidationError.error(
                     3,
                     "1.3.9.12",
                     tr(
                         "ZHE (block {block_idx}): Indicator prescription particularities \"{besonderheit}\" is not a key value according to Annex 3 section 8.1.11. Permitted: {liste}."
-                    ).format(block_idx=block_idx, besonderheit=besonderheit, liste=", ".join(self.VALID_VERORDNUNGSBESONDERHEIT)),
+                    ).format(block_idx=block_idx, besonderheit=particularity, liste=", ".join(self.VALID_VERORDNUNGSBESONDERHEIT)),
                     "ZHE",
                     seg_index,
                 )
             )
 
-        # 1.3.9.13: Unfallkennzeichen (Schlüssel 8.1.2)
-        unfall = ContentHelper.get_field(seg, 7)
-        if unfall and unfall not in self.VALID_UNFALLKENNZEICHEN:
+        # 1.3.9.13: Accident indicator (key 8.1.2)
+        accident_ind = ContentHelper.get_field(seg, 7)
+        if accident_ind and accident_ind not in self.VALID_UNFALLKENNZEICHEN:
             errors.append(
                 ValidationError.error(
                     3,
                     "1.3.9.13",
                     tr(
                         "ZHE (block {block_idx}): Accident indicator \"{unfall}\" is not a key value according to Annex 3 section 8.1.2. Permitted: {liste}."
-                    ).format(block_idx=block_idx, unfall=unfall, liste=", ".join(self.VALID_UNFALLKENNZEICHEN)),
+                    ).format(block_idx=block_idx, unfall=accident_ind, liste=", ".join(self.VALID_UNFALLKENNZEICHEN)),
                     "ZHE",
                     seg_index,
                 )
             )
 
-        # 1.3.9.14: Kennzeichen BVG/Sonstiges/SER (Schlüssel 8.1.2.1)
+        # 1.3.9.14: Indicator BVG/other/SER (key 8.1.2.1)
         bvg = ContentHelper.get_field(seg, 8)
         if bvg and bvg not in self.VALID_BVG_SER:
             errors.append(
@@ -215,101 +209,100 @@ class ZheContentRule(RuleInterface):
                 )
             )
 
-        # 1.3.9.15: Behandlungsbeginn ist stillgelegt
-        # Anlage 1, Segment ZHE: "Dieses Feld wird nicht mehr gefüllt. Das Feld
-        # wird als Leerfeld übermittelt."
-        behandlungsbeginn = ContentHelper.get_field(seg, 9)
-        if behandlungsbeginn:
+        # 1.3.9.15: Treatment start field is deprecated
+        # TA1, ZHE segment: this field is no longer populated and is transmitted empty.
+        treatment_start = ContentHelper.get_field(seg, 9)
+        if treatment_start:
             errors.append(
                 ValidationError.warning(
                     3,
                     "1.3.9.15",
                     tr(
                         "ZHE (block {block_idx}): The treatment start field is filled with \"{behandlungsbeginn}\". According to Annex 1 it is no longer filled and is transmitted as an empty field."
-                    ).format(block_idx=block_idx, behandlungsbeginn=behandlungsbeginn),
+                    ).format(block_idx=block_idx, behandlungsbeginn=treatment_start),
                     "ZHE",
                     seg_index,
                 )
             )
 
-        # 1.3.9.7: Leitsymptomatik
-        leitsym = ContentHelper.get_field(seg, 12)
-        if leitsym:
-            if len(leitsym) != 4:
+        # 1.3.9.7: Leading symptoms
+        leading_sym = ContentHelper.get_field(seg, 12)
+        if leading_sym:
+            if len(leading_sym) != 4:
                 errors.append(
                     ValidationError.error(
                         3,
                         "1.3.9.7",
-                        tr("ZHE (block {block_idx}): Leading symptoms \"{leitsym}\" must have 4 digits.").format(block_idx=block_idx, leitsym=leitsym),
+                        tr("ZHE (block {block_idx}): Leading symptoms \"{leitsym}\" must have 4 digits.").format(block_idx=block_idx, leitsym=leading_sym),
                         "ZHE",
                         seg_index,
                     )
                 )
-            elif leitsym != "9999" and not re.match(r"^[01]{4}$", leitsym):
+            elif leading_sym != "9999" and not re.match(r"^[01]{4}$", leading_sym):
                 errors.append(
                     ValidationError.error(
                         3,
                         "1.3.9.7",
-                        tr("ZHE (block {block_idx}): Leading symptoms \"{leitsym}\" must consist of 0 and 1 (or 9999).").format(block_idx=block_idx, leitsym=leitsym),
+                        tr("ZHE (block {block_idx}): Leading symptoms \"{leitsym}\" must consist of 0 and 1 (or 9999).").format(block_idx=block_idx, leitsym=leading_sym),
                         "ZHE",
                         seg_index,
                     )
                 )
 
-            # 1.3.9.8: Individuelle Leitsymptomatik
-            ind_leitsym = ContentHelper.get_field(seg, 13)
-            if leitsym != "9999":
+            # 1.3.9.8: Individual leading symptoms
+            indiv_leading_sym = ContentHelper.get_field(seg, 13)
+            if leading_sym != "9999":
                 needs_individual = False
-                if leitsym == "0000":
+                if leading_sym == "0000":
                     needs_individual = True
-                elif len(leitsym) == 4 and leitsym[3] == "1":
+                elif len(leading_sym) == 4 and leading_sym[3] == "1":
                     needs_individual = True
 
-                if needs_individual and not ind_leitsym:
+                if needs_individual and not indiv_leading_sym:
                     errors.append(
                         ValidationError.warning(
                             3,
                             "1.3.9.8",
-                            tr("ZHE (block {block_idx}): Individual leading symptoms missing (mandatory if leading symptoms=\"{leitsym}\").").format(block_idx=block_idx, leitsym=leitsym),
+                            tr("ZHE (block {block_idx}): Individual leading symptoms missing (mandatory if leading symptoms=\"{leitsym}\").").format(block_idx=block_idx, leitsym=leading_sym),
                             "ZHE",
                             seg_index,
                         )
                     )
 
-        # 1.3.9.9: Dringlicher Behandlungsbedarf
-        dringend = ContentHelper.get_field(seg, 14)
-        if dringend and dringend not in ["0", "1"]:
+        # 1.3.9.9: Urgent need for treatment
+        urgent = ContentHelper.get_field(seg, 14)
+        if urgent and urgent not in ["0", "1"]:
             errors.append(
                 ValidationError.error(
                     3,
                     "1.3.9.9",
-                    tr("ZHE (block {block_idx}): Urgent need for treatment \"{dringend}\" must be 0 or 1.").format(block_idx=block_idx, dringend=dringend),
+                    tr("ZHE (block {block_idx}): Urgent need for treatment \"{dringend}\" must be 0 or 1.").format(block_idx=block_idx, dringend=urgent),
                     "ZHE",
                     seg_index,
                 )
             )
 
-        # 1.3.9.10: Heilmittel-Bereich
-        hm_bereich = ContentHelper.get_field(seg, 15)
-        if hm_bereich and hm_bereich not in ["1", "2", "3", "4", "5"]:
+        # 1.3.9.10: Remedy area
+        remedy_area = ContentHelper.get_field(seg, 15)
+        if remedy_area and remedy_area not in ["1", "2", "3", "4", "5"]:
             errors.append(
                 ValidationError.error(
                     3,
                     "1.3.9.10",
-                    tr("ZHE (block {block_idx}): Remedy area \"{hm_bereich}\" must be 1-5.").format(block_idx=block_idx, hm_bereich=hm_bereich),
+                    tr("ZHE (block {block_idx}): Remedy area \"{hm_bereich}\" must be 1-5.").format(block_idx=block_idx, hm_bereich=remedy_area),
                     "ZHE",
                     seg_index,
                 )
             )
 
-        # 1.3.9.11: Therapiefrequenz
-        therapie_freq = ContentHelper.get_field(seg, 16)
-        if therapie_freq and not re.match(r"^\d$", therapie_freq):
+        # 1.3.9.11: Therapy frequency
+        therapy_freq = ContentHelper.get_field(seg, 16)
+        if therapy_freq and not re.match(r"^\d$", therapy_freq):
             errors.append(
                 ValidationError.error(
                     3,
                     "1.3.9.11",
-                    tr("ZHE (block {block_idx}): Therapy frequency \"{therapie_freq}\" must be a single digit.").format(block_idx=block_idx, therapie_freq=therapie_freq),
+                    tr("ZHE (block {block_idx}): Therapy frequency \"{therapie_freq}\" must be a single digit.").format(block_idx=block_idx, therapie_freq=therapy_freq),
                     "ZHE",
                     seg_index,
                 )

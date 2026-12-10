@@ -24,7 +24,7 @@ class VersionRule(RuleInterface):
 
     LEGACY_CUTOFF_DATE = "20261001"
 
-    def get_stufe(self) -> int:
+    def get_level(self) -> int:
         return 1
 
     def validate(self, context) -> List:

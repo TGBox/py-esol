@@ -5,7 +5,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from py_esol.core.ehe_merger import bereinige_datei
+from py_esol.core.ehe_merger import merge_ehe_file
 from py_esol.i18n import add_lang_argument, tr
 
 
@@ -19,32 +19,32 @@ def main() -> None:
         description=tr("Merges identical EHE items on the same day via the quantity.")
     )
     add_lang_argument(parser)
-    parser.add_argument("dateien", nargs="+", help=tr("ESOL files"))
+    parser.add_argument("files", nargs="+", help=tr("ESOL files"))
     parser.add_argument("--out-dir", "-o", default=None, help=tr("Output folder (default: <source folder>/bereinigt)"))
     args = parser.parse_args()
 
     out_dir = Path(args.out_dir) if args.out_dir else None
-    fehler = False
-    for name in args.dateien:
-        quelle = Path(name)
-        if not quelle.is_file():
-            print(tr("ERROR: File not found: {quelle}").format(quelle=quelle))
-            fehler = True
+    has_error = False
+    for name in args.files:
+        source_path = Path(name)
+        if not source_path.is_file():
+            print(tr("ERROR: File not found: {quelle}").format(quelle=source_path))
+            has_error = True
             continue
         try:
-            ziel, bericht = bereinige_datei(quelle, out_dir)
+            target_path, report = merge_ehe_file(source_path, out_dir)
         except Exception as e:
-            print(tr("ERROR: {name}: {e}").format(name=quelle.name, e=e))
-            fehler = True
+            print(tr("ERROR: {name}: {e}").format(name=source_path.name, e=e))
+            has_error = True
             continue
-        for zeile in bericht:
-            print(zeile)
-        if ziel is None:
-            print(tr("{name}: no identical EHE items found - nothing changed.").format(name=quelle.name))
+        for line in report:
+            print(line)
+        if target_path is None:
+            print(tr("{name}: no identical EHE items found - nothing changed.").format(name=source_path.name))
         else:
-            print(tr("Cleaned file written: {ziel}").format(ziel=ziel))
+            print(tr("Cleaned file written: {ziel}").format(ziel=target_path))
             print(tr("The original is unchanged."))
-    sys.exit(1 if fehler else 0)
+    sys.exit(1 if has_error else 0)
 
 
 if __name__ == "__main__":

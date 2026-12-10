@@ -8,25 +8,20 @@ from py_esol.core.error import ValidationError
 from py_esol.i18n import tr
 
 
-# Verordnungssegmente je Leistungsbereich. Das Zuzahlungskennzeichen steht in
-# allen an derselben Stelle (4. Feld, Index 3).
-_VERORDNUNGS_SEGMENTE = ("ZHE", "ZHI", "ZHK", "ZHH", "ZKT", "ZHB", "ZSP")
-_ZKZ_FELD = 3
+# Prescription segments by service area. The co-payment indicator is at the
+# same field position (4th field, index 3) in all of them.
+_PRESCRIPTION_SEGMENTS = ("ZHE", "ZHI", "ZHK", "ZHH", "ZKT", "ZHB", "ZSP")
+_COPAY_IND_FIELD = 3
 
-# Zuzahlungskennzeichen, bei denen es keine Zuzahlung gibt, die man
-# nachfordern könnte (Anlage 3 zu TP 5, Abschnitt 8.1.3).
+# Co-payment indicators for which no co-payment exists that could be reclaimed
+# (Annex 3 to TP 5, section 8.1.3).
 #
-# Hier steht nur die "0". Die "1" (Zuzahlungsbefreit) gehörte zunächst auch
-# dazu — falsch: Anlage 1 Abschnitt 7.4.2.2 beschreibt genau diesen Fall als
-# zulässige Zuzahlungsforderung. Die ursprüngliche Rechnung war um die
-# Zuzahlung gemindert, der Versicherte zahlt wegen erreichter Belastungsgrenze
-# nicht, der Leistungserbringer fordert sie beim Kostenträger — mit
-# Zuzahlungskennzeichen "1". Eine Forderung neben der "1" ist also der
-# Regelfall und kein Fehler.
-#
-# Bei "0" (keine gesetzliche Zuzahlung) wurde nie eine Zuzahlung abgesetzt.
-# Dann gibt es auch keinen Betrag, den § 43c SGB V zurückholen könnte.
-_ZKZ_OHNE_ZUZAHLUNG = {
+# Only "0" (no statutory co-payment) belongs here. Indicator "1" (exempt from
+# co-payment) is a valid case for a co-payment claim per TA1 section 7.4.2.2:
+# the original invoice was reduced by the co-payment, the insured does not pay
+# due to reaching the burden limit, and the provider reclaims it from the payer
+# under SGB V § 43c.
+_NO_COPAY_INDICATORS = {
     "0": tr("No statutory co-payment"),
 }
 
@@ -34,7 +29,7 @@ _ZKZ_OHNE_ZUZAHLUNG = {
 class GzfContentRule(RuleInterface):
     """Rule 1.3.12 — GZF segment content validation (VK 03 only)."""
 
-    def get_stufe(self) -> int:
+    def get_level(self) -> int:
         return 3
 
     def validate(self, context: Any) -> List[Any]:
@@ -60,7 +55,7 @@ class GzfContentRule(RuleInterface):
                         gzf_seg_index = self._find_global_index(msg, seg)
                     if seg.get("tag") == "EHE":
                         ehe_segments.append(seg)
-                    if seg.get("tag") in _VERORDNUNGS_SEGMENTE and zhe_seg is None:
+                    if seg.get("tag") in _PRESCRIPTION_SEGMENTS and zhe_seg is None:
                         zhe_seg = seg
 
                 if vk != "03" and gzf_seg is not None:
@@ -90,39 +85,37 @@ class GzfContentRule(RuleInterface):
                 if gzf_seg is None:
                     continue
 
-                gzf_ges = ContentHelper.parse_decimal(
+                gzf_total = ContentHelper.parse_decimal(
                     ContentHelper.get_field(gzf_seg, 0)
                 )
-                gzf_proz = ContentHelper.parse_decimal(
+                gzf_pct = ContentHelper.parse_decimal(
                     ContentHelper.get_field(gzf_seg, 1)
                 )
-                gzf_pausch = ContentHelper.parse_decimal(
+                gzf_flat = ContentHelper.parse_decimal(
                     ContentHelper.get_field(gzf_seg, 2)
                 )
 
-                # 1.3.12.3 — Forderung trotz Befreiung.
-                # Das Verordnungssegment weist den Versicherten als befreit aus,
-                # das GZF fordert trotzdem Geld. Solche Dateien entstanden früher
-                # beim Generieren und fielen keiner Regel auf; über die
-                # bearbeitbare Vorschau lassen sie sich weiterhin von Hand bauen.
-                if zhe_seg is not None and gzf_ges is not None:
-                    zkz = (ContentHelper.get_field(zhe_seg, _ZKZ_FELD) or "").strip()
-                    if zkz in _ZKZ_OHNE_ZUZAHLUNG and abs(gzf_ges) > 0.005:
+                # 1.3.12.3 — Claim despite exemption / no co-payment.
+                # The prescription segment indicates no statutory co-payment,
+                # yet GZF claims an amount.
+                if zhe_seg is not None and gzf_total is not None:
+                    copay_ind = (ContentHelper.get_field(zhe_seg, _COPAY_IND_FIELD) or "").strip()
+                    if copay_ind in _NO_COPAY_INDICATORS and abs(gzf_total) > 0.005:
                         errors.append(
                             ValidationError.error(
                                 3,
                                 "1.3.12.3",
                                 tr(
                                     "GZF (block {block_idx}): Claim of {v2} although {tag} carries co-payment indicator {zkz} ({v3}). There is no co-payment that could be claimed."
-                                ).format(block_idx=block_idx, v2=ContentHelper.format_decimal(gzf_ges), tag=zhe_seg.get('tag'), zkz=zkz, v3=_ZKZ_OHNE_ZUZAHLUNG[zkz]),
+                                ).format(block_idx=block_idx, v2=ContentHelper.format_decimal(gzf_total), tag=zhe_seg.get('tag'), zkz=copay_ind, v3=_NO_COPAY_INDICATORS[copay_ind]),
                                 "GZF",
                                 gzf_seg_index,
                             )
                         )
 
-                # 1.3.12.4 — Forderung über null Euro.
-                # Formal rechnet die Datei auf, fachlich fordert sie nichts.
-                if gzf_ges is not None and abs(gzf_ges) <= 0.005:
+                # 1.3.12.4 — Zero-amount claim.
+                # Mathematically valid, but semantically claims nothing.
+                if gzf_total is not None and abs(gzf_total) <= 0.005:
                     errors.append(
                         ValidationError.error(
                             3,
@@ -135,55 +128,55 @@ class GzfContentRule(RuleInterface):
                         )
                     )
 
-                if gzf_ges is not None:
-                    calc_proz = gzf_proz or 0.0
-                    calc_pausch = gzf_pausch or 0.0
+                if gzf_total is not None:
+                    calc_pct = gzf_pct or 0.0
+                    calc_flat = gzf_flat or 0.0
                     calculated = ContentHelper.round_commercial(
-                        calc_proz + calc_pausch
+                        calc_pct + calc_flat
                     )
-                    gzf_ges = ContentHelper.round_commercial(gzf_ges)
+                    gzf_total = ContentHelper.round_commercial(gzf_total)
 
-                    if abs(gzf_ges - calculated) > 0.005:
+                    if abs(gzf_total - calculated) > 0.005:
                         errors.append(
                             ValidationError.error(
                                 3,
                                 "1.3.12.2",
                                 tr(
                                     "GZF (block {block_idx}): Total claim {v2} ≠ percentage co-payment {v3} + flat co-payment {v4} = {v5}."
-                                ).format(block_idx=block_idx, v2=ContentHelper.format_decimal(gzf_ges), v3=ContentHelper.format_decimal(calc_proz), v4=ContentHelper.format_decimal(calc_pausch), v5=ContentHelper.format_decimal(calculated)),
+                                ).format(block_idx=block_idx, v2=ContentHelper.format_decimal(gzf_total), v3=ContentHelper.format_decimal(calc_pct), v4=ContentHelper.format_decimal(calc_flat), v5=ContentHelper.format_decimal(calculated)),
                                 "GZF",
                                 gzf_seg_index,
                             )
                         )
 
-                if gzf_proz is not None:
-                    calculated_proz_zuz = 0.0
+                if gzf_pct is not None:
+                    calculated_pct_copay = 0.0
                     for ehe in ehe_segments:
-                        anzahl = (
+                        quantity = (
                             ContentHelper.parse_decimal(
                                 ContentHelper.get_field(ehe, 2)
                             )
                             or 0.0
                         )
-                        betrag_zuz = ContentHelper.parse_decimal(
+                        copay_amount = ContentHelper.parse_decimal(
                             ContentHelper.get_field(ehe, 5)
                         )
-                        if betrag_zuz is not None:
-                            calculated_proz_zuz += betrag_zuz * anzahl
+                        if copay_amount is not None:
+                            calculated_pct_copay += copay_amount * quantity
 
-                    calculated_proz_zuz = ContentHelper.round_commercial(
-                        calculated_proz_zuz
+                    calculated_pct_copay = ContentHelper.round_commercial(
+                        calculated_pct_copay
                     )
-                    gzf_proz_rounded = ContentHelper.round_commercial(gzf_proz)
+                    gzf_pct_rounded = ContentHelper.round_commercial(gzf_pct)
 
-                    if abs(gzf_proz_rounded - calculated_proz_zuz) > 0.005:
+                    if abs(gzf_pct_rounded - calculated_pct_copay) > 0.005:
                         errors.append(
                             ValidationError.error(
                                 3,
                                 "1.3.12.2",
                                 tr(
                                     "GZF (block {block_idx}): Claimed percentage co-payment {v2} does not match SUM(EHE.co-payment × quantity) = {v3}."
-                                ).format(block_idx=block_idx, v2=ContentHelper.format_decimal(gzf_proz_rounded), v3=ContentHelper.format_decimal(calculated_proz_zuz)),
+                                ).format(block_idx=block_idx, v2=ContentHelper.format_decimal(gzf_pct_rounded), v3=ContentHelper.format_decimal(calculated_pct_copay)),
                                 "GZF",
                                 gzf_seg_index,
                             )

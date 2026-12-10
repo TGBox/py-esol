@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""
-Interaktiver grafischer Feld-Kalibrator für Muster 13 Verordnungsblätter.
-Erlaubt das Aufziehen von Rechtecken mit der Maus in Originalgröße (scrollbar)
-und speichert die relativen/absoluten Koordinaten in assets/muster13_coords.json.
+"""Interactive graphical field calibrator for Muster 13 prescription forms.
+
+Allows dragging rectangles with the mouse at full scale (scrollable) and saves
+relative/absolute coordinates to assets/muster13_coords.json.
 """
 
 import json
@@ -15,9 +15,9 @@ from PIL import Image, ImageTk
 from py_esol.i18n import tr
 from py_esol.paths import PROJECT_ROOT, get_asset_path
 
-# Exakt korrigierte Feld-Definitionen für Muster 13
+# Exact corrected field definitions for Muster 13
 FIELDS_TO_CALIBRATE = [
-    # 1. Personalien- & Statusfeld (oben links)
+    # 1. Personal & insurance status section (top left)
     {"id": 1, "key": "zuz_frei", "label": "1 — Zuzahlung gebührenfrei [X]"},
     {"id": 2, "key": "zuz_pflicht", "label": "2 — Zuzahlung gebührenpflichtig [X]"},
     {"id": 3, "key": "unfallfolgen", "label": "3 — Unfallfolgen [X]"},
@@ -32,7 +32,7 @@ FIELDS_TO_CALIBRATE = [
     {"id": 12, "key": "lanr", "label": "12 — Arzt-Nr. (LANR)"},
     {"id": 13, "key": "verordnungsdatum", "label": "13 — Datum (Verordnungsdatum)"},
 
-    # 2. Verordnungsart & Heilmittelbereich (oben rechts)
+    # 2. Prescription type & remedy area (top right)
     {"id": 14, "key": "v_art_erst", "label": "14 — Verordnungsart Erstverordnung [X]"},
     {"id": 15, "key": "v_art_folge", "label": "15 — Verordnungsart Folgeverordnung [X]"},
     {"id": 16, "key": "hm_physio", "label": "16 — Heilmittelbereich Physiotherapie [X]"},
@@ -41,7 +41,7 @@ FIELDS_TO_CALIBRATE = [
     {"id": 19, "key": "hm_ergo", "label": "19 — Heilmittelbereich Ergotherapie [X]"},
     {"id": 20, "key": "hm_ernaehrung", "label": "20 — Heilmittelbereich Ernährungstherapie [X]"},
 
-    # 3. Diagnosen & Leitsymptomatik
+    # 3. Diagnoses & leading symptoms
     {"id": 21, "key": "diag_freitext", "label": "21 — Behandlungsrelevante Diagnose(n)"},
     {"id": 22, "key": "diag_gruppe", "label": "22 — Diagnosegruppe (z.B. EN1)"},
     {"id": 23, "key": "icd10", "label": "23 — ICD-10 Code (z.B. G35)"},
@@ -51,20 +51,20 @@ FIELDS_TO_CALIBRATE = [
     {"id": 27, "key": "leitsymp_patientenindividuell", "label": "27 — Patientenindividuelle Leitsymptomatik [X]"},
     {"id": 28, "key": "leitsymp_freitext", "label": "28 — Leitsymptomatik Freitext-Zeile"},
 
-    # 4. Therapieoptionen, Frequenz & Ziele
+    # 4. Therapy options, frequency & goals
     {"id": 29, "key": "therapiebericht", "label": "29 — Therapiebericht [X]"},
     {"id": 30, "key": "hausbesuch_ja", "label": "30 — Hausbesuch ja [X]"},
     {"id": 31, "key": "hausbesuch_nein", "label": "31 — Hausbesuch nein [X]"},
     {"id": 32, "key": "therapiefrequenz", "label": "32 — Therapiefrequenz (z.B. 1-2x wöchentlich)"},
     {"id": 33, "key": "therapieziele", "label": "33 — ggf. Therapieziele Freitext"},
 
-    # 5. Heilmittel Tabelle
+    # 5. Remedy table
     {"id": 34, "key": "hm_pos1_label", "label": "34 — Heilmittel Pos 1 Bezeichnung"},
     {"id": 35, "key": "hm_pos1_anzahl", "label": "35 — Heilmittel Pos 1 Behandlungseinheiten"},
     {"id": 36, "key": "hm_pos2_label", "label": "36 — Heilmittel Pos 2 Bezeichnung"},
     {"id": 37, "key": "hm_pos2_anzahl", "label": "37 — Heilmittel Pos 2 Behandlungseinheiten"},
 
-    # 6. Fusszeile / Leistungserbringer & Arztstempel
+    # 6. Footer / service provider & physician stamp
     {"id": 38, "key": "ik_leistungserbringer", "label": "38 — IK des Leistungserbringers (unten links)"},
     {"id": 39, "key": "arztstempel", "label": "39 — Vertragsarztstempel"},
     {"id": 40, "key": "arztunterschrift", "label": "40 — Unterschrift des Arztes"},
@@ -89,7 +89,7 @@ class Muster13CalibratorDialog(tk.Toplevel):
         self.current_step_idx = 0
         self.recorded_coords: Dict[str, Dict[str, Any]] = {}
         
-        # Rubberband Status
+        # Rubberband selection state
         self.drag_start_x = 0
         self.drag_start_y = 0
         self.temp_rect_id = None
@@ -168,7 +168,7 @@ class Muster13CalibratorDialog(tk.Toplevel):
         self.canvas.config(scrollregion=(0, 0, self.img_w, self.img_h))
 
     def _load_existing_coords(self):
-        """Bereits gespeicherte Koordinaten aus muster13_coords.json vorab auf dem Canvas einzeichnen."""
+        """Pre-draw previously saved coordinates from muster13_coords.json on the canvas."""
         if not os.path.exists(self.json_out_path):
             return
         try:

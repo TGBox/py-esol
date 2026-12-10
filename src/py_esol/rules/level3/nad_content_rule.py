@@ -12,7 +12,7 @@ from py_esol.i18n import tr
 class NadContentRule(RuleInterface):
     """Rule 1.3.7 — NAD segment content validation."""
 
-    def get_stufe(self) -> int:
+    def get_level(self) -> int:
         return 3
 
     def validate(self, context: Any) -> List[Any]:
@@ -27,9 +27,9 @@ class NadContentRule(RuleInterface):
 
             for block_idx, block in enumerate(inv_blocks):
                 inv_seg = block[0]
-                vers_nr = ContentHelper.get_field(inv_seg, 0)
-                vers_status = ContentHelper.get_field(inv_seg, 1)
-                has_versicherten_info = bool(vers_nr or vers_status)
+                insured_nr = ContentHelper.get_field(inv_seg, 0)
+                insured_status = ContentHelper.get_field(inv_seg, 1)
+                has_insured_info = bool(insured_nr or insured_status)
 
                 for seg in block:
                     if seg.get("tag") != "NAD":
@@ -37,9 +37,9 @@ class NadContentRule(RuleInterface):
 
                     seg_index = self._find_global_index(msg, seg)
 
-                    # 1.3.7.1: Nachname
-                    nachname = ContentHelper.get_field(seg, 0)
-                    if nachname and len(nachname) > 47:
+                    # 1.3.7.1: Last name
+                    last_name = ContentHelper.get_field(seg, 0)
+                    if last_name and len(last_name) > 47:
                         errors.append(
                             ValidationError.error(
                                 3,
@@ -50,9 +50,9 @@ class NadContentRule(RuleInterface):
                             )
                         )
 
-                    # 1.3.7.2: Vorname
-                    vorname = ContentHelper.get_field(seg, 1)
-                    if vorname and len(vorname) > 30:
+                    # 1.3.7.2: First name
+                    first_name = ContentHelper.get_field(seg, 1)
+                    if first_name and len(first_name) > 30:
                         errors.append(
                             ValidationError.error(
                                 3,
@@ -63,39 +63,39 @@ class NadContentRule(RuleInterface):
                             )
                         )
 
-                    # 1.3.7.3: Geburtsdatum
-                    geb_datum = ContentHelper.get_field(seg, 2)
-                    if geb_datum:
+                    # 1.3.7.3: Date of birth
+                    birth_date = ContentHelper.get_field(seg, 2)
+                    if birth_date:
                         if not ContentHelper.is_valid_date(
-                            geb_datum, allow_partial_zero=True
+                            birth_date, allow_partial_zero=True
                         ):
                             errors.append(
                                 ValidationError.error(
                                     3,
                                     "1.3.7.3",
-                                    tr("NAD (block {block_idx}): Date of birth \"{geb_datum}\" is not a valid date.").format(block_idx=block_idx, geb_datum=geb_datum),
+                                    tr("NAD (block {block_idx}): Date of birth \"{geb_datum}\" is not a valid date.").format(block_idx=block_idx, geb_datum=birth_date),
                                     "NAD",
                                     seg_index,
                                 )
                             )
-                        elif ContentHelper.is_date_in_future(geb_datum):
+                        elif ContentHelper.is_date_in_future(birth_date):
                             errors.append(
                                 ValidationError.warning(
                                     3,
                                     "1.3.7.3",
-                                    tr("NAD (block {block_idx}): Date of birth \"{geb_datum}\" is in the future.").format(block_idx=block_idx, geb_datum=geb_datum),
+                                    tr("NAD (block {block_idx}): Date of birth \"{geb_datum}\" is in the future.").format(block_idx=block_idx, geb_datum=birth_date),
                                     "NAD",
                                     seg_index,
                                 )
                             )
 
-                    # 1.3.7.4: Address mandatory if Versichertennummer/Status unknown
-                    if not has_versicherten_info:
-                        strasse = ContentHelper.get_field(seg, 3)
-                        plz = ContentHelper.get_field(seg, 4)
-                        ort = ContentHelper.get_field(seg, 5)
+                    # 1.3.7.4: Address mandatory if insurance number/status is unknown
+                    if not has_insured_info:
+                        street = ContentHelper.get_field(seg, 3)
+                        postal_code = ContentHelper.get_field(seg, 4)
+                        city = ContentHelper.get_field(seg, 5)
 
-                        if not strasse:
+                        if not street:
                             errors.append(
                                 ValidationError.error(
                                     3,
@@ -105,7 +105,7 @@ class NadContentRule(RuleInterface):
                                     seg_index,
                                 )
                             )
-                        if not plz:
+                        if not postal_code:
                             errors.append(
                                 ValidationError.error(
                                     3,
@@ -115,7 +115,7 @@ class NadContentRule(RuleInterface):
                                     seg_index,
                                 )
                             )
-                        if not ort:
+                        if not city:
                             errors.append(
                                 ValidationError.error(
                                     3,
@@ -126,14 +126,14 @@ class NadContentRule(RuleInterface):
                                 )
                             )
 
-                        land = ContentHelper.get_field(seg, 6)
-                        if not land and plz:
-                            if not re.match(r"^\d{5}$", plz):
+                        country = ContentHelper.get_field(seg, 6)
+                        if not country and postal_code:
+                            if not re.match(r"^\d{5}$", postal_code):
                                 errors.append(
                                     ValidationError.error(
                                         3,
                                         "1.3.7.4",
-                                        tr("NAD (block {block_idx}): Postal code \"{plz}\" must be 5 numeric digits (domestic).").format(block_idx=block_idx, plz=plz),
+                                        tr("NAD (block {block_idx}): Postal code \"{plz}\" must be 5 numeric digits (domestic).").format(block_idx=block_idx, plz=postal_code),
                                         "NAD",
                                         seg_index,
                                     )

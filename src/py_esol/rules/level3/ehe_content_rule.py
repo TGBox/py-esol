@@ -12,9 +12,8 @@ from py_esol.i18n import tr
 class EheContentRule(RuleInterface):
     """Rule 1.3.8 — EHE segment content validation."""
 
-    # Schlüssel Kennzeichen Leistungserbringer-Sammelgruppenschlüssel, Anlage 3
-    # Abschnitt 8.1.14: welche Abrechnungscodes in welchem Leistungsbereich
-    # zulässig sind. Der Leistungsbereich steht im UNB-Segment.
+    # Service provider billing group key, Annex 3 section 8.1.14:
+    # maps each service area (from the UNB segment) to its permitted billing codes.
     ABRECHNUNGSCODES_JE_LEISTUNGSBEREICH = {
         "A": {"11", "12", "13", "14", "15", "16", "17", "18", "19"},
         "B": {"21", "22", "23", "24", "25", "26", "27", "28", "29",
@@ -39,28 +38,28 @@ class EheContentRule(RuleInterface):
     }
 
     @staticmethod
-    def _tarifbereich_belegt(bereich: str) -> bool:
-        """Anlage 3, 8.1.5.2: belegt sind 00-25, 50-75 und 90-99."""
-        zahl = int(bereich)
-        return 0 <= zahl <= 25 or 50 <= zahl <= 75 or 90 <= zahl <= 99
+    def _is_tariff_area_assigned(area: str) -> bool:
+        """Annex 3, 8.1.5.2: assigned ranges are 00-25, 50-75, and 90-99."""
+        num = int(area)
+        return 0 <= num <= 25 or 50 <= num <= 75 or 90 <= num <= 99
 
-    def get_stufe(self) -> int:
+    def get_level(self) -> int:
         return 3
 
     def validate(self, context: Any) -> List[Any]:
         errors = []
         messages = context.get_messages()
 
-        rechnungs_datum = None
+        invoice_date = None
         for seg in context.get_parsed_segments():
             if seg.get("tag") == "REC":
-                rechnungs_datum = ContentHelper.get_field(seg, 1)
+                invoice_date = ContentHelper.get_field(seg, 1)
                 break
 
-        leistungsbereich = (
+        service_area = (
             ContentHelper.get_file_leistungsbereich(context.get_parsed_segments()) or ""
         ).upper()
-        erlaubte_codes = self.ABRECHNUNGSCODES_JE_LEISTUNGSBEREICH.get(leistungsbereich)
+        allowed_codes = self.ABRECHNUNGSCODES_JE_LEISTUNGSBEREICH.get(service_area)
 
         for msg in messages:
             if msg.get("type") != "SLLA":
@@ -77,110 +76,105 @@ class EheContentRule(RuleInterface):
 
                     seg_index = self._find_global_index(msg, seg)
 
-                    abr_code = ContentHelper.get_field(seg, 0, 0)
-                    tarif_kz = ContentHelper.get_field(seg, 0, 1)
+                    billing_code = ContentHelper.get_field(seg, 0, 0)
+                    tariff_code = ContentHelper.get_field(seg, 0, 1)
 
-                    if abr_code and len(abr_code) != 2:
+                    if billing_code and len(billing_code) != 2:
                         errors.append(
                             ValidationError.error(
                                 3,
                                 "1.3.8.1",
-                                tr("EHE (block {block_idx}): Billing code \"{abr_code}\" must have 2 digits.").format(block_idx=block_idx, abr_code=abr_code),
+                                tr("EHE (block {block_idx}): Billing code \"{abr_code}\" must have 2 digits.").format(block_idx=block_idx, abr_code=billing_code),
                                 "EHE",
                                 seg_index,
                             )
                         )
                     elif (
-                        abr_code
-                        and erlaubte_codes is not None
-                        and abr_code not in erlaubte_codes
+                        billing_code
+                        and allowed_codes is not None
+                        and billing_code not in allowed_codes
                     ):
-                        # 1.3.8.7 — Abrechnungscode und Leistungsbereich passen
-                        # nicht zusammen. Anlage 3, Abschnitt 8.1.14 ordnet die
-                        # Abrechnungscodes den Sammelgruppenschlüsseln zu; im
-                        # Leistungsbereich B (Heilmittel) sind es 21-29 und
-                        # 71-74. Eine Datei mit "B" im UNB und einem
-                        # Hilfsmittelcode im EHE ist in sich widersprüchlich.
+                        # 1.3.8.7 — Billing code and service area do not match.
+                        # Annex 3 section 8.1.14 assigns billing codes to service
+                        # area group keys (for service area B / Heilmittel: 21-29
+                        # and 71-74). A file with "B" in UNB and an aid code in
+                        # EHE is internally inconsistent.
                         errors.append(
                             ValidationError.error(
                                 3,
                                 "1.3.8.7",
                                 tr(
                                     "EHE (block {block_idx}): Billing code \"{abr_code}\" does not belong to service area '{leistungsbereich}' of the UNB segment. Permitted according to Annex 3 section 8.1.14: {liste}."
-                                ).format(block_idx=block_idx, abr_code=abr_code, leistungsbereich=leistungsbereich, liste=", ".join(sorted(erlaubte_codes))),
+                                ).format(block_idx=block_idx, abr_code=billing_code, leistungsbereich=service_area, liste=", ".join(sorted(allowed_codes))),
                                 "EHE",
                                 seg_index,
                             )
                         )
 
-                    if tarif_kz:
-                        if len(tarif_kz) != 5:
+                    if tariff_code:
+                        if len(tariff_code) != 5:
                             errors.append(
                                 ValidationError.error(
                                     3,
                                     "1.3.8.1",
-                                    tr("EHE (block {block_idx}): Tariff code \"{tarif_kz}\" must have 5 digits.").format(block_idx=block_idx, tarif_kz=tarif_kz),
+                                    tr("EHE (block {block_idx}): Tariff code \"{tarif_kz}\" must have 5 digits.").format(block_idx=block_idx, tarif_kz=tariff_code),
                                     "EHE",
                                     seg_index,
                                 )
                             )
 
-                        # 1.3.8.8 — Tarifbereich (1. und 2. Stelle).
-                        # Anlage 3, Abschnitt 8.1.5.2 belegt 00 bis 25, 50 bis
-                        # 75, 90 und 91 bis 99. Die Bereiche 26 bis 49 und 76
-                        # bis 89 führt die Anlage als "noch zu vergeben" — ein
-                        # Kennzeichen daraus benennt keinen Tarifbereich.
-                        bereich = tarif_kz[:2]
-                        if bereich.isdigit() and not self._tarifbereich_belegt(bereich):
+                        # 1.3.8.8 — Tariff area (1st and 2nd digits).
+                        # Annex 3 section 8.1.5.2 assigns 00-25, 50-75, 90, and
+                        # 91-99; ranges 26-49 and 76-89 are reserved ("to be
+                        # assigned") and do not designate a valid tariff area.
+                        area = tariff_code[:2]
+                        if area.isdigit() and not self._is_tariff_area_assigned(area):
                             errors.append(
                                 ValidationError.error(
                                     3,
                                     "1.3.8.8",
                                     tr(
                                         "EHE (block {block_idx}): Tariff area \"{bereich}\" from tariff code \"{tarif_kz}\" is not yet assigned according to Annex 3 section 8.1.5.2 (assigned are 00-25, 50-75 and 90-99)."
-                                    ).format(block_idx=block_idx, bereich=bereich, tarif_kz=tarif_kz),
+                                    ).format(block_idx=block_idx, bereich=area, tarif_kz=tariff_code),
                                     "EHE",
                                     seg_index,
                                 )
                             )
 
-                        sondertarif = tarif_kz[2:5]
-                        if re.search(r"[a-z]", sondertarif):
+                        special_tariff = tariff_code[2:5]
+                        if re.search(r"[a-z]", special_tariff):
                             errors.append(
                                 ValidationError.error(
                                     3,
                                     "1.3.8.1",
-                                    tr("EHE (block {block_idx}): Tariff code \"{tarif_kz}\" — special tariff letters must be upper case.").format(block_idx=block_idx, tarif_kz=tarif_kz),
+                                    tr("EHE (block {block_idx}): Tariff code \"{tarif_kz}\" — special tariff letters must be upper case.").format(block_idx=block_idx, tarif_kz=tariff_code),
                                     "EHE",
                                     seg_index,
                                 )
                             )
 
-                    pos_nr = ContentHelper.get_field(seg, 1)
-                    if pos_nr and len(pos_nr) != 5:
-                        # Anlage 1 zum EHE-Feld "Art der abgegebenen Leistung":
-                        # "Es muss die vertraglich vereinbarte 5-stellige
-                        # bundeseinheitliche Positionsnummer übermittelt
-                        # werden." Anlage 3, Abschnitt 8.2.1 gibt die
-                        # Schlüsselgröße ebenfalls mit 5 Stellen an. Geprüft
-                        # wurde vorher nur die Obergrenze, eine dreistellige
-                        # Nummer lief also durch.
+                    item_nr = ContentHelper.get_field(seg, 1)
+                    if item_nr and len(item_nr) != 5:
+                        # TA1 for EHE field "Type of service provided":
+                        # the contractually agreed 5-digit nationwide item
+                        # number must be transmitted (Annex 3 section 8.2.1
+                        # specifies a fixed 5-character key length).
                         errors.append(
                             ValidationError.error(
                                 3,
                                 "1.3.8.2",
                                 tr(
                                     "EHE (block {block_idx}): Billing item number \"{pos_nr}\" must have exactly 5 digits (Annex 3 section 8.2.1), found: {n_pos_nr} characters."
-                                ).format(block_idx=block_idx, pos_nr=pos_nr, n_pos_nr=len(pos_nr)),
+                                ).format(block_idx=block_idx, pos_nr=item_nr, n_pos_nr=len(item_nr)),
                                 "EHE",
                                 seg_index,
                             )
                         )
 
-                    anzahl = ContentHelper.parse_decimal(
+                    quantity = ContentHelper.parse_decimal(
                         ContentHelper.get_field(seg, 2)
                     )
-                    if anzahl is not None and anzahl <= 0:
+                    if quantity is not None and quantity <= 0:
                         errors.append(
                             ValidationError.error(
                                 3,
@@ -191,10 +185,10 @@ class EheContentRule(RuleInterface):
                             )
                         )
 
-                    einzelbetrag = ContentHelper.parse_decimal(
+                    unit_amount = ContentHelper.parse_decimal(
                         ContentHelper.get_field(seg, 3)
                     )
-                    if einzelbetrag is not None and einzelbetrag < 0:
+                    if unit_amount is not None and unit_amount < 0:
                         errors.append(
                             ValidationError.error(
                                 3,
@@ -205,45 +199,45 @@ class EheContentRule(RuleInterface):
                             )
                         )
 
-                    datum_le = ContentHelper.get_field(seg, 4)
-                    if datum_le:
-                        if not ContentHelper.is_valid_date(datum_le):
+                    service_date = ContentHelper.get_field(seg, 4)
+                    if service_date:
+                        if not ContentHelper.is_valid_date(service_date):
                             errors.append(
                                 ValidationError.error(
                                     3,
                                     "1.3.8.5",
-                                    tr("EHE (block {block_idx}): Date of service \"{datum_le}\" is not a valid date.").format(block_idx=block_idx, datum_le=datum_le),
+                                    tr("EHE (block {block_idx}): Date of service \"{datum_le}\" is not a valid date.").format(block_idx=block_idx, datum_le=service_date),
                                     "EHE",
                                     seg_index,
                                 )
                             )
-                        elif rechnungs_datum and datum_le > rechnungs_datum:
+                        elif invoice_date and service_date > invoice_date:
                             errors.append(
                                 ValidationError.error(
                                     3,
                                     "1.3.8.5",
-                                    tr("EHE (block {block_idx}): Date of service \"{datum_le}\" is after the invoice date \"{rechnungs_datum}\".").format(block_idx=block_idx, datum_le=datum_le, rechnungs_datum=rechnungs_datum),
+                                    tr("EHE (block {block_idx}): Date of service \"{datum_le}\" is after the invoice date \"{rechnungs_datum}\".").format(block_idx=block_idx, datum_le=service_date, rechnungs_datum=invoice_date),
                                     "EHE",
                                     seg_index,
                                 )
                             )
 
-                    if pos_nr and datum_le:
-                        key = f"{pos_nr}:{datum_le}"
+                    if item_nr and service_date:
+                        key = f"{item_nr}:{service_date}"
                         pos_date_combos[key] = (
                             pos_date_combos.get(key, 0) + 1
                         )
 
                 for key, count in pos_date_combos.items():
                     if count > 1:
-                        pos_nr, datum = key.split(":", 1)
+                        item_nr, service_date_str = key.split(":", 1)
                         errors.append(
                             ValidationError.warning(
                                 3,
                                 "1.3.8.7",
                                 tr(
                                     "INV block {block_idx}: Billing item number \"{pos_nr}\" appears {count}x on date \"{datum}\". Identical items on the same day should be merged in one EHE (via the quantity)."
-                                ).format(block_idx=block_idx, pos_nr=pos_nr, count=count, datum=datum),
+                                ).format(block_idx=block_idx, pos_nr=item_nr, count=count, datum=service_date_str),
                                 "EHE",
                                 None,
                             )

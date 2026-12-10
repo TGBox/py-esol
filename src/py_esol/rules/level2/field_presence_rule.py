@@ -8,18 +8,15 @@ from py_esol.i18n import tr
 
 
 class FieldPresenceRule(RuleInterface):
-    """
-    Regeln 1.2.2.3 und 1.2.2.8 — Vorkommen der Felder eines Segmentes.
+    """Rules 1.2.2.3 and 1.2.2.8 — Presence and count of segment fields.
 
-    1.2.2.3: Jedes Muss-Feld (M) muss vorhanden und gefüllt sein. Kann-Felder
-             am Segmentende dürfen fehlen.
-    1.2.2.8: Ein Segment darf nicht mehr Felder enthalten, als die Technische
-             Anlage 1 für dieses Segment vorsieht. Kapitel 6.2 der Anlage
-             verlangt die Syntaxprüfung "innerhalb eines Segmentes ... in Bezug
-             auf Typ, Länge und Vorkommen" — ein überzähliges Feld ist eine
-             Verletzung des Vorkommens und führt zur Abweisung der Datei.
-             Praktisch ist es der Fall, in dem ein '+' zu viel geschrieben oder
-             ein Feld aus einem anderen Leistungsbereich mitgeschleppt wurde.
+    1.2.2.3: Every mandatory field (M) must be present and non-empty. Optional
+             fields at the end of a segment may be omitted.
+    1.2.2.8: A segment must not contain more fields than specified in TA1.
+             Section 6.2 of TA1 requires syntax validation within a segment
+             regarding type, length, and presence — a surplus field violates
+             presence rules and causes the file to be rejected (e.g., an extra
+             '+' or a field carried over from another service area).
     """
 
     def __init__(self, schema: Optional[Any] = None):
@@ -28,7 +25,7 @@ class FieldPresenceRule(RuleInterface):
         else:
             self.schema = schema
 
-    def get_stufe(self) -> int:
+    def get_level(self) -> int:
         return 2
 
     def validate(self, context) -> List:
@@ -70,17 +67,17 @@ class FieldPresenceRule(RuleInterface):
         tag = seg.get("tag", "")
         fields = seg.get("fields", [])
 
-        # 1.2.2.8 — überzählige Felder
-        erwartet = definition.field_count()
-        if len(fields) > erwartet:
-            zusatz = [f for f in fields[erwartet:]]
+        # 1.2.2.8 — surplus fields
+        expected_count = definition.field_count()
+        if len(fields) > expected_count:
+            extra_fields = [f for f in fields[expected_count:]]
             errors.append(
                 context.create_validation_error(
                     2,
                     "1.2.2.8",
                     tr(
                         "{tag} segment at position {seg_index}: {n_fields} fields, Technical Annex 1 provides for {erwartet}. Surplus: {liste}."
-                    ).format(tag=tag, seg_index=seg_index, n_fields=len(fields), erwartet=erwartet, liste=", ".join(f'"{f}"' for f in zusatz)),
+                    ).format(tag=tag, seg_index=seg_index, n_fields=len(fields), erwartet=expected_count, liste=", ".join(f'"{f}"' for f in extra_fields)),
                     tag,
                     seg_index,
                 )

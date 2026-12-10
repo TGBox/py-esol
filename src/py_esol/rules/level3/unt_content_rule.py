@@ -7,13 +7,13 @@ from py_esol.core.error import ValidationError
 from py_esol.i18n import tr
 
 class UntContentRule(RuleInterface):
-    """Nachrichtentyp-Endesegment (UNT) Content Validation.
+    """Message trailer segment (UNT) content validation.
 
-    - 0074: Anzahl Einheiten — 6-stellig numerisch, exakte Anzahl der Segmente (inkl. UNH und UNT)
-    - 0062: Nachrichtenreferenznummer — max 14 Zeichen, muss mit der aus UNH übereinstimmen
+    - 0074: Number of units — 6-digit numeric, exact segment count (incl. UNH and UNT)
+    - 0062: Message reference number — max 14 chars, must match UNH
     """
 
-    def get_stufe(self) -> int:
+    def get_level(self) -> int:
         return 3
 
     def validate(self, context: Any) -> List[Any]:
@@ -23,22 +23,22 @@ class UntContentRule(RuleInterface):
         for msg in messages:
             unh_ref_number: Optional[str] = None
 
-            # Extrahiere Nachrichtenreferenznummer aus UNH
+            # Extract message reference number from UNH
             for seg in msg.get("segments", []):
                 if seg.get("tag") == "UNH":
                     unh_ref_number = ContentHelper.get_field(seg, 0)
                     break
 
-            # Validierung des UNT Segments
+            # Validate UNT segment
             for seg_offset, seg in enumerate(msg.get("segments", [])):
                 if seg.get("tag") != "UNT":
                     continue
 
                 seg_index = msg.get("start", 0) + seg_offset
 
-                # Feld 0074: Anzahl Einheiten
-                anzahl_einheiten = ContentHelper.get_field(seg, 0)
-                if anzahl_einheiten is None or anzahl_einheiten == "":
+                # Field 0074: Number of units
+                unit_count = ContentHelper.get_field(seg, 0)
+                if unit_count is None or unit_count == "":
                     errors.append(
                         ValidationError.error(
                             3,
@@ -49,37 +49,37 @@ class UntContentRule(RuleInterface):
                         )
                     )
                 else:
-                    # Prüfe auf 6 Stellen numerisch mit führenden Nullen
-                    if not re.match(r"^\d{6}$", str(anzahl_einheiten)):
+                    # Check 6 numeric digits with leading zeros
+                    if not re.match(r"^\d{6}$", str(unit_count)):
                         errors.append(
                             ValidationError.error(
                                 3,
                                 "1.3.UNT.1",
-                                tr("UNT: 'Number of units' (\"{anzahl_einheiten}\") must be exactly 6 numeric digits (with leading zeros).").format(anzahl_einheiten=anzahl_einheiten),
+                                tr("UNT: 'Number of units' (\"{anzahl_einheiten}\") must be exactly 6 numeric digits (with leading zeros).").format(anzahl_einheiten=unit_count),
                                 "UNT",
                                 seg_index,
                             )
                         )
 
-                    # Abgleich mit der tatsächlichen Segmentanzahl in der Nachricht
+                    # Compare against actual segment count in message
                     actual_segment_count = len(msg.get("segments", []))
                     try:
-                        parsed_count = int(anzahl_einheiten)
+                        parsed_count = int(unit_count)
                         if parsed_count != actual_segment_count:
                             errors.append(
                                 ValidationError.error(
                                     3,
                                     "1.3.UNT.1",
-                                    tr("UNT: Stated number of units ({anzahl_einheiten}) does not match the actual segment count ({actual_segment_count}).").format(anzahl_einheiten=anzahl_einheiten, actual_segment_count=actual_segment_count),
+                                    tr("UNT: Stated number of units ({anzahl_einheiten}) does not match the actual segment count ({actual_segment_count}).").format(anzahl_einheiten=unit_count, actual_segment_count=actual_segment_count),
                                     "UNT",
                                     seg_index,
                                 )
                             )
                     except ValueError:
-                        # Fallback, falls die Konvertierung in int fehlschlägt (bereits durch Regex abgefangen)
+                        # Fallback if int conversion fails (already caught by regex)
                         pass
 
-                # Feld 0062: Nachrichtenreferenznummer
+                # Field 0062: Message reference number
                 unt_ref_number = ContentHelper.get_field(seg, 1)
                 if unt_ref_number is None or unt_ref_number == "":
                     errors.append(
@@ -103,7 +103,7 @@ class UntContentRule(RuleInterface):
                             )
                         )
 
-                    # Abgleich mit UNH
+                    # Compare against UNH
                     if (
                         unh_ref_number is not None
                         and unt_ref_number != unh_ref_number
@@ -118,6 +118,6 @@ class UntContentRule(RuleInterface):
                             )
                         )
 
-                break  # Max 1 UNT pro Nachricht
+                break  # Max 1 UNT per message
 
         return errors

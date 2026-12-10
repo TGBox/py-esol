@@ -11,7 +11,7 @@ from py_esol.i18n import tr
 class NamContentRule(RuleInterface):
     """Rule 1.3.14 — NAM segment content validation (SLGA)."""
 
-    def get_stufe(self) -> int:
+    def get_level(self) -> int:
         return 3
 
     def validate(self, context: Any) -> List[Any]:

@@ -1,32 +1,30 @@
-#!/usr/bin/env python3
-"""
-ESOL Correction & Co-payment Generator — Generiert Korrekturabrechnungen (VKZ 04),
-Zuzahlungsnachforderungen (VKZ 03) oder Nachforderungen (VKZ 02) aus einer bestehenden ESOL-Datei.
+"""ESOL Correction & Co-payment Generator — Generates corrective invoices (VKZ 04),
+co-payment claims (VKZ 03), supplementary claims (VKZ 02), or blank-prescription
+resumptions (VKZ 10) from an existing ESOL file.
 
-Nutzung:
-  python tools/generate_correction.py <input-file> --type=03 [options]
-  python tools/generate_correction.py <input-file> --type=04 [options]
-  python tools/generate_correction.py <input-file> --type=02 --mengendifferenz=1 [options]
+Usage:
+  python -m py_esol generate-correction <input-file> --type=03 [options]
+  python -m py_esol generate-correction <input-file> --type=04 [options]
+  python -m py_esol generate-correction <input-file> --type=02 --quantity-diff=1 [options]
 """
 
 import datetime
-import os
 import re
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple, Any
 
 from py_esol.parser.segment_tokenizer import SegmentTokenizer
 from py_esol.rules.level3.content_helper import ContentHelper
-from py_esol.core import prescription as verordnung_mod
+from py_esol.core import prescription as rx_mod
 from py_esol.i18n import tr
 
 
 def read_esol_file_text(file_path: Path) -> str:
-    """
-    Liest eine ESOL-Datei. Vorgabe ist ISO-8859-1; manche Praxisprogramme
-    schreiben aber UTF-8. Deshalb zuerst UTF-8 versuchen (ein echter
-    ISO-8859-1-Text mit Umlauten ist so gut wie nie gültiges UTF-8),
-    sonst ISO-8859-1 — das kann jedes Byte lesen.
+    """Read an ESOL file as text, trying UTF-8 before falling back to ISO-8859-1.
+
+    The specification mandates ISO-8859-1, though some practice software writes
+    UTF-8. Valid UTF-8 with umlauts virtually never collides with ISO-8859-1,
+    and ISO-8859-1 can decode any byte sequence as fallback.
     """
     raw_bytes = file_path.read_bytes()
     try:
@@ -93,39 +91,38 @@ def build_segment_string(tag: str, fields: List[Any]) -> str:
     return "+".join(parts) + "'"
 
 
-def _finalize_beleg(beleg: Dict[str, Any]) -> Dict[str, Any]:
+def _finalize_record(record: Dict[str, Any]) -> Dict[str, Any]:
+    """Enrich a parsed record with decoded prescription data, grouped items, and hints.
+
+    Existing keys remain unchanged.
     """
-    Ergänzt einen fertig eingelesenen Beleg um die aufbereiteten Verordnungsdaten:
-    dekodiertes ZHE, gruppierte Behandlungspositionen, Behandlungsübersicht und
-    Plausibilitätshinweise. Bestehende Schlüssel bleiben unverändert.
-    """
-    if not beleg:
-        return beleg
+    if not record:
+        return record
 
-    if not beleg.get("verordnung"):
-        beleg["verordnung"] = verordnung_mod.leeres_zhe()
+    if not record.get("verordnung"):
+        record["verordnung"] = rx_mod.empty_zhe()
 
-    beleg["positionsgruppen"] = verordnung_mod.gruppiere_positionen(beleg.get("positions", []))
-    beleg["behandlung"] = verordnung_mod.behandlungsuebersicht(beleg.get("positions", []))
-    beleg["verordnung_hinweise"] = verordnung_mod.pruefe_verordnung(beleg)
-    return beleg
+    record["positionsgruppen"] = rx_mod.group_positions(record.get("positions", []))
+    record["behandlung"] = rx_mod.treatment_summary(record.get("positions", []))
+    record["verordnung_hinweise"] = rx_mod.check_prescription(record)
+    return record
 
 
-def parse_esol_belege_summary(raw_content: str) -> List[Dict[str, Any]]:
-    """
-    Parses an ESOL file content and returns a list of dictionaries with metadata for each Beleg (INV block).
-    Includes positions, prices, dates, tariff indicators, co-payments and — since the
-    Verordnungs-Anzeige — the fully decoded prescription data (ZHE), diagnoses (DIA),
-    approvals (SKZ) and original-invoice references (URI).
+def parse_esol_records_summary(raw_content: str) -> List[Dict[str, Any]]:
+    """Parse ESOL content and return summary metadata for each record (INV block).
+
+    Includes positions, prices, dates, tariff indicators, co-payments, decoded
+    prescription data (ZHE), diagnoses (DIA), approvals (SKZ), and
+    original-invoice references (URI).
     """
     tokenizer = SegmentTokenizer()
     raw_segments = tokenizer.tokenize_segments(raw_content)
 
-    belege = []
+    records = []
     in_inv = False
-    current_beleg: Dict[str, Any] = {}
-    # Nachrichtenkontext (FKT/REC der laufenden SLLA-Nachricht) — wird jedem Beleg
-    # mitgegeben, damit im Verordnungsblatt Kostenträger und Rechnung sichtbar sind.
+    current_record: Dict[str, Any] = {}
+    # Message context (FKT/REC of the current SLLA message) attached to each
+    # record so payer and invoice details are available in the prescription view.
     ctx: Dict[str, str] = {}
 
     for raw_seg in raw_segments:
@@ -157,13 +154,13 @@ def parse_esol_belege_summary(raw_content: str) -> List[Dict[str, Any]]:
             ctx["rechnungsdatum"] = str(fields[1]) if len(fields) > 1 and fields[1] else ""
 
         if tag == "INV":
-            if in_inv and current_beleg:
-                belege.append(_finalize_beleg(current_beleg))
+            if in_inv and current_record:
+                records.append(_finalize_record(current_record))
             in_inv = True
             belegnr = str(fields[3]) if len(fields) > 3 and fields[3] else ""
             vers_nr = str(fields[0]) if len(fields) > 0 and fields[0] else ""
             vers_status = str(fields[1]) if len(fields) > 1 and fields[1] else "00"
-            current_beleg = {
+            current_record = {
                 "belegnr": belegnr,
                 "versichertennummer": vers_nr,
                 "versichertenstatus": vers_status,
@@ -181,7 +178,7 @@ def parse_esol_belege_summary(raw_content: str) -> List[Dict[str, Any]]:
                 "total_zuzahlung": 0.0,
                 "positions": [],
                 "raw_segments": [],
-                # --- Verordnungsdaten ---
+                # --- Prescription data ---
                 "verordnung": None,
                 "verordnung_segment_tag": "",
                 "verordnung_felder": [],
@@ -189,7 +186,7 @@ def parse_esol_belege_summary(raw_content: str) -> List[Dict[str, Any]]:
                 "genehmigung": [],
                 "ursprungsrechnung": [],
                 "freitexte": [],
-                # --- Nachrichtenkontext ---
+                # --- Message context ---
                 "kostentraeger_ik": ctx.get("kostentraeger_ik", ""),
                 "krankenkasse_ik": ctx.get("krankenkasse_ik", ""),
                 "leistungserbringer_ik": ctx.get("leistungserbringer_ik", ""),
@@ -197,46 +194,46 @@ def parse_esol_belege_summary(raw_content: str) -> List[Dict[str, Any]]:
                 "rechnungsnummer": ctx.get("rechnungsnummer", ""),
                 "rechnungsdatum": ctx.get("rechnungsdatum", ""),
             }
-            current_beleg["raw_segments"].append((tag, fields))
+            current_record["raw_segments"].append((tag, fields))
 
         elif in_inv:
-            current_beleg["raw_segments"].append((tag, fields))
+            current_record["raw_segments"].append((tag, fields))
             if tag == "NAD":
                 if len(fields) > 0:
-                    current_beleg["nachname"] = str(fields[0])
+                    current_record["nachname"] = str(fields[0])
                 if len(fields) > 1:
-                    current_beleg["vorname"] = str(fields[1])
+                    current_record["vorname"] = str(fields[1])
                 if len(fields) > 2:
-                    current_beleg["geburtstag"] = str(fields[2])
+                    current_record["geburtstag"] = str(fields[2])
 
             elif tag in ["ZHE", "ZHI", "ZHK", "ZHH", "ZKT", "ZHB", "ZSP", "ZUZ", "ZUV"]:
-                # Verordnungssegment: Rohfelder immer schema-benannt mitführen, damit
-                # auch Leistungsbereiche ohne ZHE (Hilfsmittel, HKP, ...) anzeigbar sind.
-                current_beleg["verordnung_segment_tag"] = tag
-                current_beleg["verordnung_felder"] = verordnung_mod.segment_field_rows(tag, fields)
+                # Always keep schema-labeled prescription fields so non-ZHE service
+                # areas (aids, home nursing, etc.) can also be displayed.
+                current_record["verordnung_segment_tag"] = tag
+                current_record["verordnung_felder"] = rx_mod.segment_field_rows(tag, fields)
 
                 if tag == "ZHE":
-                    current_beleg["verordnung"] = verordnung_mod.decode_zhe(fields)
+                    current_record["verordnung"] = rx_mod.decode_zhe(fields)
                     if len(fields) > 3 and fields[3]:
-                        current_beleg["zuzahlungskennzeichen"] = str(fields[3])
+                        current_record["zuzahlungskennzeichen"] = str(fields[3])
                     if len(fields) > 4 and fields[4]:
-                        current_beleg["diagnosegruppe"] = str(fields[4])
+                        current_record["diagnosegruppe"] = str(fields[4])
 
             elif tag == "DIA":
                 dia_code = str(fields[0]) if len(fields) > 0 and fields[0] else ""
                 dia_text = str(fields[1]) if len(fields) > 1 and fields[1] else ""
                 if dia_code or dia_text:
-                    current_beleg["diagnosen"].append({"code": dia_code, "text": dia_text})
+                    current_record["diagnosen"].append({"code": dia_code, "text": dia_text})
 
             elif tag == "SKZ":
-                current_beleg["genehmigung"].append({
+                current_record["genehmigung"].append({
                     "kennzeichen": str(fields[0]) if len(fields) > 0 and fields[0] else "",
                     "datum": str(fields[1]) if len(fields) > 1 and fields[1] else "",
                     "art": str(fields[2]) if len(fields) > 2 and fields[2] else "",
                 })
 
             elif tag == "URI":
-                current_beleg["ursprungsrechnung"].append(
+                current_record["ursprungsrechnung"].append(
                     "+".join(
                         ":".join(str(x) for x in f) if isinstance(f, list) else str(f)
                         for f in fields
@@ -249,16 +246,16 @@ def parse_esol_belege_summary(raw_content: str) -> List[Dict[str, Any]]:
                     for f in fields
                 ).strip()
                 if txt:
-                    current_beleg["freitexte"].append(txt)
+                    current_record["freitexte"].append(txt)
 
             elif tag in ["EHE", "ENF", "EHI", "EHK", "EKT", "EHB", "ESP"]:
-                anzahl = 0.0
-                betrag_zuz = 0.0
+                qty = 0.0
+                copay_per_unit = 0.0
                 code = ""
-                tarif_kz = ""
+                tariff_kz = ""
                 abr_code = ""
-                einzelbetrag = 0.0
-                datum = ""
+                unit_price = 0.0
+                service_date = ""
 
                 # Code / composite check
                 if tag == "ENF":
@@ -268,110 +265,98 @@ def parse_esol_belege_summary(raw_content: str) -> List[Dict[str, Any]]:
 
                 if isinstance(c_field, list):
                     abr_code = str(c_field[0]) if len(c_field) > 0 else ""
-                    tarif_kz = str(c_field[1]) if len(c_field) > 1 else ""
+                    tariff_kz = str(c_field[1]) if len(c_field) > 1 else ""
                 else:
                     raw_c = str(c_field)
                     if ":" in raw_c:
                         parts = raw_c.split(":")
                         abr_code = parts[0]
-                        tarif_kz = parts[1]
+                        tariff_kz = parts[1]
                     else:
                         abr_code = raw_c
 
-                if tarif_kz and not current_beleg.get("tarifkennzeichen"):
-                    current_beleg["tarifkennzeichen"] = tarif_kz
-                if abr_code and not current_beleg.get("abrechnungscode"):
-                    current_beleg["abrechnungscode"] = abr_code
+                if tariff_kz and not current_record.get("tarifkennzeichen"):
+                    current_record["tarifkennzeichen"] = tariff_kz
+                if abr_code and not current_record.get("abrechnungscode"):
+                    current_record["abrechnungscode"] = abr_code
 
                 if tag == "EHE":
                     code = str(fields[1]) if len(fields) > 1 and fields[1] else ""
-                    anzahl = float(str(fields[2]).replace(",", ".")) if len(fields) > 2 and fields[2] else 0.0
-                    einzelbetrag = float(str(fields[3]).replace(",", ".")) if len(fields) > 3 and fields[3] else 0.0
-                    datum = str(fields[4]) if len(fields) > 4 and fields[4] else ""
-                    betrag_zuz = float(str(fields[5]).replace(",", ".")) if len(fields) > 5 and fields[5] else 0.0
+                    qty = float(str(fields[2]).replace(",", ".")) if len(fields) > 2 and fields[2] else 0.0
+                    unit_price = float(str(fields[3]).replace(",", ".")) if len(fields) > 3 and fields[3] else 0.0
+                    service_date = str(fields[4]) if len(fields) > 4 and fields[4] else ""
+                    copay_per_unit = float(str(fields[5]).replace(",", ".")) if len(fields) > 5 and fields[5] else 0.0
                 elif tag == "ENF":
                     code = str(fields[2]) if len(fields) > 2 and fields[2] else ""
-                    anzahl = float(str(fields[3]).replace(",", ".")) if len(fields) > 3 and fields[3] else 0.0
-                    einzelbetrag = float(str(fields[4]).replace(",", ".")) if len(fields) > 4 and fields[4] else 0.0
-                    datum = str(fields[5]) if len(fields) > 5 and fields[5] else ""
-                    betrag_zuz = float(str(fields[6]).replace(",", ".")) if len(fields) > 6 and fields[6] else 0.0
+                    qty = float(str(fields[3]).replace(",", ".")) if len(fields) > 3 and fields[3] else 0.0
+                    unit_price = float(str(fields[4]).replace(",", ".")) if len(fields) > 4 and fields[4] else 0.0
+                    service_date = str(fields[5]) if len(fields) > 5 and fields[5] else ""
+                    copay_per_unit = float(str(fields[6]).replace(",", ".")) if len(fields) > 6 and fields[6] else 0.0
                 elif tag == "EHI":
                     code = str(fields[1]) if len(fields) > 1 and fields[1] else ""
-                    anzahl = float(str(fields[2]).replace(",", ".")) if len(fields) > 2 and fields[2] else 0.0
-                    einzelbetrag = float(str(fields[4]).replace(",", ".")) if len(fields) > 4 and fields[4] else 0.0
-                    datum = str(fields[5]) if len(fields) > 5 and fields[5] else ""
-                    betrag_zuz = float(str(fields[6]).replace(",", ".")) if len(fields) > 6 and fields[6] else 0.0
+                    qty = float(str(fields[2]).replace(",", ".")) if len(fields) > 2 and fields[2] else 0.0
+                    unit_price = float(str(fields[4]).replace(",", ".")) if len(fields) > 4 and fields[4] else 0.0
+                    service_date = str(fields[5]) if len(fields) > 5 and fields[5] else ""
+                    copay_per_unit = float(str(fields[6]).replace(",", ".")) if len(fields) > 6 and fields[6] else 0.0
                 elif tag in ["EHK", "ESP"]:
                     code = str(fields[1]) if len(fields) > 1 and fields[1] else ""
-                    anzahl = float(str(fields[2]).replace(",", ".")) if len(fields) > 2 and fields[2] else 0.0
-                    einzelbetrag = float(str(fields[3]).replace(",", ".")) if len(fields) > 3 and fields[3] else 0.0
-                    betrag_zuz = float(str(fields[4]).replace(",", ".")) if len(fields) > 4 and fields[4] else 0.0
+                    qty = float(str(fields[2]).replace(",", ".")) if len(fields) > 2 and fields[2] else 0.0
+                    unit_price = float(str(fields[3]).replace(",", ".")) if len(fields) > 3 and fields[3] else 0.0
+                    copay_per_unit = float(str(fields[4]).replace(",", ".")) if len(fields) > 4 and fields[4] else 0.0
                 elif tag == "EKT":
                     code = str(fields[1]) if len(fields) > 1 and fields[1] else ""
-                    anzahl = float(str(fields[2]).replace(",", ".")) if len(fields) > 2 and fields[2] else 0.0
-                    einzelbetrag = float(str(fields[3]).replace(",", ".")) if len(fields) > 3 and fields[3] else 0.0
-                    datum = str(fields[4]) if len(fields) > 4 and fields[4] else ""
+                    qty = float(str(fields[2]).replace(",", ".")) if len(fields) > 2 and fields[2] else 0.0
+                    unit_price = float(str(fields[3]).replace(",", ".")) if len(fields) > 3 and fields[3] else 0.0
+                    service_date = str(fields[4]) if len(fields) > 4 and fields[4] else ""
                 elif tag == "EHB":
                     code = str(fields[1]) if len(fields) > 1 and fields[1] else ""
-                    anzahl = float(str(fields[2]).replace(",", ".")) if len(fields) > 2 and fields[2] else 0.0
-                    einzelbetrag = float(str(fields[3]).replace(",", ".")) if len(fields) > 3 and fields[3] else 0.0
+                    qty = float(str(fields[2]).replace(",", ".")) if len(fields) > 2 and fields[2] else 0.0
+                    unit_price = float(str(fields[3]).replace(",", ".")) if len(fields) > 3 and fields[3] else 0.0
 
-                current_beleg["zuzahlung_proz"] += round(anzahl * betrag_zuz, 2)
-                current_beleg["positions"].append({
-                    "id": len(current_beleg["positions"]),
+                current_record["zuzahlung_proz"] += round(qty * copay_per_unit, 2)
+                current_record["positions"].append({
+                    "id": len(current_record["positions"]),
                     "tag": tag,
                     "code": code,
                     "abr_code": abr_code,
-                    "tarif_kz": tarif_kz,
-                    "datum": datum,
-                    "anzahl": anzahl,
-                    "einzelbetrag": einzelbetrag,
-                    "gesamtbetrag": round(anzahl * einzelbetrag, 2),
-                    "zuzahlung": betrag_zuz,
-                    "zuzahlung_gesamt": round(anzahl * betrag_zuz, 2),
+                    "tarif_kz": tariff_kz,
+                    "datum": service_date,
+                    "anzahl": qty,
+                    "einzelbetrag": unit_price,
+                    "gesamtbetrag": round(qty * unit_price, 2),
+                    "zuzahlung": copay_per_unit,
+                    "zuzahlung_gesamt": round(qty * copay_per_unit, 2),
                     "raw_fields": fields,
                 })
 
             elif tag == "BES":
                 if len(fields) > 0 and fields[0]:
-                    current_beleg["brutto"] = float(str(fields[0]).replace(",", "."))
+                    current_record["brutto"] = float(str(fields[0]).replace(",", "."))
                 if len(fields) > 3 and fields[3]:
-                    current_beleg["zuzahlung_pausch"] = float(str(fields[3]).replace(",", "."))
-                current_beleg["total_zuzahlung"] = round(
-                    current_beleg["zuzahlung_proz"] + current_beleg["zuzahlung_pausch"], 2
+                    current_record["zuzahlung_pausch"] = float(str(fields[3]).replace(",", "."))
+                current_record["total_zuzahlung"] = round(
+                    current_record["zuzahlung_proz"] + current_record["zuzahlung_pausch"], 2
                 )
-                belege.append(_finalize_beleg(current_beleg))
+                records.append(_finalize_record(current_record))
                 in_inv = False
-                current_beleg = {}
+                current_record = {}
 
-    if in_inv and current_beleg:
-        belege.append(_finalize_beleg(current_beleg))
+    if in_inv and current_record:
+        records.append(_finalize_record(current_record))
 
-    return belege
+    return records
 
 
-# Zuzahlungskennzeichen, die eine Zuzahlung ausschließen
-# (Anlage 3 zu TP 5, Abschnitt 8.1.3):
-#   0 = Keine gesetzliche Zuzahlung
-#   1 = Zuzahlungsbefreit
-# Bei diesen Werten existiert keine Zuzahlung, die sich nachfordern ließe.
-# Zuzahlungskennzeichen, bei denen keine Zuzahlung nachzufordern ist
-# (Anlage 3 zu TP 5, Abschnitt 8.1.3).
-#
-# Nur die "0". Die "1" (Zuzahlungsbefreit) stand hier zunächst mit drin und
-# schloss den Beleg aus der VK-03-Datei aus — das war falsch: Anlage 1
-# Abschnitt 7.4.2.2 führt genau diesen Fall als zulässige Zuzahlungsforderung
-# auf (Versicherter zahlt wegen erreichter Belastungsgrenze nicht,
-# Kennzeichen "1"). Wer solche Belege aussortiert, verliert berechtigte
-# Forderungen.
+# Co-payment indicators for which no co-payment can be claimed (Annex 3 to TP 5,
+# section 8.1.3). Only "0" (no statutory co-payment): "1" (exempt due to
+# reaching the burden limit) is explicitly listed as a valid VK 03 claim case
+# in Annex 1 section 7.4.2.2 and must NOT be excluded here.
 ZKZ_OHNE_ZUZAHLUNG = ("0",)
 
-# Zuzahlungskennzeichen, die Anlage 1 Abschnitt 7.4.2 einem bestimmten Fall der
-# Zuzahlungsforderung zuordnet. Sie dürfen beim Erzeugen nicht durch den
-# Vorgabewert "2" ersetzt werden, sonst behauptet die Datei einen anderen
-# Sachverhalt als den tatsächlichen:
-#   1 = Befreiung wegen Belastungsgrenze          (7.4.2.2)
-#   5 = Übergang zuzahlungsfrei -> pflichtig      (7.4.2.3)
+# Co-payment indicators mapped to specific VK 03 claim scenarios by Annex 1
+# section 7.4.2; must not be overwritten with default "2":
+#   1 = exempt due to burden limit                  (7.4.2.2)
+#   5 = transition exempt -> co-payment required    (7.4.2.3)
 ZKZ_EIGENER_VK03_FALL = ("1", "5")
 
 _ZKZ_TEXT = {
@@ -380,36 +365,27 @@ _ZKZ_TEXT = {
 }
 
 
-def effektives_zuzahlungskennzeichen(
+def effective_copayment_indicator(
     beleg: Dict[str, Any],
     mods: Optional[Dict[str, Any]] = None,
     global_zkz: Optional[str] = None,
     target_vk: str = "03",
 ) -> str:
+    """Determine the co-payment indicator written into the generated file.
+
+    Precedence (highest to lowest):
+      1. Per-record override in ``beleg_modifications``
+      2. Globally specified indicator (``global_zkz``)
+      3. For VKZ 03, original indicator if ``"1"`` or ``"5"`` (Annex 1, 7.4.2.2/7.4.2.3)
+      4. For VKZ 03 otherwise ``"2"`` (7.4.2.1 / 7.4.2.4)
+      5. Otherwise the original ZHE co-payment indicator
+
+    Note: indicator ``"4"`` (required -> exempt) is not covered by 7.4.2 and
+    falls back to ``"2"``. This precedence must stay identical to the write pass.
     """
-    Das Zuzahlungskennzeichen, das in der erzeugten Datei landet.
-
-    Vorrang, von stark nach schwach:
-      1. Einstellung am einzelnen Beleg (beleg_modifications)
-      2. global gesetztes Kennzeichen (Parameter zuzahlungskennzeichen)
-      3. bei VKZ 03 das Kennzeichen des Originalbelegs, wenn es "1" oder "5"
-         ist — Anlage 1 Abschnitt 7.4.2.2 und 7.4.2.3 ordnen diese beiden
-         Werte je einem eigenen Fall der Zuzahlungsforderung zu, "2" wäre
-         dort die falsche Begründung
-      4. bei VKZ 03 sonst "2" (keine Zuzahlung trotz schriftlicher
-         Zahlungsaufforderung, Abschnitt 7.4.2.1 und 7.4.2.4)
-      5. sonst der Wert aus dem ZHE des Originalbelegs
-
-    Nicht abgedeckt bleibt das Kennzeichen "4" (Übergang zuzahlungspflichtig
-    zu zuzahlungsfrei): Abschnitt 7.4.2 nennt es nicht, es wird deshalb wie
-    bisher zu "2".
-
-    Diese Reihenfolge muss mit der im Schreib-Durchlauf übereinstimmen, sonst
-    trägt die Datei ein anderes Kennzeichen als die Beträge hergeben.
-    """
-    b_mod = _get_beleg_mod(str(beleg.get("belegnr", "")), mods)
-    if b_mod and "zuzahlungskennzeichen" in b_mod:
-        return str(b_mod["zuzahlungskennzeichen"])
+    rec_mod = _get_record_mod(str(beleg.get("belegnr", "")), mods)
+    if rec_mod and "zuzahlungskennzeichen" in rec_mod:
+        return str(rec_mod["zuzahlungskennzeichen"])
     if global_zkz is not None:
         return str(global_zkz)
     original = str(beleg.get("zuzahlungskennzeichen", "") or "").strip()
@@ -420,35 +396,30 @@ def effektives_zuzahlungskennzeichen(
     return original
 
 
-def zkz_ohne_pauschale(target_vk: str) -> Tuple[str, ...]:
-    """
-    Zuzahlungskennzeichen, bei denen die Pauschale (10 € je Verordnung) auf
-    0,00 geht.
+def copayment_without_flat_fee(target_vk: str) -> Tuple[str, ...]:
+    """Return co-payment indicators for which the 10 EUR flat fee becomes 0.00.
 
-    Bei VKZ 03 nur "0": ein "1" ist dort der Fall 7.4.2.2 (Befreiung wegen
-    Belastungsgrenze) — die Kasse hat die Zuzahlung samt Pauschale abgezogen,
-    die neue Rechnung fordert sie zurück. Bei allen anderen VKZ heißt "1"
-    weiterhin "befreit, keine Pauschale".
+    For VKZ 03 only ``"0"`` qualifies because ``"1"`` represents case 7.4.2.2
+    (burden-limit exemption) where the insurer deducted the flat fee and the
+    claim recovers it. For all other VKZ values, ``"1"`` still means exempt.
     """
     return ZKZ_OHNE_ZUZAHLUNG if target_vk == "03" else ("0", "1")
 
 
-def _zkz_im_beleg(
-    b_mod: Optional[Dict[str, Any]],
+def _record_copay_indicator(
+    rec_mod: Optional[Dict[str, Any]],
     global_zkz: Optional[str],
     target_vk: str,
     zhe_original: str,
 ) -> str:
+    """Resolve the indicator controlling a record's flat co-payment.
+
+    Both passes of ``generate_correction_esol`` (GES totals and BES/GZF) MUST
+    use this helper so GES and record sums stay consistent (rule 1.3.13.6).
+    An empty string means no override (keep the original BES amount).
     """
-    Das Kennzeichen, mit dem die Pauschale eines Belegs berechnet wird —
-    dieselbe Vorrangregel wie in effektives_zuzahlungskennzeichen. Beide
-    Durchläufe von generate_correction_esol (GES-Summen und BES/GZF) MÜSSEN
-    diese Funktion benutzen, sonst stimmen GES und Belege nicht überein
-    (Regel 1.3.13.6, Re. 149 am 07.10.2026: 10,00 € Differenz bei ZKZ 1).
-    Leerer String = keine Vorgabe, es zählt der Betrag aus dem Original-BES.
-    """
-    if b_mod and "zuzahlungskennzeichen" in b_mod:
-        return str(b_mod["zuzahlungskennzeichen"])
+    if rec_mod and "zuzahlungskennzeichen" in rec_mod:
+        return str(rec_mod["zuzahlungskennzeichen"])
     if global_zkz is not None:
         return str(global_zkz)
     if target_vk == "03":
@@ -456,103 +427,93 @@ def _zkz_im_beleg(
     return ""
 
 
-def _pauschale_fuer_beleg(
+def _record_flat_copay(
     zkz: str,
-    b_mod: Optional[Dict[str, Any]],
+    rec_mod: Optional[Dict[str, Any]],
     bes_fields: List[Any],
     target_vk: str,
 ) -> float:
-    """Pauschale Zuzahlung eines Belegs — für beide Durchläufe gleich."""
-    if zkz in zkz_ohne_pauschale(target_vk):
+    """Return the flat co-payment amount for a record consistently across passes."""
+    if zkz in copayment_without_flat_fee(target_vk):
         return 0.0
-    if b_mod and "zuzahlung_pausch" in b_mod:
-        return float(b_mod["zuzahlung_pausch"])
+    if rec_mod and "zuzahlung_pausch" in rec_mod:
+        return float(rec_mod["zuzahlung_pausch"])
     if len(bes_fields) > 3 and bes_fields[3]:
         return float(str(bes_fields[3]).replace(",", "."))
     return 10.0
 
 
-def _beleg_zuzahlung(beleg: Dict[str, Any], mods: Optional[Dict[str, Any]] = None) -> float:
-    """
-    Die Zuzahlung, die für diesen Beleg gefordert würde — nach Anwendung der
-    Änderungen aus dem Korrektur-Editor.
-    """
-    b_mod = _get_beleg_mod(str(beleg.get("belegnr", "")), mods)
+def _record_copayment(record: Dict[str, Any], mods: Optional[Dict[str, Any]] = None) -> float:
+    """Compute the claimable co-payment for *record* after applying editor modifications."""
+    rec_mod = _get_record_mod(str(record.get("belegnr", "")), mods)
 
-    if b_mod and "positions" in b_mod:
-        proz = sum(
+    if rec_mod and "positions" in rec_mod:
+        pct_total = sum(
             round(float(p.get("anzahl", 0.0)) * float(p.get("zuzahlung", 0.0)), 2)
-            for p in b_mod["positions"]
+            for p in rec_mod["positions"]
         )
     else:
-        proz = float(beleg.get("zuzahlung_proz", 0.0) or 0.0)
+        pct_total = float(record.get("zuzahlung_proz", 0.0) or 0.0)
 
-    if b_mod and "zuzahlung_pausch" in b_mod:
-        pausch = float(b_mod["zuzahlung_pausch"])
+    if rec_mod and "zuzahlung_pausch" in rec_mod:
+        flat_total = float(rec_mod["zuzahlung_pausch"])
     else:
-        pausch = float(beleg.get("zuzahlung_pausch", 0.0) or 0.0)
+        flat_total = float(record.get("zuzahlung_pausch", 0.0) or 0.0)
 
-    return round(proz + pausch, 2)
+    return round(pct_total + flat_total, 2)
 
 
-def vk03_ausgeschlossene_belege(
+def vk03_excluded_records(
     raw_content: str,
     selected_belegnr_list: Optional[List[str]] = None,
     zuzahlungskennzeichen: Optional[str] = None,
     beleg_modifications: Optional[Dict[str, Any]] = None,
 ) -> List[Dict[str, str]]:
-    """
-    Belege, die in einer Zuzahlungsforderung (VKZ 03) nichts zu suchen haben.
+    """Return records that cannot be included in a co-payment claim (VKZ 03).
 
-    Zwei Gründe, beide fachlich derselbe: es gibt keinen Betrag zu fordern.
+    Excludes records where either the co-payment indicator precludes any
+    co-payment or the total co-payment is 0.00 EUR.
 
-      * Das Zuzahlungskennzeichen schließt eine Zuzahlung aus (0 oder 1).
-        Früher landete so ein Beleg trotzdem in der Datei — mit "befreit" im
-        ZHE und einer Forderung über den vollen Betrag im GZF. Die Datei war
-        in sich widersprüchlich und ist der eigenen Prüfung nicht aufgefallen.
-      * Die Zuzahlung des Belegs ist 0,00 €. Dann entstand eine Forderung über
-        null Euro — formal gültig, fachlich sinnlos.
-
-    Rückgabe je Beleg: belegnr, grund (Klartext), zuzahlungskennzeichen,
-    zuzahlung (formatiert). Leere Liste heißt: alle ausgewählten Belege sind
-    forderungsfähig.
+    Returns:
+        List of dicts with keys ``belegnr``, ``grund``, ``zuzahlungskennzeichen``,
+        and ``zuzahlung``. Empty if all selected records are claimable.
     """
     mods = beleg_modifications or {}
-    auswahl = set(selected_belegnr_list) if selected_belegnr_list else None
-    ausgeschlossen: List[Dict[str, str]] = []
+    selected = set(selected_belegnr_list) if selected_belegnr_list else None
+    excluded: List[Dict[str, str]] = []
 
-    for beleg in parse_esol_belege_summary(raw_content):
-        b_nr = str(beleg.get("belegnr", ""))
-        if auswahl is not None and b_nr not in auswahl:
+    for record in parse_esol_records_summary(raw_content):
+        rec_nr = str(record.get("belegnr", ""))
+        if selected is not None and rec_nr not in selected:
             continue
 
-        zkz = effektives_zuzahlungskennzeichen(beleg, mods, zuzahlungskennzeichen, "03")
-        zuzahlung = _beleg_zuzahlung(beleg, mods)
+        zkz = effective_copayment_indicator(record, mods, zuzahlungskennzeichen, "03")
+        copay = _record_copayment(record, mods)
 
-        grund = ""
+        reason = ""
         if zkz in ZKZ_OHNE_ZUZAHLUNG:
             text = _ZKZ_TEXT.get(zkz, "keine Zuzahlung")
-            grund = (
+            reason = (
                 tr(
                     "Co-payment indicator {zkz} ({text}) — there is no co-payment that could be claimed"
                 ).format(zkz=zkz, text=text)
             )
-        elif zuzahlung <= 0.005:
-            grund = tr("Co-payment 0,00 € — there is no amount to claim")
+        elif copay <= 0.005:
+            reason = tr("Co-payment 0,00 € — there is no amount to claim")
 
-        if grund:
-            ausgeschlossen.append({
-                "belegnr": b_nr,
-                "grund": grund,
+        if reason:
+            excluded.append({
+                "belegnr": rec_nr,
+                "grund": reason,
                 "zuzahlungskennzeichen": zkz,
-                "zuzahlung": ContentHelper.format_decimal(zuzahlung),
+                "zuzahlung": ContentHelper.format_decimal(copay),
             })
 
-    return ausgeschlossen
+    return excluded
 
 
-def _get_beleg_mod(belegnr: str, mods: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
-    """Helper to retrieve beleg modifications matching belegnr regardless of leading zeros."""
+def _get_record_mod(belegnr: str, mods: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """Retrieve record modifications matching *belegnr* regardless of leading zeros."""
     if not mods or not belegnr:
         return None
     if belegnr in mods:
@@ -567,70 +528,48 @@ def _get_beleg_mod(belegnr: str, mods: Optional[Dict[str, Any]]) -> Optional[Dic
 
 
 # ---------------------------------------------------------------------------
-# VKZ 02 — Nachforderung einer Mengendifferenz
+# VKZ 02 — Supplementary claim for a quantity difference
 # ---------------------------------------------------------------------------
 #
-# Anlage 1 (TP 5, V21), Abschnitt 7.4.1: "Inhaltlich dürfen nur die
-# Abrechnungspositionen, Mengen- und/oder Preisdifferenzen aufgeführt werden,
-# die bei der Erstrechnung […] nicht abgerechnet wurden."
-#
-# Eine Nachforderung, die den Beleg einfach übernimmt, fordert also alles
-# bereits Bezahlte noch einmal. Das fällt keiner Prüfregel auf — die Datei ist
-# formal gültig. Deshalb gibt es hier zweierlei:
-#
-#   * mengendifferenz_modifikationen() baut die Änderungen für den Fall
-#     "je Termin fehlt eine Menge X": nur Zeitintervall-Positionen, Menge = X,
-#     keine erneute 10-€-Zuzahlung je Verordnung.
-#   * vk02_unveraenderte_belege() nennt vor dem Speichern die Belege, die
-#     unverändert aus der Erstrechnung übernommen würden.
+# Annex 1 (TP 5, V21), section 7.4.1: only billing items, quantity differences,
+# and/or price differences not previously billed in the initial invoice may be
+# included. Simply copying an initial record would double-bill already paid
+# services while still producing a formally valid file.
 
-# Positionsarten, deren Menge sich als Differenz nachfordern lässt.
-_MENGEN_TAGS = ("EHE",)
+# Position segment types eligible for quantity-difference supplementary claims.
+_QUANTITY_TAGS = ("EHE",)
 
 
-def _zeitintervall_codes() -> Dict[str, str]:
+def _time_interval_codes() -> Dict[str, str]:
     try:
-        from py_esol.core import code_lists as codelisten
-        return codelisten.zeitintervall_positionen()
+        from py_esol.core import code_lists
+        return code_lists.time_interval_positions()
     except Exception:
         return {}
 
 
-def mengendifferenz_modifikationen(
+def quantity_diff_modifications(
     raw_content: str,
     selected_belegnr_list: Optional[List[str]] = None,
     differenz: float = 1.0,
     zeitintervall_codes: Optional[Any] = None,
 ) -> Tuple[Dict[str, Dict[str, Any]], List[Dict[str, Any]]]:
-    """
-    Baut die beleg_modifications für eine VKZ-02-Nachforderung, in der je
-    Termin nur die fehlende Menge nachgefordert wird.
+    """Build ``beleg_modifications`` for a VKZ 02 quantity-difference claim.
 
-    Je Beleg:
-      * jede Position, deren Positionsnummer in zeitintervall_codes steht,
-        wird mit Menge = differenz übernommen — Positionsnummer, Tarif,
-        Datum, Einzelpreis und Zuzahlung je Einheit bleiben wie im Original
-      * alle übrigen Positionen entfallen (Bedarfsanalyse, Pauschale je
-        Verordnung, Hausbesuch, Bericht …) — sie sind mit der Erstrechnung
-        vollständig abgerechnet
-      * die pauschale Zuzahlung (10 € je Verordnungsblatt) wird nicht noch
-        einmal abgezogen; sie ist bereits in der Erstrechnung abgesetzt
-      * das Zuzahlungskennzeichen bleibt wie im Original
+    For each selected record:
+      * Keeps only items in *zeitintervall_codes* with quantity set to *differenz*
+        (preserving item code, tariff, date, unit price, and per-unit co-payment).
+      * Drops all other items already billed in the initial invoice.
+      * Sets the flat 10 EUR co-payment per prescription to 0.00.
 
-    zeitintervall_codes: Positionsnummern (Iterable oder Dict). Fehlt der
-    Parameter, gilt data/zeitintervall_positionen.json.
-
-    Rückgabe: (modifications, bericht). bericht enthält je ausgewähltem Beleg
-    belegnr, name, positionen (übernommen), entfernt (Liste der entfallenen
-    Positionsnummern), freitext (bool: der Beleg hat TXT/MWS-Segmente) und
-    ausgelassen (bool: keine Zeitintervall-Position — der Beleg gehört nicht
-    in die Nachforderung und steht nicht in modifications).
+    Returns:
+        Tuple ``(modifications, report)``.
     """
     if differenz <= 0:
         raise ValueError(tr("The claimed quantity must be greater than 0."))
 
     if zeitintervall_codes is None:
-        zeitintervall_codes = _zeitintervall_codes()
+        zeitintervall_codes = _time_interval_codes()
     codes = {str(c).strip() for c in zeitintervall_codes}
     if not codes:
         raise ValueError(
@@ -639,55 +578,55 @@ def mengendifferenz_modifikationen(
             )
         )
 
-    auswahl = set(selected_belegnr_list) if selected_belegnr_list else None
+    selected = set(selected_belegnr_list) if selected_belegnr_list else None
     mods: Dict[str, Dict[str, Any]] = {}
-    bericht: List[Dict[str, Any]] = []
+    report: List[Dict[str, Any]] = []
 
-    for beleg in parse_esol_belege_summary(raw_content):
-        b_nr = str(beleg.get("belegnr", ""))
-        if auswahl is not None and b_nr not in auswahl:
+    for record in parse_esol_records_summary(raw_content):
+        rec_nr = str(record.get("belegnr", ""))
+        if selected is not None and rec_nr not in selected:
             continue
 
-        neue: List[Dict[str, Any]] = []
-        entfernt: List[str] = []
-        for pos in beleg.get("positions", []):
+        kept: List[Dict[str, Any]] = []
+        removed: List[str] = []
+        for pos in record.get("positions", []):
             code = str(pos.get("code", "")).strip()
-            if pos.get("tag") in _MENGEN_TAGS and code in codes:
-                einzel = float(pos.get("einzelbetrag", 0.0))
-                zuz = float(pos.get("zuzahlung", 0.0))
-                neue.append({
-                    "id": len(neue),
+            if pos.get("tag") in _QUANTITY_TAGS and code in codes:
+                unit_price = float(pos.get("einzelbetrag", 0.0))
+                copay = float(pos.get("zuzahlung", 0.0))
+                kept.append({
+                    "id": len(kept),
                     "tag": pos.get("tag", "EHE"),
                     "code": code,
                     "abr_code": pos.get("abr_code", ""),
                     "tarif_kz": pos.get("tarif_kz", ""),
                     "datum": pos.get("datum", ""),
                     "anzahl": float(differenz),
-                    "einzelbetrag": einzel,
-                    "gesamtbetrag": round(differenz * einzel, 2),
-                    "zuzahlung": zuz,
-                    "zuzahlung_gesamt": round(differenz * zuz, 2),
+                    "einzelbetrag": unit_price,
+                    "gesamtbetrag": round(differenz * unit_price, 2),
+                    "zuzahlung": copay,
+                    "zuzahlung_gesamt": round(differenz * copay, 2),
                 })
             else:
-                entfernt.append(code or pos.get("tag", "?"))
+                removed.append(code or pos.get("tag", "?"))
 
-        freitext = any(t in ("TXT", "MWS") for t, _ in beleg.get("raw_segments", []))
-        name = f"{beleg.get('nachname', '')}, {beleg.get('vorname', '')}".strip(", ")
-        bericht.append({
-            "belegnr": b_nr,
+        has_freetext = any(t in ("TXT", "MWS") for t, _ in record.get("raw_segments", []))
+        name = f"{record.get('nachname', '')}, {record.get('vorname', '')}".strip(", ")
+        report.append({
+            "belegnr": rec_nr,
             "name": name,
-            "positionen": len(neue),
-            "entfernt": entfernt,
-            "freitext": freitext,
-            "ausgelassen": not neue,
+            "positionen": len(kept),
+            "entfernt": removed,
+            "freitext": has_freetext,
+            "ausgelassen": not kept,
         })
-        if neue:
-            mods[b_nr] = {"positions": neue, "zuzahlung_pausch": 0.0}
+        if kept:
+            mods[rec_nr] = {"positions": kept, "zuzahlung_pausch": 0.0}
 
-    return mods, bericht
+    return mods, report
 
 
-def _positions_schluessel(positions: List[Dict[str, Any]]) -> List[Tuple[Any, ...]]:
+def _positions_signature(positions: List[Dict[str, Any]]) -> List[Tuple[Any, ...]]:
     return sorted(
         (
             str(p.get("tag", "")),
@@ -700,66 +639,52 @@ def _positions_schluessel(positions: List[Dict[str, Any]]) -> List[Tuple[Any, ..
     )
 
 
-def vk02_unveraenderte_belege(
+def vk02_unchanged_records(
     raw_content: str,
     selected_belegnr_list: Optional[List[str]] = None,
     beleg_modifications: Optional[Dict[str, Any]] = None,
 ) -> List[Dict[str, str]]:
-    """
-    Belege, deren Positionen in einer Nachforderung (VKZ 02) genau so stünden
-    wie in der Erstrechnung.
+    """Return records whose items in a VKZ 02 claim match the initial invoice verbatim.
 
-    Nach Anlage 1, 7.4.1 darf eine Nachforderung nur Positionen, Mengen- oder
-    Preisdifferenzen enthalten. Ein unveränderter Beleg fordert dagegen alles
-    bereits Abgerechnete noch einmal — formal gültig, fachlich eine doppelte
-    Abrechnung.
-
-    Rückgabe je Beleg: belegnr, name, grund (Klartext).
+    Returns:
+        List of dicts with keys ``belegnr``, ``name``, and ``grund``.
     """
     mods = beleg_modifications or {}
-    auswahl = set(selected_belegnr_list) if selected_belegnr_list else None
-    treffer: List[Dict[str, str]] = []
+    selected = set(selected_belegnr_list) if selected_belegnr_list else None
+    matches: List[Dict[str, str]] = []
 
-    for beleg in parse_esol_belege_summary(raw_content):
-        b_nr = str(beleg.get("belegnr", ""))
-        if auswahl is not None and b_nr not in auswahl:
+    for record in parse_esol_records_summary(raw_content):
+        rec_nr = str(record.get("belegnr", ""))
+        if selected is not None and rec_nr not in selected:
             continue
-        b_mod = _get_beleg_mod(b_nr, mods)
-        original = beleg.get("positions", [])
-        if b_mod and "positions" in b_mod:
-            if _positions_schluessel(b_mod["positions"]) != _positions_schluessel(original):
+        rec_mod = _get_record_mod(rec_nr, mods)
+        original = record.get("positions", [])
+        if rec_mod and "positions" in rec_mod:
+            if _positions_signature(rec_mod["positions"]) != _positions_signature(original):
                 continue
-            grund = tr("Items edited, but identical again to the initial invoice")
+            reason = tr("Items edited, but identical again to the initial invoice")
         else:
-            grund = tr("Items taken over unchanged from the initial invoice")
-        name = f"{beleg.get('nachname', '')}, {beleg.get('vorname', '')}".strip(", ")
-        treffer.append({"belegnr": b_nr, "name": name, "grund": grund})
+            reason = tr("Items taken over unchanged from the initial invoice")
+        name = f"{record.get('nachname', '')}, {record.get('vorname', '')}".strip(", ")
+        matches.append({"belegnr": rec_nr, "name": name, "grund": reason})
 
-    return treffer
+    return matches
 
 
 def generate_correction_esol(
     raw_content: str,
-    target_vk: str = "03",  # "02" Nachforderung, "03" Zuzahlungsforderung, "04" Korrekturrechnung
+    target_vk: str = "03",  # "02" supplementary claim, "03" co-payment claim, "04" corrective invoice
     selected_belegnr_list: Optional[List[str]] = None,
     new_rec_nr: Optional[str] = None,
     new_rec_date: Optional[str] = None,
     zuzahlungskennzeichen: Optional[str] = None,
     beleg_modifications: Optional[Dict[str, Any]] = None,
 ) -> str:
-    """
-    Generates a new ESOL content string with target VKZ (02, 03, 04) from original raw ESOL content.
-    Optionally filters output to include only specified Belegnummern and applies beleg_modifications.
+    """Generate a new ESOL string with target VKZ (02, 03, 04, 10) from *raw_content*.
 
-    Bei VKZ 03 wird der Gesamtbruttobetrag (2. GES-Feld) immer auf 0,00 gesetzt
-    (Regel 1.3.13.5). Die Kassen prüfen das: eine Zuzahlungsforderung mit
-    stehengebliebenem Bruttobetrag wurde am 05.10.2026 mit Fehlercode 30209
-    („Gesamtbruttobetrag muss 0,00 sein bei FKT-Verarbeitungskennzeichen 03")
-    abgewiesen. Die Bruttobeträge der Positionen bleiben unverändert.
-
-    BES wird bei VKZ 03 immer durch GZF ersetzt. Beide naheliegenden Varianten
-    zerstören die Zahlen: BES neben GZF lässt die Zuzahlung doppelt zählen
-    (Regel 1.3.13.6), BES statt GZF verstößt gegen 1.3.12.1.
+    For VKZ 03, the gross total in GES (field 2) is always forced to ``0,00``
+    (rule 1.3.13.5, payer rejection code 30209 otherwise), and ``BES`` is always
+    replaced by ``GZF`` (rules 1.3.12.1 and 1.3.13.6).
     """
     tokenizer = SegmentTokenizer()
     raw_segments = tokenizer.tokenize_segments(raw_content)
@@ -774,53 +699,51 @@ def generate_correction_esol(
     selected_set = set(selected_belegnr_list) if selected_belegnr_list else None
     mods = beleg_modifications or {}
 
-    # Bei einer Zuzahlungsforderung fallen Belege heraus, für die es nichts zu
-    # fordern gibt. Der Ausschluss greift über selected_set und damit in BEIDEN
-    # Durchläufen — sonst zählte der erste Durchlauf die Beträge noch in die
-    # GES-Summen, während der zweite den Beleg wegließe.
+    # For co-payment claims, drop records with nothing to claim before Pass 1
+    # so GES totals and output records stay in sync.
     if target_vk == "03":
-        ausgeschlossen = vk03_ausgeschlossene_belege(
+        excluded = vk03_excluded_records(
             raw_content,
             selected_belegnr_list=selected_belegnr_list,
             zuzahlungskennzeichen=zuzahlungskennzeichen,
             beleg_modifications=beleg_modifications,
         )
-        if ausgeschlossen:
+        if excluded:
             if selected_set is None:
                 selected_set = {
-                    str(b.get("belegnr", "")) for b in parse_esol_belege_summary(raw_content)
+                    str(b.get("belegnr", "")) for b in parse_esol_records_summary(raw_content)
                 }
-            selected_set -= {e["belegnr"] for e in ausgeschlossen}
+            selected_set -= {e["belegnr"] for e in excluded}
 
             if not selected_set:
-                zeilen = "\n".join(
-                    tr("  Record {belegnr}: {grund}").format(belegnr=e['belegnr'], grund=e['grund']) for e in ausgeschlossen
+                lines_str = "\n".join(
+                    tr("  Record {belegnr}: {grund}").format(belegnr=e['belegnr'], grund=e['grund']) for e in excluded
                 )
                 raise ValueError(
                     tr(
                         "No record is left for a co-payment claim:\n{zeilen}\n\nA co-payment claim under § 43c SGB V requires a co-payment that could not be collected."
-                    ).format(zeilen=zeilen)
+                    ).format(zeilen=lines_str)
                 )
 
-    # First pass: extract original header metadata and calculate per-status totals for selected Belege
+    # First pass: extract original header metadata and calculate per-status totals for selected records
     orig_rec_nr = ""
     orig_rec_date = ""
     orig_ik_le = ""
 
-    brutto_by_status: Dict[str, float] = {}
-    zuzahlung_by_status: Dict[str, float] = {}
+    gross_by_status: Dict[str, float] = {}
+    copay_by_status: Dict[str, float] = {}
 
     in_inv_block_p1 = False
     keep_block_p1 = False
     current_ges_code_p1 = "00"
-    current_inv_zuz_proz_p1 = 0.0
-    current_inv_zuz_pausch_p1 = 0.0
-    current_inv_brutto_p1 = 0.0
-    current_belegnr_p1 = ""
+    current_inv_copay_pct_p1 = 0.0
+    current_inv_copay_flat_p1 = 0.0
+    current_inv_gross_p1 = 0.0
+    current_rec_nr_p1 = ""
     current_zhe_zkz_p1 = ""
 
-    orig_sammel_nr = ""
-    orig_einzel_nr = ""
+    orig_batch_nr = ""
+    orig_single_nr = ""
 
     for raw_seg in raw_segments:
         tag, fields = parse_segment_fields(raw_seg)
@@ -835,155 +758,148 @@ def generate_correction_esol(
         elif tag == "REC" and not orig_rec_nr:
             if len(fields) > 0:
                 if isinstance(fields[0], list):
-                    orig_sammel_nr = str(fields[0][0])
-                    orig_einzel_nr = str(fields[0][1]) if len(fields[0]) > 1 and str(fields[0][1]) != "" else "0"
+                    orig_batch_nr = str(fields[0][0])
+                    orig_single_nr = str(fields[0][1]) if len(fields[0]) > 1 and str(fields[0][1]) != "" else "0"
                     orig_rec_nr = ":".join([str(x) for x in fields[0]])
                 else:
                     raw_str = str(fields[0])
                     if ":" in raw_str:
                         parts = raw_str.split(":")
-                        orig_sammel_nr = parts[0]
-                        orig_einzel_nr = parts[1] if len(parts) > 1 and parts[1] != "" else "0"
+                        orig_batch_nr = parts[0]
+                        orig_single_nr = parts[1] if len(parts) > 1 and parts[1] != "" else "0"
                     else:
-                        orig_sammel_nr = raw_str
-                        orig_einzel_nr = "0"
+                        orig_batch_nr = raw_str
+                        orig_single_nr = "0"
                     orig_rec_nr = raw_str
             if len(fields) > 1:
                 orig_rec_date = str(fields[1])
 
         elif tag == "INV":
             in_inv_block_p1 = True
-            current_belegnr_p1 = str(fields[3]) if len(fields) > 3 and fields[3] else ""
-            vers_status = str(fields[1]) if len(fields) > 1 and fields[1] else ""
-            # Der Summenstatus folgt aus dem Versichertenstatz des Belegs
-            # (Anlage 3, 8.1.6) und nicht daraus, welche GES-Zeilen die
-            # Ursprungsdatei zufällig enthielt. Vorher wurden die ersten zwei
-            # Stellen genommen und, wenn die im Original nicht vorkamen, der
-            # erste passende oder gar der erste überhaupt vorhandene Status:
-            # Ein Rentner (Status 50000) in einer Datei ohne GES+51 landete
-            # damit unter "31" (Angehörige). Die Beträge stimmten in der Summe,
-            # standen aber in der falschen Zeile.
-            current_ges_code_p1 = ContentHelper.summenstatus(vers_status)
+            current_rec_nr_p1 = str(fields[3]) if len(fields) > 3 and fields[3] else ""
+            ins_status = str(fields[1]) if len(fields) > 1 and fields[1] else ""
+            # Derive the GES total status directly from the record's insured
+            # status (Annex 3, 8.1.6) rather than matching arbitrary GES lines
+            # present in the original file.
+            current_ges_code_p1 = ContentHelper.summenstatus(ins_status)
 
-            keep_block_p1 = (selected_set is None) or (current_belegnr_p1 in selected_set)
-            current_inv_zuz_proz_p1 = 0.0
-            current_inv_zuz_pausch_p1 = 0.0
-            current_inv_brutto_p1 = 0.0
+            keep_block_p1 = (selected_set is None) or (current_rec_nr_p1 in selected_set)
+            current_inv_copay_pct_p1 = 0.0
+            current_inv_copay_flat_p1 = 0.0
+            current_inv_gross_p1 = 0.0
             current_zhe_zkz_p1 = ""
 
         elif in_inv_block_p1:
-            b_mod = _get_beleg_mod(current_belegnr_p1, mods)
+            rec_mod = _get_record_mod(current_rec_nr_p1, mods)
             if tag in ["ZHE", "ZHI", "ZHK", "ZKT", "ZHB", "ZSP"]:
                 current_zhe_zkz_p1 = str(fields[3]).strip() if len(fields) > 3 else ""
-            if keep_block_p1 and b_mod and "positions" in b_mod:
+            if keep_block_p1 and rec_mod and "positions" in rec_mod:
                 # Calculate totals from modified positions
                 if tag == "BES":
-                    mod_positions = b_mod["positions"]
-                    mod_brutto = sum(round(p.get("anzahl", 0.0) * p.get("einzelbetrag", 0.0), 2) for p in mod_positions)
-                    mod_zuz_proz = sum(round(p.get("anzahl", 0.0) * p.get("zuzahlung", 0.0), 2) for p in mod_positions)
-                    zkz = _zkz_im_beleg(b_mod, zuzahlungskennzeichen, target_vk, current_zhe_zkz_p1)
-                    mod_zuz_pausch = _pauschale_fuer_beleg(zkz, b_mod, fields, target_vk)
+                    mod_positions = rec_mod["positions"]
+                    mod_gross = sum(round(p.get("anzahl", 0.0) * p.get("einzelbetrag", 0.0), 2) for p in mod_positions)
+                    mod_copay_pct = sum(round(p.get("anzahl", 0.0) * p.get("zuzahlung", 0.0), 2) for p in mod_positions)
+                    zkz = _record_copay_indicator(rec_mod, zuzahlungskennzeichen, target_vk, current_zhe_zkz_p1)
+                    mod_copay_flat = _record_flat_copay(zkz, rec_mod, fields, target_vk)
 
-                    brutto_by_status[current_ges_code_p1] = round(
-                        brutto_by_status.get(current_ges_code_p1, 0.0) + mod_brutto, 2
+                    gross_by_status[current_ges_code_p1] = round(
+                        gross_by_status.get(current_ges_code_p1, 0.0) + mod_gross, 2
                     )
-                    inv_zuz = round(mod_zuz_proz + mod_zuz_pausch, 2)
-                    zuzahlung_by_status[current_ges_code_p1] = round(
-                        zuzahlung_by_status.get(current_ges_code_p1, 0.0) + inv_zuz, 2
+                    inv_copay = round(mod_copay_pct + mod_copay_flat, 2)
+                    copay_by_status[current_ges_code_p1] = round(
+                        copay_by_status.get(current_ges_code_p1, 0.0) + inv_copay, 2
                     )
                     in_inv_block_p1 = False
                 continue
 
             if keep_block_p1 and tag in ["EHE", "ENF", "EHI", "EHK", "EKT", "EHB", "ESP"]:
-                anzahl = 0.0
-                betrag_zuz = 0.0
-                einzel = 0.0
+                qty = 0.0
+                copay_per_unit = 0.0
+                unit_price = 0.0
                 if tag == "EHE":
-                    anzahl = float(str(fields[2]).replace(",", ".")) if len(fields) > 2 and fields[2] else 0.0
-                    einzel = float(str(fields[3]).replace(",", ".")) if len(fields) > 3 and fields[3] else 0.0
-                    betrag_zuz = float(str(fields[5]).replace(",", ".")) if len(fields) > 5 and fields[5] else 0.0
+                    qty = float(str(fields[2]).replace(",", ".")) if len(fields) > 2 and fields[2] else 0.0
+                    unit_price = float(str(fields[3]).replace(",", ".")) if len(fields) > 3 and fields[3] else 0.0
+                    copay_per_unit = float(str(fields[5]).replace(",", ".")) if len(fields) > 5 and fields[5] else 0.0
                 elif tag == "ENF":
-                    anzahl = float(str(fields[3]).replace(",", ".")) if len(fields) > 3 and fields[3] else 0.0
-                    einzel = float(str(fields[4]).replace(",", ".")) if len(fields) > 4 and fields[4] else 0.0
-                    betrag_zuz = float(str(fields[6]).replace(",", ".")) if len(fields) > 6 and fields[6] else 0.0
+                    qty = float(str(fields[3]).replace(",", ".")) if len(fields) > 3 and fields[3] else 0.0
+                    unit_price = float(str(fields[4]).replace(",", ".")) if len(fields) > 4 and fields[4] else 0.0
+                    copay_per_unit = float(str(fields[6]).replace(",", ".")) if len(fields) > 6 and fields[6] else 0.0
                 elif tag == "EHI":
-                    anzahl = float(str(fields[2]).replace(",", ".")) if len(fields) > 2 and fields[2] else 0.0
-                    einzel = float(str(fields[4]).replace(",", ".")) if len(fields) > 4 and fields[4] else 0.0
-                    betrag_zuz = float(str(fields[6]).replace(",", ".")) if len(fields) > 6 and fields[6] else 0.0
+                    qty = float(str(fields[2]).replace(",", ".")) if len(fields) > 2 and fields[2] else 0.0
+                    unit_price = float(str(fields[4]).replace(",", ".")) if len(fields) > 4 and fields[4] else 0.0
+                    copay_per_unit = float(str(fields[6]).replace(",", ".")) if len(fields) > 6 and fields[6] else 0.0
                 elif tag in ["EHK", "EKT", "EHB", "ESP"]:
-                    anzahl = float(str(fields[2]).replace(",", ".")) if len(fields) > 2 and fields[2] else 0.0
-                    einzel = float(str(fields[3]).replace(",", ".")) if len(fields) > 3 and fields[3] else 0.0
-                    betrag_zuz = float(str(fields[4]).replace(",", ".")) if len(fields) > 4 and fields[4] else 0.0
-                current_inv_brutto_p1 += round(anzahl * einzel, 2)
-                current_inv_zuz_proz_p1 += round(anzahl * betrag_zuz, 2)
+                    qty = float(str(fields[2]).replace(",", ".")) if len(fields) > 2 and fields[2] else 0.0
+                    unit_price = float(str(fields[3]).replace(",", ".")) if len(fields) > 3 and fields[3] else 0.0
+                    copay_per_unit = float(str(fields[4]).replace(",", ".")) if len(fields) > 4 and fields[4] else 0.0
+                current_inv_gross_p1 += round(qty * unit_price, 2)
+                current_inv_copay_pct_p1 += round(qty * copay_per_unit, 2)
 
             elif tag == "BES":
                 if keep_block_p1:
-                    brutto_val = float(str(fields[0]).replace(",", ".")) if (len(fields) > 0 and fields[0]) else current_inv_brutto_p1
-                    brutto_by_status[current_ges_code_p1] = round(
-                        brutto_by_status.get(current_ges_code_p1, 0.0) + brutto_val, 2
+                    gross_val = float(str(fields[0]).replace(",", ".")) if (len(fields) > 0 and fields[0]) else current_inv_gross_p1
+                    gross_by_status[current_ges_code_p1] = round(
+                        gross_by_status.get(current_ges_code_p1, 0.0) + gross_val, 2
                     )
 
-                    zkz = _zkz_im_beleg(b_mod, zuzahlungskennzeichen, target_vk, current_zhe_zkz_p1)
-                    current_inv_zuz_pausch_p1 = _pauschale_fuer_beleg(zkz, b_mod, fields, target_vk)
-                    inv_zuz = round(current_inv_zuz_proz_p1 + current_inv_zuz_pausch_p1, 2)
+                    zkz = _record_copay_indicator(rec_mod, zuzahlungskennzeichen, target_vk, current_zhe_zkz_p1)
+                    current_inv_copay_flat_p1 = _record_flat_copay(zkz, rec_mod, fields, target_vk)
+                    inv_copay = round(current_inv_copay_pct_p1 + current_inv_copay_flat_p1, 2)
 
-                    zuzahlung_by_status[current_ges_code_p1] = round(
-                        zuzahlung_by_status.get(current_ges_code_p1, 0.0) + inv_zuz, 2
+                    copay_by_status[current_ges_code_p1] = round(
+                        copay_by_status.get(current_ges_code_p1, 0.0) + inv_copay, 2
                     )
 
                 in_inv_block_p1 = False
 
-    total_brutto_file = round(sum(brutto_by_status.values()), 2)
-    total_zuzahlung_file = round(sum(zuzahlung_by_status.values()), 2)
-    total_rechnungsbetrag_file = round(total_brutto_file - total_zuzahlung_file, 2)
+    total_gross_file = round(sum(gross_by_status.values()), 2)
+    total_copay_file = round(sum(copay_by_status.values()), 2)
 
     if not new_rec_nr:
         suffix = "Z" if target_vk == "03" else ("K" if target_vk == "04" else ("W" if target_vk == "10" else "N"))
-        if orig_sammel_nr:
-            new_sammel_nr = f"{orig_sammel_nr}{suffix}"
+        if orig_batch_nr:
+            new_batch_nr = f"{orig_batch_nr}{suffix}"
         else:
-            new_sammel_nr = f"RE{today_str}{suffix}"
-        new_einzel_nr = orig_einzel_nr if orig_einzel_nr != "" else ("0" if orig_sammel_nr else "")
+            new_batch_nr = f"RE{today_str}{suffix}"
+        new_single_nr = orig_single_nr if orig_single_nr != "" else ("0" if orig_batch_nr else "")
     else:
         if ":" in new_rec_nr:
             parts = new_rec_nr.split(":")
-            new_sammel_nr = parts[0]
-            new_einzel_nr = parts[1]
+            new_batch_nr = parts[0]
+            new_single_nr = parts[1]
         else:
-            new_sammel_nr = new_rec_nr
-            new_einzel_nr = orig_einzel_nr if orig_einzel_nr != "" else ("0" if orig_sammel_nr else "")
+            new_batch_nr = new_rec_nr
+            new_single_nr = orig_single_nr if orig_single_nr != "" else ("0" if orig_batch_nr else "")
 
-    if new_einzel_nr != "":
-        rec_nr_fields: Any = [new_sammel_nr, new_einzel_nr]
+    if new_single_nr != "":
+        rec_nr_fields: Any = [new_batch_nr, new_single_nr]
     else:
-        rec_nr_fields = new_sammel_nr
-    clean_ref = "".join([c for c in str(new_sammel_nr) if c.isdigit()])
+        rec_nr_fields = new_batch_nr
+    clean_ref = "".join([c for c in str(new_batch_nr) if c.isdigit()])
     new_rec_ref = clean_ref.zfill(5) if clean_ref else "00001"
 
     new_raw_segments = []
     in_inv_block = False
     keep_block = False
-    current_inv_belegnr = ""
-    current_inv_zuz_proz = 0.0
-    current_inv_zuz_pausch = 0.0
-    current_inv_zhe_zkz = ""   # Kennzeichen aus dem ZHE des Originalbelegs
-    current_inv_brutto = 0.0
+    current_inv_rec_nr = ""
+    current_inv_copay_pct = 0.0
+    current_inv_copay_flat = 0.0
+    current_inv_zhe_zkz = ""   # Indicator from the original record's ZHE
+    current_inv_gross = 0.0
     inv_block_segments: List[Tuple[str, List[Any]]] = []
     written_ges_statuses = set()
     positions_inserted = False
 
     def make_ges_segment(st_code: str, st_b: float, st_z: float) -> str:
-        st_rechn = round(st_b - st_z, 2)
+        st_inv = round(st_b - st_z, 2)
         if target_vk == "03":
-            # Rechnungsbetrag ist bei einer Zuzahlungsforderung die Zuzahlung.
-            # Der Gesamtbruttobetrag MUSS 0,00 sein (Regel 1.3.13.5, bei den
-            # Kassen Fehlercode 30209 → Abweisung der ganzen Lieferung).
+            # In a co-payment claim, invoice total equals co-payment, and gross
+            # total MUST be 0,00 (rule 1.3.13.5, otherwise payer error 30209).
             f1 = ContentHelper.format_decimal(st_z)
             f2 = ContentHelper.format_decimal(0.0)
             f3 = ContentHelper.format_decimal(st_z)
         else:
-            f1 = ContentHelper.format_decimal(st_rechn)
+            f1 = ContentHelper.format_decimal(st_inv)
             f2 = ContentHelper.format_decimal(st_b)
             f3 = ContentHelper.format_decimal(st_z)
         return build_segment_string("GES", [st_code, f1, f2, f3])
@@ -992,22 +908,22 @@ def generate_correction_esol(
         tag = pos.get("tag", "EHE")
         abr_code = str(pos.get("abr_code") or "26")
         code = str(pos.get("code", "59702"))
-        tarif_kz = str(pos.get("tarif_kz", "00501"))
-        datum = str(pos.get("datum", datetime.datetime.now().strftime("%Y%m%d")))
-        anzahl = float(pos.get("anzahl", 1.0))
-        einzel = float(pos.get("einzelbetrag", 0.0))
-        zuz = float(pos.get("zuzahlung", 0.0))
+        tariff_kz = str(pos.get("tarif_kz", "00501"))
+        service_date = str(pos.get("datum", datetime.datetime.now().strftime("%Y%m%d")))
+        qty = float(pos.get("anzahl", 1.0))
+        unit_price = float(pos.get("einzelbetrag", 0.0))
+        copay = float(pos.get("zuzahlung", 0.0))
 
-        code_val: Any = [abr_code, tarif_kz] if tarif_kz else abr_code
+        code_val: Any = [abr_code, tariff_kz] if tariff_kz else abr_code
 
         if tag == "EHE":
             fields: List[Any] = [
                 code_val,
                 code,
-                ContentHelper.format_decimal(anzahl),
-                ContentHelper.format_decimal(einzel),
-                datum,
-                ContentHelper.format_decimal(zuz),
+                ContentHelper.format_decimal(qty),
+                ContentHelper.format_decimal(unit_price),
+                service_date,
+                ContentHelper.format_decimal(copay),
             ]
         elif tag == "ENF":
             v_kz = str(pos.get("verordnungskz") or "01")
@@ -1015,36 +931,36 @@ def generate_correction_esol(
                 v_kz,
                 code_val,
                 code,
-                ContentHelper.format_decimal(anzahl),
-                ContentHelper.format_decimal(einzel),
-                datum,
-                ContentHelper.format_decimal(zuz),
+                ContentHelper.format_decimal(qty),
+                ContentHelper.format_decimal(unit_price),
+                service_date,
+                ContentHelper.format_decimal(copay),
             ]
         elif tag == "EHI":
             fields = [
                 code_val,
                 code,
-                ContentHelper.format_decimal(anzahl),
-                "",  # Mengeneinheit (optional)
-                ContentHelper.format_decimal(einzel),
-                datum,
-                ContentHelper.format_decimal(zuz),
+                ContentHelper.format_decimal(qty),
+                "",  # Quantity unit (optional)
+                ContentHelper.format_decimal(unit_price),
+                service_date,
+                ContentHelper.format_decimal(copay),
             ]
         elif tag == "EKT":
             fields = [
                 code_val,
                 code,
-                ContentHelper.format_decimal(anzahl),
-                ContentHelper.format_decimal(einzel),
-                datum,
+                ContentHelper.format_decimal(qty),
+                ContentHelper.format_decimal(unit_price),
+                service_date,
             ]
         else:  # EHK, EHB, ESP
             fields = [
                 code_val,
                 code,
-                ContentHelper.format_decimal(anzahl),
-                ContentHelper.format_decimal(einzel),
-                ContentHelper.format_decimal(zuz),
+                ContentHelper.format_decimal(qty),
+                ContentHelper.format_decimal(unit_price),
+                ContentHelper.format_decimal(copay),
             ]
         return tag, fields
 
@@ -1054,13 +970,13 @@ def generate_correction_esol(
         if tag != "GES" and "00" in written_ges_statuses:
             active_statuses = set(
                 ([] if target_vk == "03"
-                 else [code for code, val in brutto_by_status.items() if val > 0])
-                + [code for code, val in zuzahlung_by_status.items() if val > 0]
+                 else [code for code, val in gross_by_status.items() if val > 0])
+                + [code for code, val in copay_by_status.items() if val > 0]
             )
             for st_code in sorted(active_statuses):
                 if st_code not in written_ges_statuses:
-                    st_b = round(brutto_by_status.get(st_code, 0.0), 2)
-                    st_z = round(zuzahlung_by_status.get(st_code, 0.0), 2)
+                    st_b = round(gross_by_status.get(st_code, 0.0), 2)
+                    st_z = round(copay_by_status.get(st_code, 0.0), 2)
                     new_raw_segments.append(make_ges_segment(st_code, st_b, st_z))
                     written_ges_statuses.add(st_code)
 
@@ -1107,25 +1023,25 @@ def generate_correction_esol(
         elif tag == "GES":
             status_code = fields[0] if len(fields) > 0 else "00"
             if status_code == "00":
-                new_raw_segments.append(make_ges_segment("00", total_brutto_file, total_zuzahlung_file))
+                new_raw_segments.append(make_ges_segment("00", total_gross_file, total_copay_file))
                 written_ges_statuses.add("00")
             else:
-                st_brutto = round(brutto_by_status.get(status_code, 0.0), 2)
-                st_zuz = round(zuzahlung_by_status.get(status_code, 0.0), 2)
-                # Bei VK 03 trägt eine Statuszeile nur die Zuzahlung (Brutto ist
-                # 0,00) — eine Zeile ohne Zuzahlung wäre leer und entfällt.
-                if st_zuz > 0 or (target_vk != "03" and st_brutto > 0):
-                    new_raw_segments.append(make_ges_segment(status_code, st_brutto, st_zuz))
+                st_gross = round(gross_by_status.get(status_code, 0.0), 2)
+                st_copay = round(copay_by_status.get(status_code, 0.0), 2)
+                # Under VK 03 a status line only carries co-payment (gross is 0,00),
+                # so omit lines with zero co-payment.
+                if st_copay > 0 or (target_vk != "03" and st_gross > 0):
+                    new_raw_segments.append(make_ges_segment(status_code, st_gross, st_copay))
                     written_ges_statuses.add(status_code)
 
         elif tag == "INV":
             in_inv_block = True
-            current_inv_belegnr = str(fields[3]) if len(fields) > 3 and fields[3] else ""
-            keep_block = (selected_set is None) or (current_inv_belegnr in selected_set)
+            current_inv_rec_nr = str(fields[3]) if len(fields) > 3 and fields[3] else ""
+            keep_block = (selected_set is None) or (current_inv_rec_nr in selected_set)
             inv_block_segments = [(tag, fields)]
-            current_inv_zuz_proz = 0.0
-            current_inv_zuz_pausch = 0.0
-            current_inv_brutto = 0.0
+            current_inv_copay_pct = 0.0
+            current_inv_copay_flat = 0.0
+            current_inv_gross = 0.0
             current_inv_zhe_zkz = ""
             positions_inserted = False
 
@@ -1136,10 +1052,10 @@ def generate_correction_esol(
                     inv_block_segments = []
                 continue
 
-            b_mod = _get_beleg_mod(current_inv_belegnr, mods)
+            rec_mod = _get_record_mod(current_inv_rec_nr, mods)
 
             # Insert modified position segments at correct EDIFACT segment location (before ZHE / DIA / BES)
-            if b_mod and "positions" in b_mod and not positions_inserted:
+            if rec_mod and "positions" in rec_mod and not positions_inserted:
                 if tag in ["ZHE", "ZHI", "ZHK", "ZKT", "ZHB", "ZSP", "DIA", "BES"] or tag in [
                     "EHE",
                     "ENF",
@@ -1149,26 +1065,25 @@ def generate_correction_esol(
                     "EHB",
                     "ESP",
                 ]:
-                    current_inv_brutto = 0.0
-                    current_inv_zuz_proz = 0.0
-                    for pos in b_mod["positions"]:
+                    current_inv_gross = 0.0
+                    current_inv_copay_pct = 0.0
+                    for pos in rec_mod["positions"]:
                         p_tag, p_fields = format_pos_segment(pos)
                         inv_block_segments.append((p_tag, p_fields))
-                        p_anz = float(pos.get("anzahl", 0.0))
-                        p_einzel = float(pos.get("einzelbetrag", 0.0))
-                        p_zuz = float(pos.get("zuzahlung", 0.0))
-                        current_inv_brutto += round(p_anz * p_einzel, 2)
-                        current_inv_zuz_proz += round(p_anz * p_zuz, 2)
+                        p_qty = float(pos.get("anzahl", 0.0))
+                        p_unit = float(pos.get("einzelbetrag", 0.0))
+                        p_copay = float(pos.get("zuzahlung", 0.0))
+                        current_inv_gross += round(p_qty * p_unit, 2)
+                        current_inv_copay_pct += round(p_qty * p_copay, 2)
                     positions_inserted = True
 
             if tag in ["ZHE", "ZHI", "ZHK", "ZKT", "ZHB", "ZSP"]:
-                # Dieselbe Vorrangregel wie in effektives_zuzahlungskennzeichen.
-                # Weichen die beiden voneinander ab, trägt die Datei ein anderes
-                # Kennzeichen als die Beträge hergeben.
+                # Same precedence as effective_copayment_indicator() so the written
+                # indicator always agrees with the calculated amounts.
                 zhe_original = str(fields[3]).strip() if len(fields) > 3 else ""
                 current_inv_zhe_zkz = zhe_original
-                if b_mod and "zuzahlungskennzeichen" in b_mod:
-                    zkz_val = b_mod.get("zuzahlungskennzeichen")
+                if rec_mod and "zuzahlungskennzeichen" in rec_mod:
+                    zkz_val = rec_mod.get("zuzahlungskennzeichen")
                 elif zuzahlungskennzeichen is not None:
                     zkz_val = zuzahlungskennzeichen
                 elif target_vk == "03":
@@ -1181,92 +1096,86 @@ def generate_correction_esol(
                 inv_block_segments.append((tag, fields))
 
             elif tag in ["EHE", "ENF", "EHI", "EHK", "EKT", "EHB", "ESP"]:
-                if b_mod and "positions" in b_mod:
+                if rec_mod and "positions" in rec_mod:
                     # Skip original position segments as modified positions have already been inserted above
                     pass
                 else:
-                    anzahl = 0.0
-                    betrag_zuz = 0.0
-                    einzel = 0.0
+                    qty = 0.0
+                    copay_per_unit = 0.0
+                    unit_price = 0.0
                     if tag == "EHE":
-                        anzahl = float(str(fields[2]).replace(",", ".")) if len(fields) > 2 and fields[2] else 0.0
-                        einzel = float(str(fields[3]).replace(",", ".")) if len(fields) > 3 and fields[3] else 0.0
-                        betrag_zuz = float(str(fields[5]).replace(",", ".")) if len(fields) > 5 and fields[5] else 0.0
+                        qty = float(str(fields[2]).replace(",", ".")) if len(fields) > 2 and fields[2] else 0.0
+                        unit_price = float(str(fields[3]).replace(",", ".")) if len(fields) > 3 and fields[3] else 0.0
+                        copay_per_unit = float(str(fields[5]).replace(",", ".")) if len(fields) > 5 and fields[5] else 0.0
                     elif tag == "ENF":
-                        anzahl = float(str(fields[3]).replace(",", ".")) if len(fields) > 3 and fields[3] else 0.0
-                        einzel = float(str(fields[4]).replace(",", ".")) if len(fields) > 4 and fields[4] else 0.0
-                        betrag_zuz = float(str(fields[6]).replace(",", ".")) if len(fields) > 6 and fields[6] else 0.0
+                        qty = float(str(fields[3]).replace(",", ".")) if len(fields) > 3 and fields[3] else 0.0
+                        unit_price = float(str(fields[4]).replace(",", ".")) if len(fields) > 4 and fields[4] else 0.0
+                        copay_per_unit = float(str(fields[6]).replace(",", ".")) if len(fields) > 6 and fields[6] else 0.0
                     elif tag == "EHI":
-                        anzahl = float(str(fields[2]).replace(",", ".")) if len(fields) > 2 and fields[2] else 0.0
-                        einzel = float(str(fields[4]).replace(",", ".")) if len(fields) > 4 and fields[4] else 0.0
-                        betrag_zuz = float(str(fields[6]).replace(",", ".")) if len(fields) > 6 and fields[6] else 0.0
+                        qty = float(str(fields[2]).replace(",", ".")) if len(fields) > 2 and fields[2] else 0.0
+                        unit_price = float(str(fields[4]).replace(",", ".")) if len(fields) > 4 and fields[4] else 0.0
+                        copay_per_unit = float(str(fields[6]).replace(",", ".")) if len(fields) > 6 and fields[6] else 0.0
                     elif tag in ["EHK", "EKT", "EHB", "ESP"]:
-                        anzahl = float(str(fields[2]).replace(",", ".")) if len(fields) > 2 and fields[2] else 0.0
-                        einzel = float(str(fields[3]).replace(",", ".")) if len(fields) > 3 and fields[3] else 0.0
-                        betrag_zuz = float(str(fields[4]).replace(",", ".")) if len(fields) > 4 and fields[4] else 0.0
+                        qty = float(str(fields[2]).replace(",", ".")) if len(fields) > 2 and fields[2] else 0.0
+                        unit_price = float(str(fields[3]).replace(",", ".")) if len(fields) > 3 and fields[3] else 0.0
+                        copay_per_unit = float(str(fields[4]).replace(",", ".")) if len(fields) > 4 and fields[4] else 0.0
 
-                    current_inv_brutto += round(anzahl * einzel, 2)
-                    current_inv_zuz_proz += round(anzahl * betrag_zuz, 2)
+                    current_inv_gross += round(qty * unit_price, 2)
+                    current_inv_copay_pct += round(qty * copay_per_unit, 2)
 
-                    if b_mod and "tarifkennzeichen" in b_mod:
+                    if rec_mod and "tarifkennzeichen" in rec_mod:
                         # Override tariff code in composite field
                         c_f = fields[0]
                         if isinstance(c_f, list) and len(c_f) > 1:
-                            c_f[1] = str(b_mod["tarifkennzeichen"])
+                            c_f[1] = str(rec_mod["tarifkennzeichen"])
                         elif isinstance(c_f, str) and ":" in c_f:
                             parts = c_f.split(":")
-                            fields[0] = [parts[0], str(b_mod["tarifkennzeichen"])]
+                            fields[0] = [parts[0], str(rec_mod["tarifkennzeichen"])]
 
                     inv_block_segments.append((tag, fields))
 
             elif tag == "BES":
-                # Ursprüngliche Belegnummer (URI-Feld 4) unverändert aus dem Original
-                # übernehmen — führende Nullen dürfen NICHT entfernt werden
-                # (Rückmeldung der Abrechnungszentren).
-                uri_belegnr = current_inv_belegnr
+                # Keep original record number (URI field 4) verbatim without
+                # stripping leading zeros (required by billing centers).
+                uri_rec_nr = current_inv_rec_nr
 
-                # Für die Einzel-Rechnungsnummer im Composite (URI-Feld 2, Teil 2)
-                # dient die Belegnummer nur als Rückfall, wenn das Original keine
-                # Einzel-Rechnungsnummer führt. Dort bleibt die gekürzte Form, weil
-                # das Feld eine Rechnungs- und keine Belegnummer ist (max. 6 Zeichen).
-                fallback_einzel_nr = current_inv_belegnr.lstrip("0") or "0"
-                uri_einzel = orig_einzel_nr if (orig_einzel_nr and orig_einzel_nr != "0") else fallback_einzel_nr
+                # Use record number without leading zeros only as fallback for
+                # the individual invoice number (URI field 2, part 2, max 6 chars).
+                fallback_single_nr = current_inv_rec_nr.lstrip("0") or "0"
+                uri_single = orig_single_nr if (orig_single_nr and orig_single_nr != "0") else fallback_single_nr
 
-                if orig_sammel_nr:
-                    orig_rec_composite: Any = [orig_sammel_nr, uri_einzel]
+                if orig_batch_nr:
+                    orig_rec_composite: Any = [orig_batch_nr, uri_single]
                 elif ":" in orig_rec_nr:
                     parts = orig_rec_nr.split(":")
                     orig_rec_composite = [
                         parts[0],
-                        parts[1] if (len(parts) > 1 and parts[1] != "0") else fallback_einzel_nr,
+                        parts[1] if (len(parts) > 1 and parts[1] != "0") else fallback_single_nr,
                     ]
                 else:
-                    orig_rec_composite = [orig_rec_nr, fallback_einzel_nr] if orig_rec_nr else orig_rec_nr
+                    orig_rec_composite = [orig_rec_nr, fallback_single_nr] if orig_rec_nr else orig_rec_nr
 
                 uri_fields = [
                     orig_ik_le,
                     orig_rec_composite,
                     orig_rec_date,
-                    uri_belegnr,
+                    uri_rec_nr,
                 ]
 
-                # Das Kennzeichen muss hier dieselbe Vorrangregel durchlaufen wie
-                # beim Schreiben des ZHE-Feldes weiter oben. Vorher stand hier nur
-                # b_mod: ein global gesetztes "befreit" kam im ZHE an, wurde bei der
-                # Pauschale aber übergangen — die Datei forderte dann Geld von
-                # jemandem, den sie selbst als befreit auswies.
-                zkz = _zkz_im_beleg(b_mod, zuzahlungskennzeichen, target_vk, current_inv_zhe_zkz)
-                current_inv_zuz_pausch = _pauschale_fuer_beleg(zkz, b_mod, fields, target_vk)
+                # Must use the same precedence as the ZHE pass above so a global
+                # exemption indicator also zeros the flat co-payment.
+                zkz = _record_copay_indicator(rec_mod, zuzahlungskennzeichen, target_vk, current_inv_zhe_zkz)
+                current_inv_copay_flat = _record_flat_copay(zkz, rec_mod, fields, target_vk)
 
                 if len(fields) > 0:
-                    fields[0] = ContentHelper.format_decimal(current_inv_brutto)
+                    fields[0] = ContentHelper.format_decimal(current_inv_gross)
 
                 if target_vk == "03":
-                    tot_zuz = round(current_inv_zuz_proz + current_inv_zuz_pausch, 2)
+                    tot_copay = round(current_inv_copay_pct + current_inv_copay_flat, 2)
                     gzf_fields = [
-                        ContentHelper.format_decimal(tot_zuz),
-                        ContentHelper.format_decimal(current_inv_zuz_proz),
-                        ContentHelper.format_decimal(current_inv_zuz_pausch),
+                        ContentHelper.format_decimal(tot_copay),
+                        ContentHelper.format_decimal(current_inv_copay_pct),
+                        ContentHelper.format_decimal(current_inv_copay_flat),
                     ]
                     for inv_tag, inv_f in inv_block_segments:
                         if inv_tag == "URI":
@@ -1275,27 +1184,21 @@ def generate_correction_esol(
                         if inv_tag == "INV":
                             new_raw_segments.append(build_segment_string("URI", uri_fields))
 
-                    # BES wird auch dann durch GZF ersetzt, wenn die
-                    # Bruttobeträge stehen bleiben sollen. Beide Segmente
-                    # nebeneinander zu schreiben wäre naheliegend, führt aber
-                    # dazu, dass die Zuzahlung doppelt gezählt wird (Regel
-                    # 1.3.13.6 meldet dann die doppelte Summe); BES ohne GZF
-                    # verstößt gegen 1.3.12.1, das GZF bei VK 03 verlangt. Im
-                    # GES steht der Bruttobetrag bei VK 03 als 0,00 — siehe
-                    # make_ges_segment.
+                    # Always replace BES with GZF under VK 03: keeping both causes
+                    # double-counting (rule 1.3.13.6), omitting GZF violates 1.3.12.1.
                     new_raw_segments.append(build_segment_string("GZF", gzf_fields))
                     in_inv_block = False
                     inv_block_segments = []
                 else:
-                    tot_zuz = round(current_inv_zuz_proz + current_inv_zuz_pausch, 2)
+                    tot_copay = round(current_inv_copay_pct + current_inv_copay_flat, 2)
                     if len(fields) > 0:
-                        fields[0] = ContentHelper.format_decimal(current_inv_brutto)
+                        fields[0] = ContentHelper.format_decimal(current_inv_gross)
                     if len(fields) > 1:
-                        fields[1] = ContentHelper.format_decimal(tot_zuz)
+                        fields[1] = ContentHelper.format_decimal(tot_copay)
                     if len(fields) > 2:
-                        fields[2] = ContentHelper.format_decimal(current_inv_zuz_proz)
+                        fields[2] = ContentHelper.format_decimal(current_inv_copay_pct)
                     if len(fields) > 3:
-                        fields[3] = ContentHelper.format_decimal(current_inv_zuz_pausch)
+                        fields[3] = ContentHelper.format_decimal(current_inv_copay_flat)
 
                     for inv_tag, inv_f in inv_block_segments:
                         if inv_tag == "URI":
@@ -1354,48 +1257,45 @@ def generate_correction_esol(
     return "\n".join(final_segments) + "\n"
 
 
-# Die Korrektur ist eine neue Lieferung und wird in der aktuellen TA-Version
-# geschrieben, auch wenn die Erstabrechnung noch in der Vorversion war.
-# Hochgestuft wird nur der eine bekannte Schritt 20 -> 21: dabei ändert sich
-# nur die Nachrichtenkennung im UNH. Ob der übrige Inhalt den Regeln der
-# Version 21 genügt, prüft der Validator vor dem Speichern (Editor) bzw. die
-# Validierung im Hauptfenster.
+# Corrections are new submissions and must be written in the current TA version
+# even if the initial invoice used the previous version. Only the known 20 -> 21
+# step in the UNH message identifier is upgraded; rule compliance is checked by
+# the validator afterwards.
 AKTUELLE_TA_VERSION = "21"
-_VORVERSION = "20"
+_PREV_TA_VERSION = "20"
 
 
 def _unh_auf_aktuelle_version(seg_str: str) -> str:
-    """UNH+00001+SLGA:20:0:0 -> UNH+00001+SLGA:21:0:0 (nur SLGA/SLLA, nur 20 -> 21)."""
+    """Upgrade ``UNH+00001+SLGA:20:0:0`` to ``21`` (SLGA/SLLA only, 20 -> 21 only)."""
     tag, fields = parse_segment_fields(seg_str)
     if len(fields) < 2:
         return seg_str
-    kennung = fields[1]
-    teile = list(kennung) if isinstance(kennung, list) else str(kennung).split(":")
-    if len(teile) >= 2 and teile[0] in ("SLGA", "SLLA") and str(teile[1]) == _VORVERSION:
-        teile[1] = AKTUELLE_TA_VERSION
-        fields[1] = teile if isinstance(kennung, list) else ":".join(teile)
+    msg_id = fields[1]
+    parts = list(msg_id) if isinstance(msg_id, list) else str(msg_id).split(":")
+    if len(parts) >= 2 and parts[0] in ("SLGA", "SLLA") and str(parts[1]) == _PREV_TA_VERSION:
+        parts[1] = AKTUELLE_TA_VERSION
+        fields[1] = parts if isinstance(msg_id, list) else ":".join(parts)
         return build_segment_string(tag, fields)
     return seg_str
 
 
-def naechste_freie_esol_nummer(*ordner: Optional[Path]) -> str:
-    """
-    Nächste freie Rechnungsnummer: höchste ESOL-Nummer in den Ordnern + 1.
+def next_free_esol_number(*ordner: Optional[Path]) -> str:
+    """Return the next free invoice number (highest ``ESOL<digits>`` number + 1).
 
-    Gezählt wird jede Datei, deren Name mit "ESOL" + Ziffern beginnt (also auch
-    ESOL0253_VK02). Ergebnis ohne führende Nullen ("326"), so wie es im
-    REC-Segment steht; der Dateiname wird beim Schreiben auf ESOL0326 aufgefüllt.
-    Nicht vorhandene Ordner werden übergangen.
+    Counts any file starting with ``ESOL`` followed by digits (including
+    ``ESOL0253_VK02``) and returns the number without leading zeros (e.g.
+    ``"326"``) as used in REC; file names are zero-padded to ``ESOL0326`` when
+    written. Non-existent directories are skipped.
     """
-    hoechste = 0
-    for o in ordner:
-        if not o or not Path(o).is_dir():
+    highest = 0
+    for directory in ordner:
+        if not directory or not Path(directory).is_dir():
             continue
-        for f in Path(o).iterdir():
-            m = re.match(r"ESOL(\d+)", f.name, re.IGNORECASE)
-            if m:
-                hoechste = max(hoechste, int(m.group(1)))
-    return str(hoechste + 1)
+        for file_entry in Path(directory).iterdir():
+            match = re.match(r"ESOL(\d+)", file_entry.name, re.IGNORECASE)
+            if match:
+                highest = max(highest, int(match.group(1)))
+    return str(highest + 1)
 
 
 def generate_correction_file(
@@ -1410,13 +1310,24 @@ def generate_correction_file(
     beleg_modifications: Optional[Dict[str, Any]] = None,
     content_override: Optional[str] = None,
 ) -> Path:
-    """
-    Reads an ESOL file and generates the corrected/demanded ESOL output file.
+    """Read an ESOL file and write the generated correction/claim file.
 
-    content_override: Wird dieser Text übergeben, so wird er unverändert
-    geschrieben statt neu generiert. Das braucht der Korrektur-Editor, wenn der
-    Anwender die Vorschau von Hand nachbearbeitet hat — die Namens- und
-    Ablagelogik bleibt dadurch an einer Stelle.
+    Args:
+        input_path: Path to the original ESOL file.
+        output_path: Optional explicit output file path.
+        target_vk: Target processing code (``02``, ``03``, ``04``, ``10``).
+        selected_belegnr_list: Optional filter of record numbers to include.
+        new_rec_nr: Optional new invoice number.
+        new_rec_date: Optional new invoice date (YYYYMMDD).
+        zuzahlungskennzeichen: Optional global co-payment indicator override.
+        out_dir: Optional target output directory.
+        beleg_modifications: Optional per-record modification mapping.
+        content_override: Optional pre-edited ESOL text written verbatim instead
+            of regenerating (used by the correction editor when the user edited
+            the preview manually).
+
+    Returns:
+        Path to the written ESOL correction file.
     """
     if not input_path.is_file():
         raise FileNotFoundError(tr("File not found: {input_path}").format(input_path=input_path))
@@ -1424,16 +1335,16 @@ def generate_correction_file(
     if out_dir:
         out_dir.mkdir(parents=True, exist_ok=True)
         if new_rec_nr:
-            sammel_nr = new_rec_nr.split(":")[0]
-            formatted_nr = sammel_nr.zfill(4) if (sammel_nr.isdigit() and len(sammel_nr) < 4) else sammel_nr
+            batch_nr = new_rec_nr.split(":")[0]
+            formatted_nr = batch_nr.zfill(4) if (batch_nr.isdigit() and len(batch_nr) < 4) else batch_nr
             output_filename = f"ESOL{formatted_nr}"
         else:
             output_filename = f"{input_path.name}_VK{target_vk}"
         output_path = out_dir / output_filename
     elif not output_path:
         if new_rec_nr:
-            sammel_nr = new_rec_nr.split(":")[0]
-            formatted_nr = sammel_nr.zfill(4) if (sammel_nr.isdigit() and len(sammel_nr) < 4) else sammel_nr
+            batch_nr = new_rec_nr.split(":")[0]
+            formatted_nr = batch_nr.zfill(4) if (batch_nr.isdigit() and len(batch_nr) < 4) else batch_nr
             output_filename = f"ESOL{formatted_nr}"
         else:
             output_filename = f"{input_path.name}_VK{target_vk}"
@@ -1456,20 +1367,20 @@ def generate_correction_file(
     return output_path
 
 
-def pruefe_iso_8859_1(text: str) -> List[Tuple[int, int, str]]:
-    """
-    Findet Zeichen, die sich nicht in ISO-8859-1 schreiben lassen.
-    Rückgabe: Liste aus (Zeile, Spalte, Zeichen) — jeweils 1-basiert.
+def check_iso_8859_1(text: str) -> List[Tuple[int, int, str]]:
+    """Find characters that cannot be encoded in ISO-8859-1.
 
-    Wird gebraucht, bevor eine von Hand bearbeitete Fassung gespeichert wird:
-    Text aus Word oder Outlook bringt oft typografische Anführungszeichen oder
-    Gedankenstriche mit, die ISO-8859-1 nicht kennt.
+    Used before saving manually edited ESOL text (e.g. pasted from Word or
+    Outlook containing curly quotes or en-dashes).
+
+    Returns:
+        List of 1-based ``(line, column, character)`` tuples.
     """
-    treffer: List[Tuple[int, int, str]] = []
-    for zeilen_nr, zeile in enumerate(text.splitlines(), start=1):
-        for spalte, zeichen in enumerate(zeile, start=1):
+    findings: List[Tuple[int, int, str]] = []
+    for line_no, line in enumerate(text.splitlines(), start=1):
+        for col_no, ch in enumerate(line, start=1):
             try:
-                zeichen.encode("iso-8859-1")
+                ch.encode("iso-8859-1")
             except UnicodeEncodeError:
-                treffer.append((zeilen_nr, spalte, zeichen))
-    return treffer
+                findings.append((line_no, col_no, ch))
+    return findings

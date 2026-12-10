@@ -2,22 +2,22 @@ from py_esol.core.context import ValidationContext
 
 
 def assert_error_code(errors, code: str, message: str = ""):
-    """Prüft, ob ein Fehler mit dem angegebenen Fehlercode enthalten ist."""
+    """Check whether an error with the given error code is present."""
     found = any(e.code == code for e in errors)
     assert found, message or f"Expected error code {code}"
 
 def assert_no_error_code(errors, code: str, message: str = ""):
-    """Prüft, dass kein Fehler mit dem angegebenen Code auftritt."""
+    """Check that no error with the given code occurs."""
     found = any(e.code == code for e in errors)
     assert not found, message or f"Expected no error code {code}"
 
 def assert_warning_code(errors, code: str, message: str = ""):
-    """Prüft, ob eine Warnung mit dem angegebenen Code vorliegt."""
+    """Check whether a warning with the given code is present."""
     found = any(e.code == code and getattr(e, 'severity', None) == 'warning' for e in errors)
     assert found, message or f"Expected warning code {code}"
 
 def make_context(content: str | bytes, tokenizer) -> ValidationContext:
-    """Baut den ValidationContext aus einem ESOL-String auf."""
+    """Build a ValidationContext from an ESOL string."""
     ctx = ValidationContext()
     ctx.set_raw_content(content)
     

@@ -12,7 +12,7 @@ from py_esol.i18n import tr
 class DiaContentRule(RuleInterface):
     """Rule 1.3.10 — DIA segment content validation."""
 
-    def get_stufe(self) -> int:
+    def get_level(self) -> int:
         return 3
 
     def validate(self, context: Any) -> List[Any]:

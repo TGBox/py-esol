@@ -13,7 +13,7 @@ class FktContentRule(RuleInterface):
 
     VALID_VK = ["01", "02", "03", "04", "10"]
 
-    def get_stufe(self) -> int:
+    def get_level(self) -> int:
         return 3
 
     def validate(self, context: Any) -> List[Any]:
@@ -67,13 +67,13 @@ class FktContentRule(RuleInterface):
                 )
             )
 
-        sammelr = ContentHelper.get_field(seg, 1)
-        if sammelr and sammelr != "J":
+        collective_flag = ContentHelper.get_field(seg, 1)
+        if collective_flag and collective_flag != "J":
             errors.append(
                 ValidationError.error(
                     3,
                     "1.3.2.2",
-                    tr("SLGA.FKT: Collective invoice, if given, must be \"J\", found: \"{sammelr}\".").format(sammelr=sammelr),
+                    tr("SLGA.FKT: Collective invoice, if given, must be \"J\", found: \"{sammelr}\".").format(sammelr=collective_flag),
                     "FKT",
                     seg_index,
                 )
@@ -112,16 +112,16 @@ class FktContentRule(RuleInterface):
                         )
                     )
 
-        ik_absender = ContentHelper.get_field(seg, 5)
+        ik_sender = ContentHelper.get_field(seg, 5)
         unb = context.find_first_segment("UNB")
-        if unb and ik_absender:
-            unb_absender = ContentHelper.get_field(unb, 1)
-            if unb_absender and unb_absender != ik_absender:
+        if unb and ik_sender:
+            unb_sender = ContentHelper.get_field(unb, 1)
+            if unb_sender and unb_sender != ik_sender:
                 errors.append(
                     ValidationError.error(
                         3,
                         "1.3.2.4",
-                        tr("SLGA.FKT: IK sender \"{ik_absender}\" does not match UNB sender \"{unb_absender}\".").format(ik_absender=ik_absender, unb_absender=unb_absender),
+                        tr("SLGA.FKT: IK sender \"{ik_absender}\" does not match UNB sender \"{unb_absender}\".").format(ik_absender=ik_sender, unb_absender=unb_sender),
                         "FKT",
                         seg_index,
                     )

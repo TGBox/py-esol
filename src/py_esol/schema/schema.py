@@ -2,27 +2,24 @@ from typing import Dict, List, Optional, Any
 
 
 class SchemaRegistry:
-    """
-    Zentrale Registrierung, die Segment-Tags und Nachrichtentypen ihren Schema-Definitionen zuordnet.
-    
-    Für Felder, die sich zwischen SLGA- und SLLA-Kontexten unterscheiden (z. B. FKT),
-    bietet die Registry kontextspezifische Suchen.
+    """Central registry mapping segment tags and message types to schema definitions.
+
+    Provides context-specific lookups for fields that differ between SLGA
+    and SLLA contexts (e.g., FKT).
     """
 
     def __init__(self) -> None:
-        # Standardmäßige (kontextfreie) Segment-Schemas, indiziert nach Tag
+        # Default (context-free) segment schemas, indexed by tag
         self._segments: Dict[str, 'SegmentDefinition'] = {}
-        
-        # Kontextspezifische Overrides: {message_type: {tag: definition}}
+
+        # Context-specific overrides: {message_type: {tag: definition}}
         self._context_overrides: Dict[str, Dict[str, 'SegmentDefinition']] = {}
-        
-        # Segment-Reihenfolge-Definitionen, indiziert nach Nachrichtentyp
+
+        # Segment order definitions, indexed by message type
         self._segment_orders: Dict[str, List[Dict[str, Any]]] = {}
 
     def register(self, definition: 'SegmentDefinition', message_type: Optional[str] = None) -> None:
-        """
-        Registriert eine SegmentDefinition, optional für einen spezifischen Nachrichtentyp.
-        """
+        """Register a SegmentDefinition, optionally for a specific message type."""
         if message_type is not None:
             if message_type not in self._context_overrides:
                 self._context_overrides[message_type] = {}
@@ -31,32 +28,26 @@ class SchemaRegistry:
             self._segments[definition.tag] = definition
 
     def get(self, tag: str, message_type: Optional[str] = None) -> Optional['SegmentDefinition']:
-        """
-        Sucht eine SegmentDefinition, optional innerhalb eines Nachrichtentyp-Kontexts.
-        Kontextspezifische Overrides haben Vorrang.
+        """Look up a SegmentDefinition, optionally within a message type context.
+
+        Context-specific overrides take precedence.
         """
         if message_type is not None and message_type in self._context_overrides:
             if tag in self._context_overrides[message_type]:
                 return self._context_overrides[message_type][tag]
-        
+
         return self._segments.get(tag)
 
     def register_segment_order(self, message_type: str, order: List[Dict[str, Any]]) -> None:
-        """
-        Registriert die erwartete Segment-Reihenfolge für einen Nachrichtentyp.
-        """
+        """Register the expected segment order for a message type."""
         self._segment_orders[message_type] = order
 
     def get_segment_order(self, message_type: str) -> Optional[List[Dict[str, Any]]]:
-        """
-        Gibt die Segment-Reihenfolge für einen Nachrichtentyp zurück.
-        """
+        """Return the segment order for a message type."""
         return self._segment_orders.get(message_type)
 
     def is_known_tag(self, tag: str) -> bool:
-        """
-        Prüft, ob ein Tag bekannt ist (in irgendeinem Kontext).
-        """
+        """Check whether a tag is known in any context."""
         if tag in self._segments:
             return True
         for overrides in self._context_overrides.values():
@@ -65,44 +56,35 @@ class SchemaRegistry:
         return False
 
     def get_all_tags(self) -> List[str]:
-        """
-        Gibt alle bekannten Segment-Tags zurück.
-        """
+        """Return all known segment tags."""
         tags = set(self._segments.keys())
         for overrides in self._context_overrides.values():
             tags.update(overrides.keys())
         return list(tags)
 
+
 # ========================================================================
-# SegmentDefinition (basierend auf Source 2)
+# SegmentDefinition (based on Source 2)
 # ========================================================================
 class SegmentDefinition:
-    """
-    Beschreibt die Felder eines einzelnen ESOL/EDIFACT-Segmenttyps.
-    """
-    
+    """Describes the fields of a single ESOL/EDIFACT segment type."""
+
     def __init__(self, tag: str, fields: List[Dict[str, Any]]):
         self.tag = tag
         self.fields = fields
 
     def get_field(self, index: int) -> Optional[Dict[str, Any]]:
-        """
-        Gibt die Felddefinition an einer bestimmten 0-basierten Position (nach dem Tag) zurück.
-        """
+        """Return the field definition at a 0-based position after the tag."""
         if 0 <= index < len(self.fields):
             return self.fields[index]
         return None
 
     def field_count(self) -> int:
-        """
-        Anzahl der definierten Felder (ohne das Tag).
-        """
+        """Return the number of defined fields (excluding the tag)."""
         return len(self.fields)
 
     def mandatory_field_count(self) -> int:
-        """
-        Anzahl der Pflichtfelder (Muss-Felder).
-        """
+        """Return the number of mandatory fields."""
         count = 0
         for field in self.fields:
             if field.get('art') == 'M':
@@ -110,10 +92,7 @@ class SegmentDefinition:
         return count
 
     def last_mandatory_field_index(self) -> int:
-        """
-        Gibt den Index des letzten Pflichtfelds (0-basiert) zurück.
-        Gibt -1 zurück, wenn keine Pflichtfelder existieren.
-        """
+        """Return the 0-based index of the last mandatory field, or -1 if none."""
         last = -1
         for i, field in enumerate(self.fields):
             if field.get('art') == 'M':
@@ -122,19 +101,18 @@ class SegmentDefinition:
 
 
 # ========================================================================
-# SchemaFactory (basierend auf Source 1)
+# SchemaFactory (based on Source 1)
 # ========================================================================
 class SchemaFactory:
-    """
-    Baut und liefert eine SchemaRegistry, die mit allen Segmentdefinitionen 
-    für das ESOL-Format nach Technischer Anlage 1 TP5 V21, Leistungsbereich B (Heilmittel) vorbelegt ist.
+    """Builds and returns a SchemaRegistry populated with TA1 TP5 V21 segment definitions.
+
+    Covers service segments, SLGA, and all SLLA service areas (with primary
+    focus on section B / Heilmittel and all other TA1 sections A-S).
     """
 
     @classmethod
     def create(cls) -> SchemaRegistry:
-        """
-        Erstellt eine vollständig befüllte SchemaRegistry.
-        """
+        """Create a fully populated SchemaRegistry."""
         registry = SchemaRegistry()
 
         # --- Service segments ---
@@ -243,23 +221,23 @@ class SchemaFactory:
                  {'name': 'Syntax-Kennung', 'type': 'AN', 'maxLen': 4},
                  {'name': 'Syntax-Versionsnummer', 'type': 'N', 'maxLen': 1},
              ]},
-            # 1: Absender
+            # 1: Sender
             {'name': 'Absender', 'type': 'AN', 'art': 'M', 'maxLen': 35, 'decimals': None, 'composite': None},
-            # 2: Empfänger
+            # 2: Recipient
             {'name': 'Empfänger', 'type': 'AN', 'art': 'M', 'maxLen': 35, 'decimals': None, 'composite': None},
-            # 3: Datum/Uhrzeit — composite JJJJMMTT:HHMM
+            # 3: Date/time — composite YYYYMMDD:HHMM
             {'name': 'Datum/Uhrzeit', 'type': 'N', 'art': 'M', 'maxLen': None, 'decimals': None,
              'composite': [
                  {'name': 'Datum', 'type': 'N', 'maxLen': 8},
                  {'name': 'Uhrzeit', 'type': 'N', 'maxLen': 4},
              ]},
-            # 4: Datenaustauschreferenz
+            # 4: Interchange reference
             {'name': 'Datenaustauschreferenz', 'type': 'AN', 'art': 'M', 'maxLen': 14, 'decimals': None, 'composite': None},
-            # 5: Leistungsbereich (Sammelgruppenschlüssel)
+            # 5: Service area (billing group code)
             {'name': 'Leistungsbereich', 'type': 'AN', 'art': 'M', 'maxLen': 1, 'decimals': None, 'composite': None},
-            # 6: Anwendungsreferenz (logical filename)
+            # 6: Application reference (logical filename)
             {'name': 'Anwendungsreferenz', 'type': 'AN', 'art': 'M', 'maxLen': 14, 'decimals': None, 'composite': None},
-            # 7: Testindikator
+            # 7: Test indicator
             {'name': 'Testindikator', 'type': 'N', 'art': 'M', 'maxLen': 1, 'decimals': None, 'composite': None},
         ]))
 
@@ -409,11 +387,11 @@ class SchemaFactory:
 
     @classmethod
     def _register_EVO(cls, r: SchemaRegistry) -> None:
-        # Anlage 1, 5.5.3.1: die Laengenangabe lautet "22..256", nicht "..256".
-        # Die eVO-ID hat also eine Mindestlaenge - "Mindestens anzugeben ist die
-        # 22-stellige eID aus der eVerordnung". minLen ist im ganzen Schema das
-        # einzige Vorkommen; alle anderen Felder der Anlage nennen nur eine
-        # Obergrenze.
+        # TA1, 5.5.3.1: length specification is "22..256", not "..256".
+        # The eVO-ID therefore has a minimum length ("at least the 22-character
+        # eID from the eVerordnung must be specified"). minLen is the only
+        # occurrence in the entire schema; all other TA1 fields only specify an
+        # upper bound.
         r.register(SegmentDefinition('EVO', [
             {'name': 'eVO-ID', 'type': 'AN', 'art': 'M', 'maxLen': 256, 'minLen': 22,
              'decimals': None, 'composite': None},
@@ -830,7 +808,7 @@ class SchemaFactory:
 
     @classmethod
     def _register_ZZL(cls, r: SchemaRegistry) -> None:
-        # V21 Update: Support up to 3x Beschäftigtennummer and 3x LANR
+        # V21 Update: Support up to 3x employee numbers and 3x LANR
         r.register(SegmentDefinition('ZZL', [
             {'name': 'Datum Leistungserbringung', 'type': 'N', 'art': 'M', 'maxLen': 8, 'decimals': None, 'composite': None},
             {'name': 'Uhrzeit Beginn', 'type': 'N', 'art': 'K', 'maxLen': 4, 'decimals': None, 'composite': None},
@@ -900,7 +878,7 @@ class SchemaFactory:
             {'name': 'Datum Ende der Leistungserbringung', 'type': 'N', 'art': 'M', 'maxLen': 8, 'decimals': None, 'composite': None},
         ]))
 
-    # --- SLLA: R (Außerklinische Intensivpflege - AKI) segments ---
+    # --- SLLA: R (Out-of-hospital intensive care - AKI) segments ---
     @classmethod
     def _register_AHK(cls, r: SchemaRegistry) -> None:
         r.register(SegmentDefinition('AHK', [
@@ -953,9 +931,7 @@ class SchemaFactory:
 
     @classmethod
     def _register_segment_orders(cls, r: SchemaRegistry) -> None:
-        """
-        Registriert die Segment-Reihenfolge-Regeln für SLGA und SLLA.
-        """
+        """Register the segment order rules for SLGA and SLLA."""
         # SLGA: UNH, FKT, REC, [UST], [SKO]*, GES+, NAM, UNT
         r.register_segment_order('SLGA', [
             {'tag': 'UNH', 'min': 1, 'max': 1},

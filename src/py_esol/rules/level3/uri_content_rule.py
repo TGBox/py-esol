@@ -9,9 +9,9 @@ from py_esol.i18n import tr
 
 
 class UriContentRule(RuleInterface):
-    """Rule 1.3.6 — URI segment content validation (Korrekturverfahren)."""
+    """Rule 1.3.6 — URI segment content validation (correction procedure)."""
 
-    def get_stufe(self) -> int:
+    def get_level(self) -> int:
         return 3
 
     def validate(self, context: Any) -> List[Any]:
@@ -90,64 +90,64 @@ class UriContentRule(RuleInterface):
                 )
             )
 
-        # 1.3.6.3: URI Rechnungsnummer format
-        sammel_nr = ContentHelper.get_field(seg, 1, 0)
-        einzel_nr = ContentHelper.get_field(seg, 1, 1)
+        # 1.3.6.3: URI invoice number format
+        collective_nr = ContentHelper.get_field(seg, 1, 0)
+        single_nr = ContentHelper.get_field(seg, 1, 1)
 
-        if sammel_nr:
-            if len(sammel_nr) > 14:
+        if collective_nr:
+            if len(collective_nr) > 14:
                 errors.append(
                     ValidationError.error(
                         3,
                         "1.3.6.3",
-                        tr("URI (block {block_idx}): Collective invoice number \"{sammel_nr}\" exceeds 14 characters.").format(block_idx=block_idx, sammel_nr=sammel_nr),
+                        tr("URI (block {block_idx}): Collective invoice number \"{sammel_nr}\" exceeds 14 characters.").format(block_idx=block_idx, sammel_nr=collective_nr),
                         "URI",
                         seg_index,
                     )
                 )
-            if not ContentHelper.is_valid_rechnungsnummer_part(sammel_nr):
+            if not ContentHelper.is_valid_rechnungsnummer_part(collective_nr):
                 errors.append(
                     ValidationError.error(
                         3,
                         "1.3.6.3",
-                        tr("URI (block {block_idx}): Collective invoice number \"{sammel_nr}\" has an invalid format.").format(block_idx=block_idx, sammel_nr=sammel_nr),
+                        tr("URI (block {block_idx}): Collective invoice number \"{sammel_nr}\" has an invalid format.").format(block_idx=block_idx, sammel_nr=collective_nr),
                         "URI",
                         seg_index,
                     )
                 )
 
-        if einzel_nr and len(einzel_nr) > 6:
+        if single_nr and len(single_nr) > 6:
             errors.append(
                 ValidationError.error(
                     3,
                     "1.3.6.3",
-                    tr("URI (block {block_idx}): Single invoice number \"{einzel_nr}\" exceeds 6 characters.").format(block_idx=block_idx, einzel_nr=einzel_nr),
+                    tr("URI (block {block_idx}): Single invoice number \"{einzel_nr}\" exceeds 6 characters.").format(block_idx=block_idx, einzel_nr=single_nr),
                     "URI",
                     seg_index,
                 )
             )
 
-        # 1.3.6.4: URI Rechnungsdatum
-        datum = ContentHelper.get_field(seg, 2)
-        if datum and not ContentHelper.is_valid_date(datum):
+        # 1.3.6.4: URI invoice date
+        invoice_date = ContentHelper.get_field(seg, 2)
+        if invoice_date and not ContentHelper.is_valid_date(invoice_date):
             errors.append(
                 ValidationError.error(
                     3,
                     "1.3.6.4",
-                    tr("URI (block {block_idx}): Invoice date \"{datum}\" is not a valid date (YYYYMMDD).").format(block_idx=block_idx, datum=datum),
+                    tr("URI (block {block_idx}): Invoice date \"{datum}\" is not a valid date (YYYYMMDD).").format(block_idx=block_idx, datum=invoice_date),
                     "URI",
                     seg_index,
                 )
             )
 
-        # 1.3.6.5: URI Belegnummer
-        beleg_nr = ContentHelper.get_field(seg, 3)
-        if beleg_nr and len(beleg_nr) > 10:
+        # 1.3.6.5: URI record number
+        record_nr = ContentHelper.get_field(seg, 3)
+        if record_nr and len(record_nr) > 10:
             errors.append(
                 ValidationError.error(
                     3,
                     "1.3.6.5",
-                    tr("URI (block {block_idx}): Record number \"{beleg_nr}\" exceeds 10 characters.").format(block_idx=block_idx, beleg_nr=beleg_nr),
+                    tr("URI (block {block_idx}): Record number \"{beleg_nr}\" exceeds 10 characters.").format(block_idx=block_idx, beleg_nr=record_nr),
                     "URI",
                     seg_index,
                 )

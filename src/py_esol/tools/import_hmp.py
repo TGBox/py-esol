@@ -1,36 +1,34 @@
 #!/usr/bin/env python3
-"""
-Import der GKV-Heilmittelpreisstammdatei (HMP) nach data/heilmittelpreise.json.
+"""Import the GKV remedy price master file (HMP) into data/heilmittelpreise.json.
 
-Der GKV-Spitzenverband veröffentlicht die Heilmittelpreise nach § 125 und
-§ 125a SGB V als XML (HMPRoot/HMP). Dieses Skript zieht daraus die
-Bezeichnungen der Abrechnungspositionsnummern, damit im Verordnungsblatt und
-im Rezept-Baum Klartext statt nur der Nummer steht.
+The GKV-Spitzenverband publishes remedy prices pursuant to § 125 and
+§ 125a SGB V as XML (HMPRoot/HMP). This script extracts the descriptions of
+billing item numbers so that plain text is displayed instead of raw numbers in
+the prescription view and recipe tree.
 
-    python tools/import_hmp.py "HMP Stand 01.07.2026.xml"
-    python tools/import_hmp.py neu.xml --out data/heilmittelpreise.json
+    python -m py_esol.tools.import_hmp "HMP Stand 01.07.2026.xml"
+    python -m py_esol.tools.import_hmp neu.xml --out data/heilmittelpreise.json
 
-Mehrere Dateien lassen sich zusammenführen — der GKV-Spitzenverband liefert die
-Blankoverordnungs-Positionen nach § 125a je Heilmittelbereich getrennt nach:
+Multiple files can be merged — the GKV-Spitzenverband provides blank
+prescription items under § 125a separately per remedy area:
 
-    python tools/import_hmp.py quellen/HMP_Stand_01.07.2026.xml \
-                               quellen/blanko_leistungen_ergo_20250801.xml
+    python -m py_esol.tools.import_hmp quellen/HMP_Stand_01.07.2026.xml \
+                                      quellen/blanko_leistungen_ergo_20250801.xml
 
-Die zuerst genannte Datei gewinnt bei gleichem Code. Reihenfolge also: erst die
-große Stammdatei, danach die Ergänzungen.
+The first file listed wins on duplicate codes. Therefore, specify the large
+master file first, followed by supplementary files.
 
-BEWUSST NICHT ÜBERNOMMEN werden die Höchstpreise. Der Haftungsausschluss der
-Stammdatei sagt ausdrücklich, sie sei "nicht zu Abrechnungszwecken bestimmt";
-maßgeblich sind die Vergütungsvereinbarungen nach § 125/§ 125a. In einem
-Support-Werkzeug, das Abrechnungsdateien prüft, würde ein Höchstpreis neben
-einem abgerechneten Betrag zwangsläufig als Soll-Ist-Vergleich gelesen — und
-genau das schließt die Quelle aus.
+Maximum prices are INTENTIONALLY NOT imported. The master file's disclaimer
+explicitly states it is "not intended for billing purposes"; the fee agreements
+under § 125/§ 125a are authoritative. In a support tool inspecting billing
+files, a maximum price alongside a billed amount would inevitably be misread as
+a target-vs-actual comparison — which the source explicitly rules out.
 
-Zur maskierten ersten Stelle: Positionen nach § 125 (Regelversorgung) führt die
-Stammdatei mit 'X' als erster Stelle (z. B. X4103). In der Abrechnung steht dort
-die Stelle des Heilmittelbereichs (54103 für Ergotherapie). Die Auflösung
-passiert beim Nachschlagen in codelisten.py, nicht hier — so bleibt diese Datei
-eine unverfälschte Abbildung der Quelle.
+Regarding the masked first digit: items under § 125 (standard care) are listed
+in the master file with 'X' as the first character (e.g., X4103). In billing
+files, the remedy area digit appears there (54103 for occupational therapy).
+Resolution happens during lookup in code_lists.py, not here, keeping this file
+an unaltered representation of the source.
 """
 
 from __future__ import annotations
@@ -41,22 +39,21 @@ import sys
 import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, List
 from py_esol.i18n import add_lang_argument, tr
 from py_esol.paths import PROJECT_ROOT
 
 STANDARD_ZIEL = PROJECT_ROOT / "data" / "heilmittelpreise.json"
 
-# Felder, die je HMP-Eintrag erwartet werden
-_PFLICHTFELDER = ("HMP4", "Heilmittelbereich", "Bezeichnung")
+# Fields expected per HMP entry
+_REQUIRED_FIELDS = ("HMP4", "Heilmittelbereich", "Bezeichnung")
 
-# Zeichen, die die Quelldatei mitbringt und die in der Anzeige stören.
-#   U+00A0  geschütztes Leerzeichen — steht in 25 Bezeichnungen zwischen '§'
-#           und der Zahl. Unsichtbar, aber die Volltextsuche im Rezept-Baum
-#           findet damit "§ 125a" nicht mehr.
-#   U+2013  Gedankenstrich — lässt sich nicht in ISO-8859-15 speichern und
-#           würde beim Export von Berichten stören.
-_ZEICHEN_ERSATZ = {
+# Characters present in the source file that interfere with display/search:
+#   U+00A0  non-breaking space — appears in 25 descriptions between '§' and
+#           the number. Invisible, yet breaks full-text search for "§ 125a".
+#   U+2013  en-dash — cannot be saved in ISO-8859-15 and would break report
+#           exports.
+_CHAR_REPLACEMENTS = {
     "\u00a0": " ",
     "\u2009": " ",
     "\u202f": " ",
@@ -65,33 +62,47 @@ _ZEICHEN_ERSATZ = {
 }
 
 
-def normalisiere(text: str) -> str:
-    """
-    Räumt die Textfelder der Quelldatei auf: Sonderzeichen ersetzen,
-    Mehrfach-Leerzeichen zusammenziehen, Rand trimmen. Der fachliche Inhalt
-    bleibt unverändert — es geht nur um Zeichen, die in der Anzeige und in der
-    Suche Ärger machen.
+def normalize_text(text: str) -> str:
+    """Clean up source text fields by replacing special characters and collapsing whitespace.
+
+    Domain content remains unchanged; only characters that disrupt display or
+    full-text search are normalized.
+
+    Args:
+        text: Input string to normalize.
+
+    Returns:
+        Normalized and trimmed string.
     """
     if not text:
         return ""
-    for zeichen, ersatz in _ZEICHEN_ERSATZ.items():
-        text = text.replace(zeichen, ersatz)
+    for char, replacement in _CHAR_REPLACEMENTS.items():
+        text = text.replace(char, replacement)
     return " ".join(text.split())
 
 
 def parse_hmp(xml_pfad: Path) -> Dict[str, Any]:
-    """
-    Liest eine HMP-XML und liefert die Struktur für heilmittelpreise.json.
+    """Read an HMP XML file and return the structure for heilmittelpreise.json.
 
-    Wirft ValueError, wenn die Datei nicht wie eine HMP-Stammdatei aussieht —
-    besser ein klarer Abbruch als eine stillschweigend halbleere Zieldatei.
+    Raises ValueError if the file does not resemble an HMP master file — a clean
+    abort is preferable to silently producing a half-empty target file.
+
+    Args:
+        xml_pfad: Path to the HMP XML file.
+
+    Returns:
+        Structured dictionary ready to be serialized as JSON.
+
+    Raises:
+        ValueError: If XML parsing fails, the root tag is unexpected, or no
+            ``<HMP>`` entries exist.
     """
     try:
-        baum = ET.parse(xml_pfad)
+        tree = ET.parse(xml_pfad)
     except ET.ParseError as e:
         raise ValueError(tr("{name} is not a valid XML file: {e}").format(name=xml_pfad.name, e=e)) from e
 
-    root = baum.getroot()
+    root = tree.getroot()
     if root.tag != "HMPRoot":
         raise ValueError(
             tr(
@@ -99,101 +110,107 @@ def parse_hmp(xml_pfad: Path) -> Dict[str, Any]:
             ).format(tag=root.tag)
         )
 
-    eintraege = root.findall("HMP")
-    if not eintraege:
+    entries = root.findall("HMP")
+    if not entries:
         raise ValueError(tr("The file contains no <HMP> entries."))
 
-    positionen: Dict[str, Dict[str, str]] = {}
-    bereiche: Counter = Counter()
-    staende: Counter = Counter()
-    uebersprungen = 0
-    doppelt: list[str] = []
+    positions: Dict[str, Dict[str, str]] = {}
+    areas: Counter = Counter()
+    effective_dates: Counter = Counter()
+    skipped = 0
+    duplicates: list[str] = []
 
-    for eintrag in eintraege:
-        werte = {feld: normalisiere(eintrag.findtext(feld) or "") for feld in _PFLICHTFELDER}
-        code = werte["HMP4"]
-        if not code or not werte["Bezeichnung"]:
-            uebersprungen += 1
+    for entry in entries:
+        values = {field: normalize_text(entry.findtext(field) or "") for field in _REQUIRED_FIELDS}
+        code = values["HMP4"]
+        if not code or not values["Bezeichnung"]:
+            skipped += 1
             continue
 
-        gueltig_ab = (eintrag.findtext("Gueltig_ab") or "").strip()
-        bemerkungen = normalisiere(eintrag.findtext("Bemerkungen") or "")
+        valid_from = (entry.findtext("Gueltig_ab") or "").strip()
+        notes = normalize_text(entry.findtext("Bemerkungen") or "")
 
-        # Rechtsgrundlage aus den Bemerkungen ableiten — sie unterscheidet
-        # Regelversorgung von Blankoversorgung und erklärt, warum es zu einer
-        # Leistung zwei Positionsnummern gibt.
-        if "125a" in bemerkungen:
-            grundlage = "125a"
-        elif "125" in bemerkungen:
-            grundlage = "125"
+        # Derive legal basis from notes — distinguishes standard care from
+        # blank prescriptions and explains why one service can have two item numbers.
+        if "125a" in notes:
+            legal_basis = "125a"
+        elif "125" in notes:
+            legal_basis = "125"
         else:
-            grundlage = ""
+            legal_basis = ""
 
-        if code in positionen:
-            doppelt.append(code)
+        if code in positions:
+            duplicates.append(code)
 
-        positionen[code] = {
-            "bezeichnung": werte["Bezeichnung"],
-            "bereich": werte["Heilmittelbereich"],
-            "grundlage": grundlage,
-            "gueltig_ab": gueltig_ab,
+        positions[code] = {
+            "bezeichnung": values["Bezeichnung"],
+            "bereich": values["Heilmittelbereich"],
+            "grundlage": legal_basis,
+            "gueltig_ab": valid_from,
         }
-        bereiche[werte["Heilmittelbereich"]] += 1
-        if gueltig_ab:
-            staende[gueltig_ab] += 1
+        areas[values["Heilmittelbereich"]] += 1
+        if valid_from:
+            effective_dates[valid_from] += 1
 
-    return _huelle(
+    return _wrap_output(
         [{
             "datei": xml_pfad.name,
             "hmp_version": root.attrib.get("HMP_Version", ""),
             "schema_version": root.attrib.get("Schema_Version", ""),
             "hmp_gueltig_ab": root.attrib.get("HMP_Gueltig_ab", ""),
-            "anzahl_positionen": len(positionen),
-            "heilmittelbereiche": dict(sorted(bereiche.items())),
-            "gueltigkeitsstaende": dict(sorted(staende.items())),
+            "anzahl_positionen": len(positions),
+            "heilmittelbereiche": dict(sorted(areas.items())),
+            "gueltigkeitsstaende": dict(sorted(effective_dates.items())),
         }],
-        positionen,
-        uebersprungen,
-        sorted(set(doppelt)),
+        positions,
+        skipped,
+        sorted(set(duplicates)),
     )
 
 
-def parse_mehrere(xml_pfade: List[Path]) -> Dict[str, Any]:
-    """
-    Liest mehrere HMP-XML und führt sie zusammen. Bei gleichem Code gewinnt die
-    zuerst genannte Datei — so kann die große Stammdatei die Ergänzungslisten
-    überstimmen, statt umgekehrt.
-    """
-    positionen: Dict[str, Dict[str, str]] = {}
-    quellen: list[Dict[str, Any]] = []
-    uebersprungen = 0
-    doppelt: list[str] = []
+def parse_multiple(xml_pfade: List[Path]) -> Dict[str, Any]:
+    """Read and merge multiple HMP XML files.
 
-    for pfad in xml_pfade:
-        teil = parse_hmp(pfad)
-        quellen.extend(teil["_quelle"]["dateien"])
-        uebersprungen += teil["_uebersprungen"]
-        doppelt.extend(teil["_doppelte_codes"])
-        for code, eintrag in teil["positionen"].items():
-            if code in positionen:
-                if positionen[code].get("bezeichnung") != eintrag.get("bezeichnung"):
-                    doppelt.append(code)
+    When the same code appears in multiple files, the first file listed takes
+    precedence so the main master file overrides supplementary lists rather than
+    vice versa.
+
+    Args:
+        xml_pfade: Ordered list of HMP XML file paths.
+
+    Returns:
+        Merged HMP dictionary structure.
+    """
+    positions: Dict[str, Dict[str, str]] = {}
+    sources: list[Dict[str, Any]] = []
+    skipped = 0
+    duplicates: list[str] = []
+
+    for path in xml_pfade:
+        part = parse_hmp(path)
+        sources.extend(part["_quelle"]["dateien"])
+        skipped += part["_uebersprungen"]
+        duplicates.extend(part["_doppelte_codes"])
+        for code, entry in part["positionen"].items():
+            if code in positions:
+                if positions[code].get("bezeichnung") != entry.get("bezeichnung"):
+                    duplicates.append(code)
                 continue
-            positionen[code] = eintrag
+            positions[code] = entry
 
-    return _huelle(quellen, positionen, uebersprungen, sorted(set(doppelt)))
+    return _wrap_output(sources, positions, skipped, sorted(set(duplicates)))
 
 
-def _huelle(quellen: List[Dict[str, Any]], positionen: Dict[str, Dict[str, str]],
-            uebersprungen: int, doppelt: List[str]) -> Dict[str, Any]:
-    """Baut die Zieldatei-Struktur um die eingelesenen Positionen herum."""
-    bereiche: Counter = Counter()
-    staende: Counter = Counter()
-    for eintrag in positionen.values():
-        if eintrag.get("bereich"):
-            bereiche[eintrag["bereich"]] += 1
-        if eintrag.get("gueltig_ab"):
-            staende[eintrag["gueltig_ab"]] += 1
+def _wrap_output(sources: List[Dict[str, Any]], positions: Dict[str, Dict[str, str]],
+                 skipped: int, duplicates: List[str]) -> Dict[str, Any]:
+    """Build the target JSON envelope around parsed item positions."""
+    areas: Counter = Counter()
+    effective_dates: Counter = Counter()
+    for entry in positions.values():
+        if entry.get("bereich"):
+            areas[entry["bereich"]] += 1
+        if entry.get("gueltig_ab"):
+            effective_dates[entry["gueltig_ab"]] += 1
 
     return {
         "_hinweis": [
@@ -211,26 +228,26 @@ def _huelle(quellen: List[Dict[str, Any]], positionen: Dict[str, Dict[str, str]]
             "Die Auflösung passiert beim Nachschlagen in codelisten.py.",
         ],
         "_quelle": {
-            # 'dateien' ist die Liste aller eingelesenen Quellen. 'datei',
-            # 'hmp_version' und 'schema_version' spiegeln die erste davon —
-            # damit bleibt hmp_beschreibung() in codelisten.py unverändert
-            # lesbar, auch wenn mehrere Dateien zusammengeführt wurden.
-            "dateien": quellen,
-            "datei": " + ".join(q["datei"] for q in quellen),
-            "hmp_version": quellen[0].get("hmp_version", "") if quellen else "",
-            "schema_version": quellen[0].get("schema_version", "") if quellen else "",
-            "hmp_gueltig_ab": quellen[0].get("hmp_gueltig_ab", "") if quellen else "",
-            "anzahl_positionen": len(positionen),
-            "heilmittelbereiche": dict(sorted(bereiche.items())),
-            "gueltigkeitsstaende": dict(sorted(staende.items())),
+            # 'dateien' lists all imported sources. 'datei', 'hmp_version', and
+            # 'schema_version' mirror the first entry so hmp_description() in
+            # code_lists.py stays compatible even when multiple files were merged.
+            "dateien": sources,
+            "datei": " + ".join(s["datei"] for s in sources),
+            "hmp_version": sources[0].get("hmp_version", "") if sources else "",
+            "schema_version": sources[0].get("schema_version", "") if sources else "",
+            "hmp_gueltig_ab": sources[0].get("hmp_gueltig_ab", "") if sources else "",
+            "anzahl_positionen": len(positions),
+            "heilmittelbereiche": dict(sorted(areas.items())),
+            "gueltigkeitsstaende": dict(sorted(effective_dates.items())),
         },
-        "positionen": dict(sorted(positionen.items())),
-        "_uebersprungen": uebersprungen,
-        "_doppelte_codes": sorted(set(doppelt)),
+        "positionen": dict(sorted(positions.items())),
+        "_uebersprungen": skipped,
+        "_doppelte_codes": sorted(set(duplicates)),
     }
 
 
 def main() -> None:
+    """CLI entrypoint for importing HMP XML files into JSON."""
     if sys.stdout and hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
@@ -244,44 +261,43 @@ def main() -> None:
                         ))
     parser.add_argument(
         "--out", "-o", default=str(STANDARD_ZIEL),
-        help=tr("Target file (default: {v2})").format(v2=STANDARD_ZIEL.relative_to(_project_root)),
+        help=tr("Target file (default: {v2})").format(v2=STANDARD_ZIEL.relative_to(PROJECT_ROOT)),
     )
     args = parser.parse_args()
 
-    xml_pfade = [Path(p) for p in args.xml]
-    for pfad in xml_pfade:
-        if not pfad.is_file():
-            print(tr("Error: File not found: {pfad}").format(pfad=pfad), file=sys.stderr)
+    xml_paths = [Path(p) for p in args.xml]
+    for path in xml_paths:
+        if not path.is_file():
+            print(tr("Error: File not found: {pfad}").format(pfad=path), file=sys.stderr)
             sys.exit(2)
-    xml_pfad = xml_pfade[0]
 
     try:
-        daten = parse_mehrere(xml_pfade)
+        data = parse_multiple(xml_paths)
     except ValueError as e:
         print(tr("Error: {e}").format(e=e), file=sys.stderr)
         sys.exit(1)
 
-    ziel = Path(args.out)
-    ziel.parent.mkdir(parents=True, exist_ok=True)
-    ziel.write_text(
-        json.dumps(daten, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    target_path = Path(args.out)
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    target_path.write_text(
+        json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
 
-    quelle = daten["_quelle"]
+    source_meta = data["_quelle"]
     print(tr("Remedy price master file read:"))
-    for q in quelle["dateien"]:
+    for src in source_meta["dateien"]:
         print(tr(
             "  {anzahl_positionen:5}  {datei}  (HMP {hmp_version} / schema {schema_version})"
-        ).format(anzahl_positionen=q['anzahl_positionen'], datei=q['datei'], hmp_version=q['hmp_version'], schema_version=q['schema_version']))
-    print(tr("\n  {anzahl_positionen} item numbers after merging").format(anzahl_positionen=quelle['anzahl_positionen']))
-    for bereich, anzahl in quelle["heilmittelbereiche"].items():
-        print(f"    {anzahl:4}  {bereich}")
-    print(tr("  Validity dates: {liste}").format(liste=', '.join(quelle['gueltigkeitsstaende'])))
-    if daten["_uebersprungen"]:
-        print(tr("  {_uebersprungen} entries without code or description skipped").format(_uebersprungen=daten['_uebersprungen']))
-    if daten["_doppelte_codes"]:
-        print(tr("  Attention: duplicate codes: {liste}").format(liste=', '.join(daten['_doppelte_codes'])))
-    print(tr("\nWritten: {ziel}").format(ziel=ziel))
+        ).format(anzahl_positionen=src['anzahl_positionen'], datei=src['datei'], hmp_version=src['hmp_version'], schema_version=src['schema_version']))
+    print(tr("\n  {anzahl_positionen} item numbers after merging").format(anzahl_positionen=source_meta['anzahl_positionen']))
+    for area, count in source_meta["heilmittelbereiche"].items():
+        print(f"    {count:4}  {area}")
+    print(tr("  Validity dates: {liste}").format(liste=', '.join(source_meta['gueltigkeitsstaende'])))
+    if data["_uebersprungen"]:
+        print(tr("  {_uebersprungen} entries without code or description skipped").format(_uebersprungen=data['_uebersprungen']))
+    if data["_doppelte_codes"]:
+        print(tr("  Attention: duplicate codes: {liste}").format(liste=', '.join(data['_doppelte_codes'])))
+    print(tr("\nWritten: {ziel}").format(ziel=target_path))
     print(tr("Activate in the program via 'Reload code lists' in the prescription form."))
 
 

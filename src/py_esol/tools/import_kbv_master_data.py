@@ -1,30 +1,27 @@
 #!/usr/bin/env python3
-"""
-Import der KBV-Heilmittelstammdateien nach data/.
+"""Import the KBV remedy master files into data/.
 
-Zwei Dateien, zwei Zieldateien:
+Two input files, two target files:
 
-  sdhm  (Heilmittelstammdatei)     -> data/diagnosegruppen.json
-        Die 44 Diagnosegruppen, gegliedert nach den fünf Kapiteln des
-        Heilmittelkatalogs. Das ist die maßgebliche Quelle für den Klartext
-        zum 5. ZHE-Feld.
+  sdhm  (Heilmittelstammdatei)          -> data/diagnosegruppen.json
+        The 44 diagnosis groups organized across the five chapters of the
+        remedy catalog (Heilmittelkatalog). Authoritative source for the plain
+        text of the 5th ZHE field.
 
-  sdhma (Stammdatei Heilmittelanlagen) -> data/verordnungsbedarf.json
-        ICD-10-Codes mit Langfristigem Heilmittelbedarf (Anlage 2) bzw.
-        Besonderem Verordnungsbedarf (Anlage 3), samt zulässigen
-        Diagnosegruppen, Altersgrenzen und KV-Geltungsbereich. Damit lässt
-        sich am DIA-Segment erklären, warum eine Verordnung
-        Verordnungsbesonderheiten trägt.
+  sdhma (Stammdatei Heilmittelanlagen)  -> data/verordnungsbedarf.json
+        ICD-10 codes with long-term remedy need (Anlage 2) or special
+        prescription need (Anlage 3), including permitted diagnosis groups,
+        age limits, and KV applicability. Explains prescription particularities
+        on the DIA segment.
 
-    python tools/import_kbv_stammdaten.py
+    python -m py_esol.tools.import_kbv_master_data
 
-Ohne Argumente werden die neuesten sdhm*/sdhma*-Dateien in quellen/ genommen.
+Without arguments, the newest sdhm*/sdhma* files in sources/ are used.
 
-Zur Zeichenkodierung: die Dateien deklarieren im XML-Prolog ISO-8859-15,
-enthalten tatsächlich aber UTF-8-Bytes. Der Parser liest deshalb "MaÃŸnahmen"
-statt "Maßnahmen". repariere_kodierung() dreht das zurück — nur dann, wenn das
-Ergebnis sauber dekodierbar ist, damit korrekt kodierte Dateien unangetastet
-bleiben.
+Character encoding note: the files declare ISO-8859-15 in the XML prolog, but
+actually contain UTF-8 bytes. Consequently, the parser reads "MaÃŸnahmen"
+instead of "Maßnahmen". ``repair_encoding()`` reverses this — only when the
+result decodes cleanly, leaving properly encoded files untouched.
 """
 
 from __future__ import annotations
@@ -43,118 +40,136 @@ STANDARD_QUELLEN = get_sources_dir()
 ZIEL_DIAGNOSEGRUPPEN = PROJECT_ROOT / "data" / "diagnosegruppen.json"
 ZIEL_VERORDNUNGSBEDARF = PROJECT_ROOT / "data" / "verordnungsbedarf.json"
 
-# Anlagen der Heilmittel-Richtlinie, wie die Stammdatei sie schlüsselt
-_ANLAGE_TEXT = {
+# Annexes of the Heilmittel-Richtlinie as keyed in the master file
+_ANNEX_TEXT = {
     "LHM": "Langfristiger Heilmittelbedarf (Anlage 2)",
     "BVB": "Besonderer Verordnungsbedarf (Anlage 3)",
 }
 
 
-def repariere_kodierung(text: str) -> str:
-    """
-    Dreht doppelt kodierte Umlaute zurück ("MaÃŸnahmen" -> "Maßnahmen").
+def repair_encoding(text: str) -> str:
+    """Reverse double-encoded German umlauts ("MaÃŸnahmen" -> "Maßnahmen").
 
-    Die KBV-Dateien deklarieren ISO-8859-15, liefern aber UTF-8. Der Rückweg
-    ist: die falsch dekodierten Zeichen wieder zu Bytes machen und als UTF-8
-    lesen. Schlägt das fehl, war die Datei richtig kodiert — dann bleibt der
-    Text unverändert.
+    The KBV files declare ISO-8859-15 while delivering UTF-8. Re-encoding the
+    misdecoded string as ISO-8859-15/Latin-1 bytes and decoding as UTF-8
+    recovers the original text. If that fails, the input was already encoded
+    correctly and is returned unchanged.
+
+    Args:
+        text: Input string that may be double-encoded.
+
+    Returns:
+        Repaired string, or the original string if already valid.
     """
     if not text or not any(c in text for c in "ÂÃ"):
         return text
-    for kodierung in ("iso-8859-15", "latin-1"):
+    for encoding_name in ("iso-8859-15", "latin-1"):
         try:
-            return text.encode(kodierung).decode("utf-8")
+            return text.encode(encoding_name).decode("utf-8")
         except (UnicodeEncodeError, UnicodeDecodeError):
             continue
     return text
 
 
-def normalisiere(text: Any) -> str:
-    """Kodierung reparieren, Sonderleerzeichen glätten, Rand trimmen."""
+def normalize_text(text: Any) -> str:
+    """Repair encoding, normalize special whitespace/dashes, and trim edges.
+
+    Args:
+        text: Raw attribute or text value.
+
+    Returns:
+        Cleaned single-line string.
+    """
     if text is None:
         return ""
-    text = repariere_kodierung(str(text))
-    for zeichen, ersatz in ((" ", " "), (" ", " "), (" ", " "),
-                            ("–", "-"), ("—", "-")):
-        text = text.replace(zeichen, ersatz)
+    text = repair_encoding(str(text))
+    for char, replacement in ((" ", " "), (" ", " "), (" ", " "),
+                              ("–", "-"), ("—", "-")):
+        text = text.replace(char, replacement)
     return " ".join(text.split())
 
 
-def _lokal(tag: str) -> str:
-    """'{urn:ehd/001}kapitel' -> 'kapitel' — die Dateien nutzen zwei Namensräume."""
+def _local_name(tag: str) -> str:
+    """Strip XML namespace prefix ('{urn:ehd/001}kapitel' -> 'kapitel')."""
     return tag.split("}")[-1]
 
 
-def _finde_alle(element: ET.Element, name: str) -> List[ET.Element]:
-    """Sucht namensraum-unabhängig im gesamten Teilbaum."""
-    return [e for e in element.iter() if _lokal(e.tag) == name]
+def _find_all(element: ET.Element, name: str) -> List[ET.Element]:
+    """Find all matching elements in the subtree regardless of XML namespace."""
+    return [e for e in element.iter() if _local_name(e.tag) == name]
 
 
-def _kopf(root: ET.Element) -> Dict[str, str]:
-    """Version, Gültigkeitszeitraum und Erstellungsdatum aus dem ehd-Header."""
+def _extract_header(root: ET.Element) -> Dict[str, str]:
+    """Extract version, validity range, and creation date from the ehd header."""
     info: Dict[str, str] = {}
-    for name, schluessel in (("version", "version"),
-                             ("service_tmr", "gueltig"),
-                             ("origination_dttm", "erstellt"),
-                             ("interface.nm", "schnittstelle")):
-        treffer = _finde_alle(root, name)
-        if treffer:
-            info[schluessel] = normalisiere(treffer[0].get("V", ""))
+    for xml_name, key in (("version", "version"),
+                          ("service_tmr", "gueltig"),
+                          ("origination_dttm", "erstellt"),
+                          ("interface.nm", "schnittstelle")):
+        matches = _find_all(root, xml_name)
+        if matches:
+            info[key] = normalize_text(matches[0].get("V", ""))
     return info
 
 
 # ---------------------------------------------------------------------------
-# sdhm — Diagnosegruppen
+# sdhm — Diagnosis groups
 # ---------------------------------------------------------------------------
 
 def parse_sdhm(xml_pfad: Path) -> Dict[str, Any]:
-    """
-    Liest die Heilmittelstammdatei und liefert die Struktur für
-    data/diagnosegruppen.json.
+    """Read the KBV remedy master file (SDHM) and return data for data/diagnosegruppen.json.
+
+    Args:
+        xml_pfad: Path to the SDHM XML file.
+
+    Returns:
+        Dictionary structured for ``diagnosegruppen.json``.
+
+    Raises:
+        ValueError: If XML parsing fails or no ``<kapitel>`` elements are present.
     """
     try:
         root = ET.parse(xml_pfad).getroot()
     except ET.ParseError as e:
         raise ValueError(tr("{name} is not a valid XML file: {e}").format(name=xml_pfad.name, e=e)) from e
 
-    kapitel_elemente = _finde_alle(root, "kapitel")
-    if not kapitel_elemente:
+    chapter_elements = _find_all(root, "kapitel")
+    if not chapter_elements:
         raise ValueError(
             tr(
                 "{name} contains no <kapitel> elements. Is this really the KBV remedy master file (SDHM)?"
             ).format(name=xml_pfad.name)
         )
 
-    gruppen: Dict[str, Dict[str, str]] = {}
-    kapitel_liste: List[Dict[str, Any]] = []
+    groups: Dict[str, Dict[str, str]] = {}
+    chapter_list: List[Dict[str, Any]] = []
 
-    for nummer, kap in enumerate(kapitel_elemente, start=1):
-        kapitel_name = normalisiere(kap.get("V") or kap.get("DN") or "")
-        # Der Kapitelname beginnt mit der römischen Zahl ("I. Maßnahmen der
-        # Physiotherapie"). Die trennen wir ab, damit der Bereichsname allein
-        # in der Anzeige stehen kann.
-        roemisch, _, rest = kapitel_name.partition(". ")
-        bereich = normalisiere(rest) or kapitel_name
+    for number, chapter_el in enumerate(chapter_elements, start=1):
+        chapter_name = normalize_text(chapter_el.get("V") or chapter_el.get("DN") or "")
+        # Chapter names begin with a Roman numeral ("I. Maßnahmen der
+        # Physiotherapie"); split it off so the area name can stand alone.
+        roman, _, rest = chapter_name.partition(". ")
+        area = normalize_text(rest) or chapter_name
 
         codes: List[str] = []
-        for dg in _finde_alle(kap, "diagnosegruppe"):
-            code = normalisiere(dg.get("V"))
-            bezeichnung = normalisiere(dg.get("DN"))
-            if not code or not bezeichnung:
+        for dg_el in _find_all(chapter_el, "diagnosegruppe"):
+            code = normalize_text(dg_el.get("V"))
+            description = normalize_text(dg_el.get("DN"))
+            if not code or not description:
                 continue
-            if code not in gruppen:
-                gruppen[code] = {
-                    "bezeichnung": bezeichnung,
-                    "bereich": bereich,
-                    "kapitel": roemisch if roemisch != kapitel_name else "",
-                    "kapitel_nummer": str(nummer),
+            if code not in groups:
+                groups[code] = {
+                    "bezeichnung": description,
+                    "bereich": area,
+                    "kapitel": roman if roman != chapter_name else "",
+                    "kapitel_nummer": str(number),
                 }
                 codes.append(code)
 
-        kapitel_liste.append({
-            "nummer": str(nummer),
-            "kapitel": roemisch if roemisch != kapitel_name else "",
-            "bereich": bereich,
+        chapter_list.append({
+            "nummer": str(number),
+            "kapitel": roman if roman != chapter_name else "",
+            "bereich": area,
             "diagnosegruppen": codes,
         })
 
@@ -175,113 +190,120 @@ def parse_sdhm(xml_pfad: Path) -> Dict[str, Any]:
         ],
         "_quelle": {
             "datei": xml_pfad.name,
-            **_kopf(root),
-            "anzahl_diagnosegruppen": len(gruppen),
-            "anzahl_kapitel": len(kapitel_liste),
+            **_extract_header(root),
+            "anzahl_diagnosegruppen": len(groups),
+            "anzahl_kapitel": len(chapter_list),
         },
-        "kapitel": kapitel_liste,
-        "diagnosegruppen": dict(sorted(gruppen.items())),
+        "kapitel": chapter_list,
+        "diagnosegruppen": dict(sorted(groups.items())),
     }
 
 
 # ---------------------------------------------------------------------------
-# sdhma — Verordnungsbedarf je ICD-Code
+# sdhma — Prescription requirements per ICD code
 # ---------------------------------------------------------------------------
 
-def _altersgrenze(element: ET.Element) -> str:
-    """'<untere_altersgrenze V="18" U="a"/>' -> '18 Jahre'."""
-    wert = normalisiere(element.get("V"))
-    if not wert:
+def _format_age_limit(element: ET.Element) -> str:
+    """Format '<untere_altersgrenze V="18" U="a"/>' as '18 Jahre'."""
+    value = normalize_text(element.get("V"))
+    if not value:
         return ""
-    einheit = normalisiere(element.get("U"))
-    text = {"a": "Jahre", "mo": "Monate", "d": "Tage", "wk": "Wochen"}.get(einheit, einheit)
-    return f"{wert} {text}".strip()
+    unit = normalize_text(element.get("U"))
+    unit_text = {"a": "Jahre", "mo": "Monate", "d": "Tage", "wk": "Wochen"}.get(unit, unit)
+    return f"{value} {unit_text}".strip()
 
 
 def parse_sdhma(xml_pfad: Path) -> Dict[str, Any]:
-    """
-    Liest die Stammdatei Heilmittelanlagen und liefert die Struktur für
-    data/verordnungsbedarf.json: ICD-Code -> Liste von Einträgen.
+    """Read the KBV master file for remedy annexes (SDHMA) for data/verordnungsbedarf.json.
 
-    Ein ICD-Code kann mehrfach vorkommen (verschiedene Anlagen, verschiedene
-    KV-Bereiche), deshalb ist der Wert immer eine Liste.
+    An ICD code may appear multiple times (different annexes, different KV
+    regions), so each mapped value is a list of entries.
+
+    Args:
+        xml_pfad: Path to the SDHMA XML file.
+
+    Returns:
+        Dictionary structured for ``verordnungsbedarf.json``.
+
+    Raises:
+        ValueError: If XML parsing fails or no ``<verordnungsbedarf>`` elements exist.
     """
     try:
         root = ET.parse(xml_pfad).getroot()
     except ET.ParseError as e:
         raise ValueError(tr("{name} is not a valid XML file: {e}").format(name=xml_pfad.name, e=e)) from e
 
-    bedarfe = _finde_alle(root, "verordnungsbedarf")
-    if not bedarfe:
+    requirements = _find_all(root, "verordnungsbedarf")
+    if not requirements:
         raise ValueError(
             tr(
                 "{name} contains no <verordnungsbedarf> elements. Is this really the KBV master file for remedy annexes (SDHMA)?"
             ).format(name=xml_pfad.name)
         )
 
-    nach_icd: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
-    anlagen: Counter = Counter()
-    bereiche: Counter = Counter()
-    ohne_icd = 0
+    by_icd: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+    annex_counts: Counter = Counter()
+    area_counts: Counter = Counter()
+    without_icd = 0
 
-    for bedarf in bedarfe:
-        icds = [normalisiere(e.get("V")) for e in _finde_alle(bedarf, "icd_code")]
+    for req_el in requirements:
+        icds = [normalize_text(e.get("V")) for e in _find_all(req_el, "icd_code")]
         icds = [i for i in icds if i]
         if not icds:
-            ohne_icd += 1
+            without_icd += 1
             continue
 
-        kv = sorted({normalisiere(e.get("V")) for e in _finde_alle(bedarf, "geltungsbereich_kv")} - {""})
+        kv_regions = sorted({normalize_text(e.get("V")) for e in _find_all(req_el, "geltungsbereich_kv")} - {""})
 
-        for hm in _finde_alle(bedarf, "heilmittel"):
-            anlage_el = _finde_alle(hm, "anlage_heilmittelvereinbarung")
-            anlage = normalisiere(anlage_el[0].get("V")) if anlage_el else ""
-            hinweis_el = _finde_alle(hm, "hinweistext")
-            hinweis = normalisiere(hinweis_el[0].get("V")) if hinweis_el else ""
+        for hm_el in _find_all(req_el, "heilmittel"):
+            annex_el = _find_all(hm_el, "anlage_heilmittelvereinbarung")
+            annex = normalize_text(annex_el[0].get("V")) if annex_el else ""
+            note_el = _find_all(hm_el, "hinweistext")
+            note = normalize_text(note_el[0].get("V")) if note_el else ""
 
-            kapitel: List[Dict[str, Any]] = []
-            for kap in _finde_alle(hm, "kapitel"):
-                bereich = normalisiere(kap.get("DN"))
-                gruppen = sorted({
-                    normalisiere(dg.get("V"))
-                    for dg in _finde_alle(kap, "diagnosegruppe")
+            chapters: List[Dict[str, Any]] = []
+            for kap_el in _find_all(hm_el, "kapitel"):
+                area = normalize_text(kap_el.get("DN"))
+                groups = sorted({
+                    normalize_text(dg.get("V"))
+                    for dg in _find_all(kap_el, "diagnosegruppe")
                 } - {""})
-                if bereich or gruppen:
-                    kapitel.append({
-                        "kapitel": normalisiere(kap.get("V")),
-                        "bereich": bereich,
-                        "diagnosegruppen": gruppen,
+                if area or groups:
+                    chapters.append({
+                        "kapitel": normalize_text(kap_el.get("V")),
+                        "bereich": area,
+                        "diagnosegruppen": groups,
                     })
-                    if bereich:
-                        bereiche[bereich] += 1
+                    if area:
+                        area_counts[area] += 1
 
-            eintrag: Dict[str, Any] = {"anlage": anlage, "anlage_text": _ANLAGE_TEXT.get(anlage, "")}
-            if hinweis:
-                eintrag["hinweis"] = hinweis
-            if kapitel:
-                eintrag["kapitel"] = kapitel
-            if kv:
-                eintrag["geltungsbereich_kv"] = kv
-            for name, schluessel in (("untere_altersgrenze", "alter_ab"),
-                                     ("obere_altersgrenze", "alter_bis"),
-                                     ("zeitraum_akutereignis", "zeitraum_akutereignis")):
-                treffer = _finde_alle(hm, name)
-                if treffer:
-                    wert = _altersgrenze(treffer[0])
-                    if wert:
-                        eintrag[schluessel] = wert
-            sekundaer = sorted({
-                normalisiere(e.get("V")) for e in _finde_alle(hm, "sekundaercode")
+            entry: Dict[str, Any] = {"anlage": annex, "anlage_text": _ANNEX_TEXT.get(annex, "")}
+            if note:
+                entry["hinweis"] = note
+            if chapters:
+                entry["kapitel"] = chapters
+            if kv_regions:
+                entry["geltungsbereich_kv"] = kv_regions
+            for xml_name, key in (("untere_altersgrenze", "alter_ab"),
+                                  ("obere_altersgrenze", "alter_bis"),
+                                  ("zeitraum_akutereignis", "zeitraum_akutereignis")):
+                matches = _find_all(hm_el, xml_name)
+                if matches:
+                    val = _format_age_limit(matches[0])
+                    if val:
+                        entry[key] = val
+            secondary = sorted({
+                normalize_text(e.get("V")) for e in _find_all(hm_el, "sekundaercode")
             } - {""})
-            if sekundaer:
-                eintrag["sekundaercode"] = sekundaer
+            if secondary:
+                entry["sekundaercode"] = secondary
 
-            if anlage:
-                anlagen[anlage] += 1
+            if annex:
+                annex_counts[annex] += 1
             for icd in icds:
-                # Denselben Eintrag nicht zweimal am gleichen ICD ablegen
-                if eintrag not in nach_icd[icd]:
-                    nach_icd[icd].append(eintrag)
+                # Avoid storing duplicate entries on the same ICD code
+                if entry not in by_icd[icd]:
+                    by_icd[icd].append(entry)
 
     return {
         "_hinweis": [
@@ -303,32 +325,33 @@ def parse_sdhma(xml_pfad: Path) -> Dict[str, Any]:
         ],
         "_quelle": {
             "datei": xml_pfad.name,
-            **_kopf(root),
-            "anzahl_icd": len(nach_icd),
-            "anzahl_verordnungsbedarfe": len(bedarfe),
-            "ohne_icd_code": ohne_icd,
-            "anlagen": {f"{k} — {_ANLAGE_TEXT.get(k, k)}": v for k, v in sorted(anlagen.items())},
-            "heilmittelbereiche": dict(sorted(bereiche.items())),
+            **_extract_header(root),
+            "anzahl_icd": len(by_icd),
+            "anzahl_verordnungsbedarfe": len(requirements),
+            "ohne_icd_code": without_icd,
+            "anlagen": {f"{k} — {_ANNEX_TEXT.get(k, k)}": v for k, v in sorted(annex_counts.items())},
+            "heilmittelbereiche": dict(sorted(area_counts.items())),
         },
-        "icd": {k: v for k, v in sorted(nach_icd.items())},
+        "icd": {k: v for k, v in sorted(by_icd.items())},
     }
 
 
 # ---------------------------------------------------------------------------
 
-def _neueste(quellen: Path, praefix: str, ausschluss: str = "") -> Optional[Path]:
+def _latest_file(sources_dir: Path, prefix: str, exclude_prefix: str = "") -> Optional[Path]:
+    """Return the newest XML file matching *prefix* while optionally excluding *exclude_prefix*.
+
+    For example, ``sdhm`` would also match ``sdhma`` unless excluded.
     """
-    Neueste Datei mit dem Präfix. 'sdhm' würde auch 'sdhma' treffen, deshalb
-    lässt sich ein Ausschluss-Präfix angeben.
-    """
-    treffer = [
-        p for p in sorted(quellen.glob(f"{praefix}*.xml"))
-        if not (ausschluss and p.name.lower().startswith(ausschluss))
+    matches = [
+        p for p in sorted(sources_dir.glob(f"{prefix}*.xml"))
+        if not (exclude_prefix and p.name.lower().startswith(exclude_prefix))
     ]
-    return treffer[-1] if treffer else None
+    return matches[-1] if matches else None
 
 
 def main() -> None:
+    """CLI entrypoint for importing KBV master XML files into JSON."""
     if sys.stdout and hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
@@ -338,57 +361,57 @@ def main() -> None:
         ),
     )
     add_lang_argument(parser)
-    parser.add_argument("--quellen", "-q", default=str(STANDARD_QUELLEN),
+    parser.add_argument("--sources", "-s", default=str(STANDARD_QUELLEN),
                         help=tr("Directory with the XML files (default: {name}/)").format(name=STANDARD_QUELLEN.name))
     parser.add_argument("--sdhm", help=tr("Path to the remedy master file (overrides the search)"))
     parser.add_argument("--sdhma", help=tr("Path to the master file for remedy annexes"))
     args = parser.parse_args()
 
-    quellen = Path(args.quellen)
-    sdhm = Path(args.sdhm) if args.sdhm else _neueste(quellen, "sdhm", ausschluss="sdhma")
-    sdhma = Path(args.sdhma) if args.sdhma else _neueste(quellen, "sdhma")
+    sources_dir = Path(args.sources)
+    sdhm_path = Path(args.sdhm) if args.sdhm else _latest_file(sources_dir, "sdhm", exclude_prefix="sdhma")
+    sdhma_path = Path(args.sdhma) if args.sdhma else _latest_file(sources_dir, "sdhma")
 
-    if not sdhm and not sdhma:
-        print(tr("Error: no sdhm*/sdhma* XML found in {quellen}.").format(quellen=quellen), file=sys.stderr)
+    if not sdhm_path and not sdhma_path:
+        print(tr("Error: no sdhm*/sdhma* XML found in {quellen}.").format(quellen=sources_dir), file=sys.stderr)
         sys.exit(2)
 
-    geschrieben = 0
-    for pfad, parser_fn, ziel, was in (
-        (sdhm, parse_sdhm, ZIEL_DIAGNOSEGRUPPEN, "Diagnosegruppen"),
-        (sdhma, parse_sdhma, ZIEL_VERORDNUNGSBEDARF, "Verordnungsbedarf"),
+    written_count = 0
+    for source_path, parser_fn, target_path, label in (
+        (sdhm_path, parse_sdhm, ZIEL_DIAGNOSEGRUPPEN, "Diagnosegruppen"),
+        (sdhma_path, parse_sdhma, ZIEL_VERORDNUNGSBEDARF, "Verordnungsbedarf"),
     ):
-        if not pfad:
-            print(tr("Skipped: no source file for {was}.").format(was=was))
+        if not source_path:
+            print(tr("Skipped: no source file for {was}.").format(was=label))
             continue
-        if not pfad.is_file():
-            print(tr("Error: File not found: {pfad}").format(pfad=pfad), file=sys.stderr)
+        if not source_path.is_file():
+            print(tr("Error: File not found: {pfad}").format(pfad=source_path), file=sys.stderr)
             sys.exit(2)
         try:
-            daten = parser_fn(pfad)
+            data = parser_fn(source_path)
         except ValueError as e:
             print(tr("Error: {e}").format(e=e), file=sys.stderr)
             sys.exit(1)
 
-        ziel.parent.mkdir(parents=True, exist_ok=True)
-        ziel.write_text(json.dumps(daten, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        geschrieben += 1
+        target_path.parent.mkdir(parents=True, exist_ok=True)
+        target_path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        written_count += 1
 
-        q = daten["_quelle"]
-        print(tr("{was} read: {datei}").format(was=was, datei=q['datei']))
-        print(tr("  Interface {schnittstelle} version {version}, valid {gueltig}").format(schnittstelle=q.get('schnittstelle', '?'), version=q.get('version', '?'), gueltig=q.get('gueltig', '?')))
-        if was == "Diagnosegruppen":
-            print(tr("  {anzahl_diagnosegruppen} diagnosis groups in {anzahl_kapitel} chapters").format(anzahl_diagnosegruppen=q['anzahl_diagnosegruppen'], anzahl_kapitel=q['anzahl_kapitel']))
-            for kap in daten["kapitel"]:
-                print(f"    {len(kap['diagnosegruppen']):4}  {kap['kapitel']}. {kap['bereich']}")
+        meta = data["_quelle"]
+        print(tr("{was} read: {datei}").format(was=label, datei=meta['datei']))
+        print(tr("  Interface {schnittstelle} version {version}, valid {gueltig}").format(schnittstelle=meta.get('schnittstelle', '?'), version=meta.get('version', '?'), gueltig=meta.get('gueltig', '?')))
+        if label == "Diagnosegruppen":
+            print(tr("  {anzahl_diagnosegruppen} diagnosis groups in {anzahl_kapitel} chapters").format(anzahl_diagnosegruppen=meta['anzahl_diagnosegruppen'], anzahl_kapitel=meta['anzahl_kapitel']))
+            for chap in data["kapitel"]:
+                print(f"    {len(chap['diagnosegruppen']):4}  {chap['kapitel']}. {chap['bereich']}")
         else:
-            print(tr("  {anzahl_icd} ICD codes from {anzahl_verordnungsbedarfe} prescription requirements").format(anzahl_icd=q['anzahl_icd'], anzahl_verordnungsbedarfe=q['anzahl_verordnungsbedarfe']))
-            for anlage, anzahl in q["anlagen"].items():
-                print(f"    {anzahl:4}  {anlage}")
-            if q["ohne_icd_code"]:
-                print(tr("    {ohne_icd_code:4}  entries without ICD code skipped").format(ohne_icd_code=q['ohne_icd_code']))
-        print(tr("  Written: {ziel}\n").format(ziel=ziel))
+            print(tr("  {anzahl_icd} ICD codes from {anzahl_verordnungsbedarfe} prescription requirements").format(anzahl_icd=meta['anzahl_icd'], anzahl_verordnungsbedarfe=meta['anzahl_verordnungsbedarfe']))
+            for annex, count in meta["anlagen"].items():
+                print(f"    {count:4}  {annex}")
+            if meta["ohne_icd_code"]:
+                print(tr("    {ohne_icd_code:4}  entries without ICD code skipped").format(ohne_icd_code=meta['ohne_icd_code']))
+        print(tr("  Written: {ziel}\n").format(ziel=target_path))
 
-    if geschrieben:
+    if written_count:
         print(tr("Activate in the program via 'Reload code lists' in the prescription form."))
 
 

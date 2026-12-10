@@ -11,7 +11,7 @@ from py_esol.i18n import tr
 class CrossMessageRule(RuleInterface):
     """Rule 1.3.15 — Cross-message consistency validation."""
 
-    def get_stufe(self) -> int:
+    def get_level(self) -> int:
         return 3
 
     def validate(self, context: Any) -> List[Any]:
@@ -37,20 +37,20 @@ class CrossMessageRule(RuleInterface):
             slga_ik_kk = ContentHelper.get_field(slga_fkt, 4)
             slga_ik_rs = ContentHelper.get_field(slga_fkt, 2)
 
-            slga_sammel_nr = (
+            slga_collective_nr = (
                 ContentHelper.get_field(slga_rec, 0, 0) if slga_rec else None
             )
-            slga_einzel_nr = (
+            slga_single_nr = (
                 ContentHelper.get_field(slga_rec, 0, 1) if slga_rec else None
             )
-            slga_datum = (
+            slga_date = (
                 ContentHelper.get_field(slga_rec, 1) if slga_rec else None
             )
-            slga_art = (
+            slga_kind = (
                 ContentHelper.get_field(slga_rec, 2) if slga_rec else None
             )
 
-            all_belegnummern = {}
+            all_record_numbers = {}
 
             for slla in slla_list:
                 slla_fkt = self._find_segment_in_message(slla, "FKT")
@@ -85,16 +85,16 @@ class CrossMessageRule(RuleInterface):
 
                 if slla_rec and slga_rec:
                     rec_index = self._find_segment_global_index(slla, "REC")
-                    slla_sammel_nr = ContentHelper.get_field(slla_rec, 0, 0)
-                    slla_einzel_nr = ContentHelper.get_field(slla_rec, 0, 1)
-                    slla_datum = ContentHelper.get_field(slla_rec, 1)
-                    slla_art = ContentHelper.get_field(slla_rec, 2)
+                    slla_collective_nr = ContentHelper.get_field(slla_rec, 0, 0)
+                    slla_single_nr = ContentHelper.get_field(slla_rec, 0, 1)
+                    slla_date = ContentHelper.get_field(slla_rec, 1)
+                    slla_kind = ContentHelper.get_field(slla_rec, 2)
 
                     if (
-                        slla_sammel_nr != slga_sammel_nr
-                        or slla_einzel_nr != slga_einzel_nr
-                        or slla_datum != slga_datum
-                        or slla_art != slga_art
+                        slla_collective_nr != slga_collective_nr
+                        or slla_single_nr != slga_single_nr
+                        or slla_date != slga_date
+                        or slla_kind != slga_kind
                     ):
                         errors.append(
                             ValidationError.error(
@@ -108,23 +108,23 @@ class CrossMessageRule(RuleInterface):
 
                 inv_blocks = ContentHelper.extract_inv_blocks(slla)
                 for block_idx, block in enumerate(inv_blocks):
-                    beleg_nr = ContentHelper.get_field(block[0], 3)
-                    if beleg_nr:
+                    record_nr = ContentHelper.get_field(block[0], 3)
+                    if record_nr:
                         inv_seg_index = self._find_global_index(slla, block[0])
-                        if beleg_nr in all_belegnummern:
+                        if record_nr in all_record_numbers:
                             errors.append(
                                 ValidationError.error(
                                     3,
                                     "1.3.15.4",
                                     tr(
                                         "INV: Record number \"{beleg_nr}\" is not unique within the overall invoice (first at position {v2})."
-                                    ).format(beleg_nr=beleg_nr, v2=all_belegnummern[beleg_nr]),
+                                    ).format(beleg_nr=record_nr, v2=all_record_numbers[record_nr]),
                                     "INV",
                                     inv_seg_index,
                                 )
                             )
                         else:
-                            all_belegnummern[beleg_nr] = inv_seg_index
+                            all_record_numbers[record_nr] = inv_seg_index
 
         return errors
 

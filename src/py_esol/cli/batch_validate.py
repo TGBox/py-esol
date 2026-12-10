@@ -10,7 +10,7 @@ from py_esol.i18n import add_lang_argument, tr
 
 
 def collect_files(directory: Path) -> List[Path]:
-    """Rekursives Sammeln aller Dateien ohne Dateiendung."""
+    """Recursively collect all files without a file extension."""
     return sorted(p for p in directory.rglob("*") if p.is_file() and p.suffix == "")
 
 
@@ -27,10 +27,10 @@ def main() -> None:
         help=tr("Directory to scan (default: data_batch)"),
     )
     parser.add_argument(
-        "--stufe",
+        "--level",
         type=int,
         default=4,
-        help=tr("Pass --stufe=N to the validation (default: 4)"),
+        help=tr("Pass --level=N to the validation (default: 4)"),
     )
     parser.add_argument(
         "--report",
@@ -68,14 +68,14 @@ def main() -> None:
         tr("ESOL batch validation report"),
         tr("Created: {v2}").format(v2=datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')),
         tr("Directory: {dir_path}").format(dir_path=dir_path),
-        tr("Check level: {stufe}").format(stufe=args.stufe),
+        tr("Check level: {stufe}").format(stufe=args.level),
         "=" * 70,
         "",
     ]
 
     validator = EsolValidator()
     validator.register_default_rules()
-    validator.set_max_stufe(args.stufe)
+    validator.set_max_level(args.level)
 
     valid_count = 0
     invalid_count = 0
@@ -96,7 +96,7 @@ def main() -> None:
 
         try:
             res = validator.validate(str(file_path))
-        except Exception as exc:  # eine defekte Datei darf den Lauf nicht abbrechen
+        except Exception as exc:  # A corrupt file must not abort the batch run
             print(tr("CHECK ERROR"))
             report.extend(
                 [

@@ -9,12 +9,12 @@ from py_esol.i18n import tr
 
 
 class GesContentRule(RuleInterface):
-    """Rule 1.3.13 — GES segment content validation (SLGA Rechnungssummen)."""
+    """Rule 1.3.13 — GES segment content validation (SLGA invoice totals)."""
 
-    # Schlüssel Summenstatus, Anlage 3 Abschnitt 8.1.6
+    # Total status key, Annex 3 section 8.1.6
     VALID_SUMMENSTATUS = {"00", "11", "31", "51", "99"}
 
-    def get_stufe(self) -> int:
+    def get_level(self) -> int:
         return 3
 
     def validate(self, context: Any) -> List[Any]:
@@ -110,9 +110,8 @@ class GesContentRule(RuleInterface):
                 seg_index = ges["index"]
 
                 if vk == "03":
-                    # Regel 1.3.13.5: Bei VK 03 muss der Gesamtbruttobetrag
-                    # 0,00 sein. Die Kassen weisen sonst die ganze Lieferung
-                    # ab (Fehlercode 30209, so geschehen am 05.10.2026).
+                    # Rule 1.3.13.5: With VK 03, the gross total must be 0.00;
+                    # otherwise insurers reject the entire submission (error code 30209).
                     if abs(ges["brutto"]) > 0.005:
                         errors.append(
                             ValidationError.error(
@@ -126,90 +125,90 @@ class GesContentRule(RuleInterface):
                             )
                         )
                     if ges["zuzahlung"] is not None:
-                        expected_rechnung = ContentHelper.round_commercial(
+                        expected_invoice = ContentHelper.round_commercial(
                             ges["zuzahlung"]
                         )
-                        actual_rechnung = ContentHelper.round_commercial(
+                        actual_invoice = ContentHelper.round_commercial(
                             ges["rechnungsbetrag"]
                         )
-                        if abs(actual_rechnung - expected_rechnung) > 0.005:
+                        if abs(actual_invoice - expected_invoice) > 0.005:
                             errors.append(
                                 ValidationError.error(
                                     3,
                                     "1.3.13.4",
                                     tr(
                                         "GES (status {status}): With VK 03 the total invoice amount must equal the total co-payment. Invoice amount: {v2}, co-payment: {v3}."
-                                    ).format(status=ges['status'], v2=ContentHelper.format_decimal(actual_rechnung), v3=ContentHelper.format_decimal(expected_rechnung)),
+                                    ).format(status=ges['status'], v2=ContentHelper.format_decimal(actual_invoice), v3=ContentHelper.format_decimal(expected_invoice)),
                                     "GES",
                                     seg_index,
                                 )
                             )
                 else:
-                    zuzahlung = ges["zuzahlung"] or 0.0
-                    expected_rechnung = ContentHelper.round_commercial(
-                        ges["brutto"] - zuzahlung
+                    copay = ges["zuzahlung"] or 0.0
+                    expected_invoice = ContentHelper.round_commercial(
+                        ges["brutto"] - copay
                     )
-                    actual_rechnung = ContentHelper.round_commercial(
+                    actual_invoice = ContentHelper.round_commercial(
                         ges["rechnungsbetrag"]
                     )
 
-                    if abs(actual_rechnung - expected_rechnung) > 0.005:
+                    if abs(actual_invoice - expected_invoice) > 0.005:
                         errors.append(
                             ValidationError.error(
                                 3,
                                 "1.3.13.3",
                                 tr(
                                     "GES (status {status}): Total invoice amount {v2} ≠ gross {v3} - co-payment {v4} = {v5}."
-                                ).format(status=ges['status'], v2=ContentHelper.format_decimal(actual_rechnung), v3=ContentHelper.format_decimal(ges['brutto']), v4=ContentHelper.format_decimal(zuzahlung), v5=ContentHelper.format_decimal(expected_rechnung)),
+                                ).format(status=ges['status'], v2=ContentHelper.format_decimal(actual_invoice), v3=ContentHelper.format_decimal(ges['brutto']), v4=ContentHelper.format_decimal(copay), v5=ContentHelper.format_decimal(expected_invoice)),
                                 "GES",
                                 seg_index,
                             )
                         )
 
             if len(ges_data) >= 2 and ges_data[0]["status"] == "00":
-                sum_rechnung = sum(
+                sum_invoice = sum(
                     g["rechnungsbetrag"] for g in ges_data[1:]
                 )
-                sum_brutto = sum(g["brutto"] for g in ges_data[1:])
-                sum_zuzahlung = sum(
+                sum_gross = sum(g["brutto"] for g in ges_data[1:])
+                sum_copay = sum(
                     g["zuzahlung"] or 0.0 for g in ges_data[1:]
                 )
 
-                sum_rechnung = ContentHelper.round_commercial(sum_rechnung)
-                sum_brutto = ContentHelper.round_commercial(sum_brutto)
-                sum_zuzahlung = ContentHelper.round_commercial(sum_zuzahlung)
+                sum_invoice = ContentHelper.round_commercial(sum_invoice)
+                sum_gross = ContentHelper.round_commercial(sum_gross)
+                sum_copay = ContentHelper.round_commercial(sum_copay)
 
                 ges00 = ges_data[0]
 
-                if abs(ges00["rechnungsbetrag"] - sum_rechnung) > 0.005:
+                if abs(ges00["rechnungsbetrag"] - sum_invoice) > 0.005:
                     errors.append(
                         ValidationError.error(
                             3,
                             "1.3.13.1",
-                            tr("GES(00): Total invoice amount {v2} ≠ sum of the status lines {v3}.").format(v2=ContentHelper.format_decimal(ges00['rechnungsbetrag']), v3=ContentHelper.format_decimal(sum_rechnung)),
+                            tr("GES(00): Total invoice amount {v2} ≠ sum of the status lines {v3}.").format(v2=ContentHelper.format_decimal(ges00['rechnungsbetrag']), v3=ContentHelper.format_decimal(sum_invoice)),
                             "GES",
                             ges00["index"],
                         )
                     )
 
-                if abs(ges00["brutto"] - sum_brutto) > 0.005:
+                if abs(ges00["brutto"] - sum_gross) > 0.005:
                     errors.append(
                         ValidationError.error(
                             3,
                             "1.3.13.1",
-                            tr("GES(00): Gross total {v2} ≠ sum of the status lines {v3}.").format(v2=ContentHelper.format_decimal(ges00['brutto']), v3=ContentHelper.format_decimal(sum_brutto)),
+                            tr("GES(00): Gross total {v2} ≠ sum of the status lines {v3}.").format(v2=ContentHelper.format_decimal(ges00['brutto']), v3=ContentHelper.format_decimal(sum_gross)),
                             "GES",
                             ges00["index"],
                         )
                     )
 
                 if ges00["zuzahlung"] is not None:
-                    if abs(ges00["zuzahlung"] - sum_zuzahlung) > 0.005:
+                    if abs(ges00["zuzahlung"] - sum_copay) > 0.005:
                         errors.append(
                             ValidationError.error(
                                 3,
                                 "1.3.13.1",
-                                tr("GES(00): Total co-payment {v2} ≠ sum of the status lines {v3}.").format(v2=ContentHelper.format_decimal(ges00['zuzahlung']), v3=ContentHelper.format_decimal(sum_zuzahlung)),
+                                tr("GES(00): Total co-payment {v2} ≠ sum of the status lines {v3}.").format(v2=ContentHelper.format_decimal(ges00['zuzahlung']), v3=ContentHelper.format_decimal(sum_copay)),
                                 "GES",
                                 ges00["index"],
                             )
@@ -246,124 +245,113 @@ class GesContentRule(RuleInterface):
         if not slla_messages:
             return
 
-        brutto_by_status = {}
-        zuzahlung_by_status = {}
-        total_brutto = 0.0
-        total_zuzahlung = 0.0
+        gross_by_status = {}
+        copay_by_status = {}
+        total_gross = 0.0
+        total_copay = 0.0
 
         for slla_msg in slla_messages:
             inv_blocks = ContentHelper.extract_inv_blocks(slla_msg)
 
             for block in inv_blocks:
-                # Summenstatus nach Anlage 3, 8.1.6: es zählt allein die erste
-                # Ziffer des Versichertenstatus. Vorher standen hier die ersten
-                # zwei Stellen — daraus wurde "10", "30", "50", also Werte, die
-                # der Schlüssel nicht kennt. Kein GES-Status stimmte damit je
-                # überein, und der Abgleich je Status lief ins Leere.
-                vers_status = ContentHelper.get_field(block[0], 1)
-                status_key = ContentHelper.summenstatus(vers_status)
+                # Total status per Annex 3, 8.1.6: only the first digit of the
+                # insured status counts (e.g., "10", "30", "50" are not valid
+                # total status keys).
+                insured_status = ContentHelper.get_field(block[0], 1)
+                status_key = ContentHelper.summenstatus(insured_status)
 
                 for seg in block:
                     if seg.get("tag") == "BES":
-                        brutto = (
+                        gross = (
                             ContentHelper.parse_decimal(
                                 ContentHelper.get_field(seg, 0)
                             )
                             or 0.0
                         )
-                        zuzahlung = (
+                        copay = (
                             ContentHelper.parse_decimal(
                                 ContentHelper.get_field(seg, 1)
                             )
                             or 0.0
                         )
 
-                        brutto_by_status[status_key] = (
-                            brutto_by_status.get(status_key, 0.0) + brutto
+                        gross_by_status[status_key] = (
+                            gross_by_status.get(status_key, 0.0) + gross
                         )
-                        zuzahlung_by_status[status_key] = (
-                            zuzahlung_by_status.get(status_key, 0.0) + zuzahlung
+                        copay_by_status[status_key] = (
+                            copay_by_status.get(status_key, 0.0) + copay
                         )
-                        total_brutto += brutto
-                        total_zuzahlung += zuzahlung
+                        total_gross += gross
+                        total_copay += copay
 
                     if seg.get("tag") == "GZF" and vk == "03":
-                        gzf_ges = (
+                        gzf_total = (
                             ContentHelper.parse_decimal(
                                 ContentHelper.get_field(seg, 0)
                             )
                             or 0.0
                         )
-                        zuzahlung_by_status[status_key] = (
-                            zuzahlung_by_status.get(status_key, 0.0) + gzf_ges
+                        copay_by_status[status_key] = (
+                            copay_by_status.get(status_key, 0.0) + gzf_total
                         )
-                        total_zuzahlung += gzf_ges
+                        total_copay += gzf_total
 
         if ges_data and ges_data[0]["status"] == "00":
             ges00 = ges_data[0]
 
-            # Bei VK 03 tragen die Belege GZF statt BES. Es gibt dort also
-            # keine Belegbruttosummen, gegen die sich der Gesamtbruttobetrag
-            # abgleichen ließe.
+            # Under VK 03, records carry GZF instead of BES, so there are no
+            # record gross totals to cross-check against the overall gross total.
             if vk != "03":
-                rounded_total_brutto = ContentHelper.round_commercial(
-                    total_brutto
+                rounded_total_gross = ContentHelper.round_commercial(
+                    total_gross
                 )
-                if abs(ges00["brutto"] - rounded_total_brutto) > 0.01:
+                if abs(ges00["brutto"] - rounded_total_gross) > 0.01:
                     errors.append(
                         ValidationError.error(
                             3,
                             "1.3.13.6",
                             tr(
                                 "GES(00): Gross total {v2} does not match the sum of all SLLA.BES gross amounts {v3}."
-                            ).format(v2=ContentHelper.format_decimal(ges00['brutto']), v3=ContentHelper.format_decimal(rounded_total_brutto)),
+                            ).format(v2=ContentHelper.format_decimal(ges00['brutto']), v3=ContentHelper.format_decimal(rounded_total_gross)),
                             "GES",
                             ges00["index"],
                         )
                     )
 
-            if ges00["zuzahlung"] is not None and total_zuzahlung > 0:
-                rounded_total_zuz = ContentHelper.round_commercial(
-                    total_zuzahlung
+            if ges00["zuzahlung"] is not None and total_copay > 0:
+                rounded_total_copay = ContentHelper.round_commercial(
+                    total_copay
                 )
-                if abs(ges00["zuzahlung"] - rounded_total_zuz) > 0.01:
+                if abs(ges00["zuzahlung"] - rounded_total_copay) > 0.01:
                     errors.append(
                         ValidationError.error(
                             3,
                             "1.3.13.6",
                             tr(
                                 "GES(00): Total co-payment {v2} does not match the sum of all SLLA co-payments {v3}."
-                            ).format(v2=ContentHelper.format_decimal(ges00['zuzahlung']), v3=ContentHelper.format_decimal(rounded_total_zuz)),
+                            ).format(v2=ContentHelper.format_decimal(ges00['zuzahlung']), v3=ContentHelper.format_decimal(rounded_total_copay)),
                             "GES",
                             ges00["index"],
                         )
                     )
 
-        self._pruefe_je_status(ges_data, brutto_by_status, vk, errors)
+        self._check_by_status(ges_data, gross_by_status, vk, errors)
 
-    def _pruefe_je_status(
+    def _check_by_status(
         self,
         ges_data: List[Dict[str, Any]],
-        brutto_by_status: Dict[str, float],
+        gross_by_status: Dict[str, float],
         vk: Optional[str],
         errors: List[Any],
     ) -> None:
-        """
-        Regel 1.3.13.7 — jede GES-Statuszeile gegen die Belege dieses Status.
+        """Rule 1.3.13.7 — validate each GES status line against its records.
 
-        Anlage 1, Abschnitt 5.5.2 zum GES-Segment: "Die Betragssumme des
-        Versichertenstatus (SLGA) entspricht den Summen der Abrechnungsfälle
-        (SLLA), die diesen Status beinhalten." Welcher Summenstatus zu einem
-        Versichertenstatus gehört, sagt Anlage 3, 8.1.6.
+        Per TA1 section 5.5.2 (GES segment), the amount total for each insured
+        status in SLGA must match the sum of the SLLA billing cases with that
+        status (mapped via Annex 3, 8.1.6).
 
-        Bisher wurde nur die Zeile mit Summenstatus 00 gegen die Gesamtsumme
-        gestellt. Damit fiel eine Datei nicht auf, in der die Beträge in der
-        Summe stimmen, aber in der falschen Statuszeile stehen — genau der
-        Fehler, den das Erzeugen einer Korrekturrechnung produziert hat.
-
-        Bei Verarbeitungskennzeichen 03 wird nicht geprüft: dort tragen die
-        Belege GZF statt BES, es gibt also keine Belegbruttosummen, gegen die
-        sich abgleichen ließe.
+        Skipped for processing code 03 because records carry GZF instead of BES
+        and thus have no record gross totals to compare against.
         """
         if vk == "03":
             return
@@ -372,34 +360,34 @@ class GesContentRule(RuleInterface):
             status = ges["status"]
             if status == "00":
                 continue
-            erwartet = ContentHelper.round_commercial(
-                brutto_by_status.get(status, 0.0)
+            expected = ContentHelper.round_commercial(
+                gross_by_status.get(status, 0.0)
             )
-            ist = ContentHelper.round_commercial(ges["brutto"])
-            if abs(ist - erwartet) > 0.01:
+            actual = ContentHelper.round_commercial(ges["brutto"])
+            if abs(actual - expected) > 0.01:
                 errors.append(
                     ValidationError.error(
                         3,
                         "1.3.13.7",
                         tr(
                             "GES (status {status}): Gross total {v2} does not match the sum of the billing cases of this insurance status {v3}."
-                        ).format(status=status, v2=ContentHelper.format_decimal(ist), v3=ContentHelper.format_decimal(erwartet)),
+                        ).format(status=status, v2=ContentHelper.format_decimal(actual), v3=ContentHelper.format_decimal(expected)),
                         "GES",
                         ges["index"],
                     )
                 )
 
-        # Ein Status, für den es Belege gibt, aber keine GES-Zeile
-        vorhanden = {g["status"] for g in ges_data}
-        for status, betrag in sorted(brutto_by_status.items()):
-            if status not in vorhanden and ContentHelper.round_commercial(betrag) != 0.0:
+        # Status present in records without a corresponding GES line
+        present_statuses = {g["status"] for g in ges_data}
+        for status, amount in sorted(gross_by_status.items()):
+            if status not in present_statuses and ContentHelper.round_commercial(amount) != 0.0:
                 errors.append(
                     ValidationError.error(
                         3,
                         "1.3.13.7",
                         tr(
                             "GES: A status line for total status {status} is missing although billing cases of this insurance status amounting to {v2} exist."
-                        ).format(status=status, v2=ContentHelper.format_decimal(betrag)),
+                        ).format(status=status, v2=ContentHelper.format_decimal(amount)),
                         "GES",
                         ges_data[0]["index"] if ges_data else None,
                     )

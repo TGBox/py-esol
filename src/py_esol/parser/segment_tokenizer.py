@@ -27,7 +27,7 @@ class SegmentTokenizer:
         Each segment string does NOT include the trailing segment terminator.
         Escape sequences are respected: ?' is NOT treated as a segment end.
         """
-        # Wenn Bytes übergeben werden, in ISO-8859-1 / Latin-1 String umwandeln
+        # Decode bytes as ISO-8859-1 / Latin-1 string
         if isinstance(content, bytes):
             content = content.decode("latin-1", errors="replace")
 

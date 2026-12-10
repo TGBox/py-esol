@@ -1,3 +1,5 @@
+"""Value object representing a single validation error or warning."""
+
 from dataclasses import dataclass
 from typing import Optional
 
@@ -6,7 +8,7 @@ from typing import Optional
 class ValidationError:
     """Value object representing a single validation error or warning."""
 
-    stufe: int
+    level: int
     code: str
     message: str
     severity: str = "error"
@@ -16,31 +18,33 @@ class ValidationError:
     @classmethod
     def error(
         cls,
-        stufe: int,
+        level: int,
         code: str,
         message: str,
         segment: Optional[str] = None,
         segment_index: Optional[int] = None,
     ) -> "ValidationError":
         """Create an error-level validation finding."""
-        return cls(stufe, code, message, "error", segment, segment_index)
+        return cls(level, code, message, "error", segment, segment_index)
 
     @classmethod
     def warning(
         cls,
-        stufe: int,
+        level: int,
         code: str,
         message: str,
         segment: Optional[str] = None,
         segment_index: Optional[int] = None,
     ) -> "ValidationError":
         """Create a warning-level validation finding."""
-        return cls(stufe, code, message, "warning", segment, segment_index)
+        return cls(level, code, message, "warning", segment, segment_index)
 
     def is_error(self) -> bool:
+        """Return True if this finding has error severity."""
         return self.severity == "error"
 
     def is_warning(self) -> bool:
+        """Return True if this finding has warning severity."""
         return self.severity == "warning"
 
     def __str__(self) -> str:

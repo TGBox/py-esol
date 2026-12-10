@@ -1,9 +1,9 @@
 from pathlib import Path
-from py_esol.core.correction import generate_correction_esol, generate_correction_file, parse_esol_belege_summary
+from py_esol.core.correction import generate_correction_esol, generate_correction_file, parse_esol_records_summary
 from py_esol.core.validator import EsolValidator
 
 
-def test_generate_vk03_zuzahlungsforderung(tmp_path: Path):
+def test_generate_vk03_copayment_claim(tmp_path: Path):
     orig_esol = "\n".join([
         "UNB+UNOC:3+123456789+661430035+20260323:1040+00118+B+SL030179S03+2'",
         "UNH+00001+SLGA:21:0:0'",
@@ -38,15 +38,15 @@ def test_generate_vk03_zuzahlungsforderung(tmp_path: Path):
     assert "FKT+03+" in content
     # Check new REC number is composite 05100:0 and appears twice
     assert content.count("REC+05100:0+20260325+1'") == 2
-    # URI: Belegnummer bleibt wie im Original ('00001'), die Einzel-Rechnungsnummer
-    # im Composite wird aus der Belegnummer abgeleitet ('1')
+    # URI: record number remains as in original ('00001'); single invoice
+    # number in the composite is derived from the record number ('1')
     assert "URI+123456789+51:1+20260122+00001'" in content
-    # Check ZHE Zuzahlungskennzeichen changed to '2'
+    # Check ZHE co-payment indicator changed to '2'
     assert "+2+EN1+04+" in content
     # Check GZF segment replaced BES segment
     assert "GZF+20,00+10,00+10,00'" in content
 
-    # Check UNB and UNZ Datenaustauschreferenz updated to new Rechnungsnummer (05100)
+    # Check UNB and UNZ interchange reference updated to new invoice number (05100)
     assert "+05100+B+" in content
     assert "UNZ+000002+05100'" in content
 
@@ -57,7 +57,7 @@ def test_generate_vk03_zuzahlungsforderung(tmp_path: Path):
     assert res.is_valid(), f"Expected valid VK03 file, got errors: {res.get_errors()}"
 
 
-def test_generate_vk04_korrekturrechnung(tmp_path: Path):
+def test_generate_vk04_correction_invoice(tmp_path: Path):
     orig_esol = "\n".join([
         "UNB+UNOC:3+123456789+661430035+20260323:1040+00118+B+SL030179S03+2'",
         "UNH+00001+SLGA:21:0:0'",
@@ -90,7 +90,7 @@ def test_generate_vk04_korrekturrechnung(tmp_path: Path):
 
     # Check FKT changed to VK 04
     assert "FKT+04+" in content
-    # Check URI segment inserted (Belegnummer unverändert aus dem Original)
+    # Check URI segment inserted (record number unchanged from original)
     assert "URI+123456789+51:1+20260122+00001'" in content
     # Check BES segment preserved
     assert "BES+100,00'" in content
@@ -102,7 +102,7 @@ def test_generate_vk04_korrekturrechnung(tmp_path: Path):
     assert res.is_valid(), f"Expected valid VK04 file, got errors: {res.get_errors()}"
 
 
-def test_generate_vk10_wiederaufnahme_blankoverordnung(tmp_path: Path):
+def test_generate_vk10_readmission_blank_prescription(tmp_path: Path):
     orig_esol = "\n".join([
         "UNB+UNOC:3+123456789+661430035+20260323:1040+00118+B+SL030179S03+2'",
         "UNH+00001+SLGA:21:0:0'",
@@ -135,7 +135,7 @@ def test_generate_vk10_wiederaufnahme_blankoverordnung(tmp_path: Path):
 
     # Check FKT changed to VK 10
     assert "FKT+10+" in content
-    # Check URI segment inserted (Belegnummer unverändert aus dem Original)
+    # Check URI segment inserted (record number unchanged from original)
     assert "URI+123456789+51:1+20260122+00001'" in content
 
     # Validate generated file with EsolValidator
@@ -145,7 +145,7 @@ def test_generate_vk10_wiederaufnahme_blankoverordnung(tmp_path: Path):
     assert res.is_valid(), f"Expected valid VK10 file, got errors: {res.get_errors()}"
 
 
-def test_parse_belege_summary_and_selective_filtering(tmp_path: Path):
+def test_parse_records_summary_and_selective_filtering(tmp_path: Path):
     orig_esol = "\n".join([
         "UNB+UNOC:3+123456789+661430035+20260323:1040+00118+B+SL030179S03+2'",
         "UNH+00001+SLGA:21:0:0'",
@@ -174,17 +174,17 @@ def test_parse_belege_summary_and_selective_filtering(tmp_path: Path):
         "UNZ+000002+00118'",
     ])
 
-    belege = parse_esol_belege_summary(orig_esol)
-    assert len(belege) == 2
-    assert belege[0]["belegnr"] == "00001"
-    assert belege[0]["versichertennummer"] == "A123456789"
-    assert belege[0]["nachname"] == "Muster"
-    assert belege[1]["belegnr"] == "00002"
-    assert belege[1]["versichertennummer"] == "A987654321"
-    assert belege[1]["nachname"] == "Schmidt"
+    records = parse_esol_records_summary(orig_esol)
+    assert len(records) == 2
+    assert records[0]["belegnr"] == "00001"
+    assert records[0]["versichertennummer"] == "A123456789"
+    assert records[0]["nachname"] == "Muster"
+    assert records[1]["belegnr"] == "00002"
+    assert records[1]["versichertennummer"] == "A987654321"
+    assert records[1]["nachname"] == "Schmidt"
 
-    # Test filtering: generate VK 03 only for Beleg 00002
-    orig_file = tmp_path / "multi_beleg.txt"
+    # Test filtering: generate VK 03 only for record 00002
+    orig_file = tmp_path / "multi_record.txt"
     orig_file.write_text(orig_esol, encoding="iso-8859-1")
 
     res_file = generate_correction_file(
@@ -204,7 +204,7 @@ def test_parse_belege_summary_and_selective_filtering(tmp_path: Path):
     res_vk03 = validator.validate_string(content)
     assert res_vk03.is_valid(), f"Expected valid VK03 filtered file, got errors: {res_vk03.get_errors()}"
 
-    # Test filtering for VK 02 (Nachforderung) with only 1 Beleg selected
+    # Test filtering for VK 02 (subsequent claim) with only 1 record selected
     res_file_vk02 = generate_correction_file(
         orig_file,
         target_vk="02",
@@ -240,7 +240,7 @@ def test_unb_header_month_update(tmp_path: Path):
     assert "SL051293S08" in first_line
     # Verify UNB creation date is updated to 20260813
     assert "+20260813:" in first_line
-    # Verify UNB and UNZ Datenaustauschreferenz updated to 08130
+    # Verify UNB and UNZ interchange reference updated to 08130
     assert "+08130+B+" in first_line
     assert "UNZ+000001+08130'" in content
 
@@ -278,11 +278,11 @@ def test_generate_vk03_composite_rec_300_0(tmp_path: Path):
     # Verify REC+300:0+20260813+1' appears twice in the generated file
     assert content.count("REC+300:0+20260813+1'") == 2, f"Expected REC+300:0+20260813+1' to appear twice, got:\n{content}"
 
-    # Verify URI segment contains composite original Rechnungsnummer 300:1 and the
-    # unchanged Belegnummer 00001 (führende Nullen bleiben erhalten)
+    # Verify URI segment contains composite original invoice number 300:1 and the
+    # unchanged record number 00001 (leading zeroes are preserved)
     assert "URI+441481776+300:1+20260813+00001'" in content
 
-    # Verify UNB and UNZ use zero-padded Datenaustauschreferenz 00300
+    # Verify UNB and UNZ use zero-padded interchange reference 00300
     assert "+00300+B+" in content.splitlines()[0]
     assert "UNZ+000002+00300'" in content
 
@@ -308,7 +308,7 @@ def test_ges_segments_omit_empty_statuses(tmp_path: Path):
         "UNH+00002+SLLA:21:0:0'",
         "FKT+01++441481776+107299005+107299005'",
         "REC+300:0+20260813+1'",
-        "INV+A123456789+50000+1+00001'",  # Versichertenstatus 50000 -> Rentner (Status 51)
+        "INV+A123456789+50000+1+00001'",  # Insured status 50000 -> pensioner (status 51)
         "NAD+Muster+Anna+19500101'",
         "EHE+26:00501+59702+1,00+205,72+20260115+20,57'",
         "ZHE+110178400+906716934+20250528+0+EN1+04+++++1++1110++0+1+2'",
@@ -351,7 +351,7 @@ def test_uri_user_example_99_128(tmp_path: Path):
         "UNH+00002+SLLA:21:0:0'",
         "FKT+01++441481776+107299005+107299005'",
         "REC+99:0+20260614+1'",
-        "INV+A123456789+50000+1+00128'",  # Belegnummer 00128
+        "INV+A123456789+50000+1+00128'",  # Record number 00128
         "NAD+Muster+Anna+19500101'",
         "EHE+26:00501+59702+1,00+205,72+20260115+20,57'",
         "ZHE+110178400+906716934+20250528+0+EN1+04+++++1++1110++0+1+2'",
@@ -377,7 +377,7 @@ def test_uri_user_example_99_128(tmp_path: Path):
     assert res.is_valid(), f"Expected valid VK03 file, got errors: {res.get_errors()}"
 
 
-def test_custom_zuzahlungskennzeichen(tmp_path: Path):
+def test_custom_copayment_indicator(tmp_path: Path):
     orig_esol = "\n".join([
         "UNB+UNOC:3+441481776+107299005+20260614:1140+00099+B+SL148177S06+2'",
         "UNH+00001+SLGA:21:0:0'",
@@ -403,29 +403,28 @@ def test_custom_zuzahlungskennzeichen(tmp_path: Path):
     orig_file = tmp_path / "orig_zkz.txt"
     orig_file.write_text(orig_esol, encoding="iso-8859-1")
 
-    # Geprüft wird, dass das global gesetzte Kennzeichen im ZHE landet.
-    # Dafür VKZ 02: bei einer Zuzahlungsforderung (VKZ 03) ist dieselbe
-    # Kombination — "Zuzahlungsbefreit" auf einem Beleg, der 20,57 € Zuzahlung
-    # trägt — in sich widersprüchlich und wird abgelehnt. Das prüft der
-    # Test darunter.
+    # Verify that the globally set indicator lands in ZHE.
+    # Use VKZ 02 here: for a co-payment claim (VKZ 03), the same combination —
+    # "co-payment exempt" on a record carrying 20.57 EUR co-payment — is
+    # self-contradictory and rejected. That is tested right below.
     res_file = generate_correction_file(
         orig_file, target_vk="02", new_rec_nr="99", new_rec_date="20260813", zuzahlungskennzeichen="1"
     )
     content = res_file.read_text(encoding="iso-8859-1")
 
     # Verify ZHE field 3 is set to '1'
-    assert "+1+EN1+04+" in content, f"Expected ZHE Zuzahlungskennzeichen '1', got:\n{content}"
+    assert "+1+EN1+04+" in content, f"Expected ZHE co-payment indicator '1', got:\n{content}"
 
 
-def test_vk03_lehnt_fehlende_gesetzliche_zuzahlung_ab(tmp_path: Path):
+def test_vk03_rejects_missing_statutory_copayment(tmp_path: Path):
     """
-    Dieselbe Datei wie oben, aber als Zuzahlungsforderung: der Beleg trägt
-    20,57 € Zuzahlung, das global gesetzte Kennzeichen sagt "keine gesetzliche
-    Zuzahlung" (0). Dann wurde nie eine Zuzahlung abgesetzt und es gibt nichts
-    nachzufordern — die Datei darf nicht entstehen.
+    Same file as above, but as a co-payment claim: the record carries 20.57 EUR
+    co-payment, while the globally set indicator says "no statutory co-payment"
+    (0). In that case no co-payment was ever deducted and nothing can be
+    claimed — the file must not be generated.
 
-    Mit Kennzeichen "1" (Zuzahlungsbefreit) wäre die Forderung dagegen
-    zulässig: Anlage 1 Abschnitt 7.4.2.2 führt genau diesen Fall auf.
+    With indicator "1" (co-payment exempt) the claim is valid: Annex 1
+    section 7.4.2.2 explicitly lists this case.
     """
     import pytest
 
@@ -500,13 +499,13 @@ def test_read_esol_file_text_umlauts(tmp_path: Path):
 
 
 
-def test_read_esol_file_text_akut_aus_iso_8859_1(tmp_path: Path):
-    """D´Andrea: Byte 0xB4 ist in ISO-8859-1 der Akut (in ISO-8859-15 wäre es Ž)."""
+def test_read_esol_file_text_acute_from_iso_8859_1(tmp_path: Path):
+    """D´Andrea: Byte 0xB4 is acute accent in ISO-8859-1 (in ISO-8859-15 it would be Ž)."""
     from py_esol.core.correction import read_esol_file_text
 
-    datei = tmp_path / "ESOL0156"
-    datei.write_bytes(b"NAD+D\xb4Andrea+Heide+19500101'")
-    assert "D\u00b4Andrea" in read_esol_file_text(datei)
+    file_path = tmp_path / "ESOL0156"
+    file_path.write_bytes(b"NAD+D\xb4Andrea+Heide+19500101'")
+    assert "D\u00b4Andrea" in read_esol_file_text(file_path)
 
 
 def test_generate_correction_file_with_out_dir(tmp_path: Path):
@@ -530,7 +529,7 @@ def test_generate_correction_file_with_out_dir(tmp_path: Path):
     assert res_file.name == "ESOL0300_VK03"
 
 
-def test_parse_esol_belege_summary_tarifkennzeichen_vs_diagnosegruppe():
+def test_parse_esol_records_summary_tariff_indicator_vs_diagnosis_group():
     orig_esol = "\n".join([
         "UNB+UNOC:3+123456789+661430035+20260323:1040+00118+B+SL030179S03+2'",
         "UNH+00001+SLGA:21:0:0'",
@@ -553,16 +552,16 @@ def test_parse_esol_belege_summary_tarifkennzeichen_vs_diagnosegruppe():
         "UNZ+000002+00118'",
     ])
 
-    belege = parse_esol_belege_summary(orig_esol)
-    assert len(belege) == 1
-    beleg = belege[0]
-    assert beleg.get("diagnosegruppe") == "EN1"
-    # Tarifkennzeichen from EHE should be "00501", NOT "EN1"
-    assert beleg.get("tarifkennzeichen") == "00501"
+    records = parse_esol_records_summary(orig_esol)
+    assert len(records) == 1
+    record = records[0]
+    assert record.get("diagnosegruppe") == "EN1"
+    # Tariff indicator from EHE should be "00501", NOT "EN1"
+    assert record.get("tarifkennzeichen") == "00501"
 
-    # EHE position checks: code should be Abrechnungspositionsnummer ("59702"), datum should be "20260115"
-    assert len(beleg["positions"]) == 1
-    pos = beleg["positions"][0]
+    # EHE position checks: code should be billing item number ("59702"), datum should be "20260115"
+    assert len(record["positions"]) == 1
+    pos = record["positions"][0]
     assert pos["code"] == "59702"
     assert pos["datum"] == "20260115"
     assert pos["abr_code"] == "26"
@@ -587,23 +586,23 @@ def test_format_date_german():
 
 
 
-def test_naechste_freie_esol_nummer(tmp_path: Path):
-    from py_esol.core.correction import naechste_freie_esol_nummer
+def test_next_free_esol_number(tmp_path: Path):
+    from py_esol.core.correction import next_free_esol_number
 
-    quelle = tmp_path / "in"
-    ziel = tmp_path / "out"
-    quelle.mkdir()
-    ziel.mkdir()
+    source_dir = tmp_path / "in"
+    target_dir = tmp_path / "out"
+    source_dir.mkdir()
+    target_dir.mkdir()
     for name in ("ESOL0253", "ESOL0255_VK03", "ESOL0255.auf", "validation_report.txt"):
-        (quelle / name).write_text("x")
-    (ziel / "ESOL0300").write_text("x")
+        (source_dir / name).write_text("x")
+    (target_dir / "ESOL0300").write_text("x")
 
-    assert naechste_freie_esol_nummer(quelle) == "256"
-    assert naechste_freie_esol_nummer(quelle, ziel) == "301"
-    assert naechste_freie_esol_nummer(quelle, None, tmp_path / "fehlt") == "256"
-    assert naechste_freie_esol_nummer(tmp_path / "fehlt") == "1"
+    assert next_free_esol_number(source_dir) == "256"
+    assert next_free_esol_number(source_dir, target_dir) == "301"
+    assert next_free_esol_number(source_dir, None, tmp_path / "missing") == "256"
+    assert next_free_esol_number(tmp_path / "missing") == "1"
 
-    # Dateiname wird beim Schreiben aufgefüllt, REC bleibt ohne Nullen
+    # Filename is zero-padded when writing, REC remains without leading zeroes
     orig = tmp_path / "ESOL0255"
     orig.write_text(
         "UNB+UNOC:3+441481776+107299005+20260813:1526+00255+B+SL148177S08+2'\n"
@@ -616,7 +615,7 @@ def test_naechste_freie_esol_nummer(tmp_path: Path):
         encoding="iso-8859-1",
     )
     res = generate_correction_file(orig, target_vk="03",
-                                   new_rec_nr=naechste_freie_esol_nummer(quelle, ziel), out_dir=ziel)
+                                   new_rec_nr=next_free_esol_number(source_dir, target_dir), out_dir=target_dir)
     assert res.name == "ESOL0301"
     assert "REC+301:0+" in res.read_text(encoding="iso-8859-1")
 
@@ -648,67 +647,67 @@ def _vk03_orig(tmp_path: Path) -> Path:
     return orig_file
 
 
-def test_vk03_gesamtbruttobetrag_ist_null(tmp_path: Path):
-    """Regel 1.3.13.5 / Kassen-Fehlercode 30209: bei VKZ 03 steht im GES als
-    Gesamtbruttobetrag 0,00 — in der 00-Zeile UND in jeder Statuszeile.
-    Abweisung vom 05.10.2026 (Datei 2209), weil der Bruttobetrag stehen blieb."""
+def test_vk03_total_gross_amount_is_zero(tmp_path: Path):
+    """Rule 1.3.13.5 / payer error code 30209: for VKZ 03, GES has 0,00 as
+    total gross amount — in the 00 line AND in every status line.
+    Rejected on 05.10.2026 (file 2209) because the gross amount remained."""
     res_file = generate_correction_file(_vk03_orig(tmp_path), target_vk="03",
                                         new_rec_nr="05100", new_rec_date="20260325")
     content = res_file.read_text(encoding="iso-8859-1")
 
-    ges = [s for s in content.replace("\n", "").split("'") if s.startswith("GES+")]
-    assert ges == ["GES+00+20,00+0,00+20,00", "GES+31+20,00+0,00+20,00"]
-    # Die Positionen behalten ihre echten Preise
+    ges_segs = [s for s in content.replace("\n", "").split("'") if s.startswith("GES+")]
+    assert ges_segs == ["GES+00+20,00+0,00+20,00", "GES+31+20,00+0,00+20,00"]
+    # Positions keep their actual prices
     assert "EHE+26:00501+59702+1,00+100,00+20260115+10,00'" in content
 
 
-def test_validator_meldet_bruttobetrag_bei_vk03(tmp_path: Path):
-    """Der Validator muss einen stehengebliebenen Bruttobetrag bei VKZ 03
-    finden, bevor die Kasse es tut."""
+def test_validator_reports_nonzero_gross_amount_for_vk03(tmp_path: Path):
+    """The validator must catch a remaining gross amount for VKZ 03 before
+    the payer does."""
     res_file = generate_correction_file(_vk03_orig(tmp_path), target_vk="03",
                                         new_rec_nr="05100", new_rec_date="20260325")
     content = res_file.read_text(encoding="iso-8859-1")
-    kaputt = content.replace("GES+00+20,00+0,00+20,00'", "GES+00+20,00+100,00+20,00'")
-    assert kaputt != content
+    broken = content.replace("GES+00+20,00+0,00+20,00'", "GES+00+20,00+100,00+20,00'")
+    assert broken != content
 
     validator = EsolValidator()
     validator.register_default_rules()
-    res = validator.validate_string(kaputt)
+    res = validator.validate_string(broken)
     codes = [getattr(e, "rule_id", None) or getattr(e, "code", None) or str(e) for e in res.get_errors()]
     assert any("1.3.13.5" in str(c) for c in codes), codes
 
 
-def _ges_und_gzf(content: str):
+def _ges_and_gzf(content: str):
     segs = [s.strip() for s in content.replace("\n", "").split("'") if s.strip()]
     return ([s for s in segs if s.startswith("GES+")],
             [s for s in segs if s.startswith("GZF+")])
 
 
-def _mods_zkz1(orig_file: Path, pausch: float):
-    beleg = parse_esol_belege_summary(orig_file.read_text(encoding="iso-8859-1"))[0]
-    return {beleg["belegnr"]: {
+def _mods_zkz1(orig_file: Path, flat_rate: float):
+    record = parse_esol_records_summary(orig_file.read_text(encoding="iso-8859-1"))[0]
+    return {record["belegnr"]: {
         "tarifkennzeichen": "",
         "zuzahlungskennzeichen": "1",
-        "zuzahlung_pausch": pausch,
-        "positions": beleg["positions"],
+        "zuzahlung_pausch": flat_rate,
+        "positions": record["positions"],
     }}
 
 
-def test_vk03_zkz1_pauschale_in_ges_und_gzf_gleich(tmp_path: Path):
-    """Patient irrtümlich als zuzahlungspflichtig abgerechnet, im Editor auf
-    ZKZ 1 (befreit, Anlage 1 7.4.2.2) gestellt, Pauschale angehakt. Die
-    10 € gehören dann in die Forderung — und zwar im GZF UND im GES.
-    Vorher nullte die GES-Summe die Pauschale bei "1", das GZF nicht:
-    Regel 1.3.13.6 meldete 10,00 € Differenz (Re. 149, 07.10.2026)."""
+def test_vk03_zkz1_flat_rate_matches_in_ges_and_gzf(tmp_path: Path):
+    """Patient erroneously billed as liable for co-payment, changed in editor
+    to ZKZ 1 (exempt, Annex 1 7.4.2.2) with flat rate checked. The 10 EUR
+    then belongs in the claim — in BOTH GZF and GES. Previously the GES sum
+    zeroed the flat rate for "1" while GZF did not: rule 1.3.13.6 reported a
+    10.00 EUR discrepancy (inv. 149, 07.10.2026)."""
     orig = _vk03_orig(tmp_path)
     res_file = generate_correction_file(
         orig, target_vk="03", new_rec_nr="05100", new_rec_date="20260325",
         beleg_modifications=_mods_zkz1(orig, 10.0),
     )
     content = res_file.read_text(encoding="iso-8859-1")
-    ges, gzf = _ges_und_gzf(content)
-    assert gzf == ["GZF+20,00+10,00+10,00"]
-    assert ges == ["GES+00+20,00+0,00+20,00", "GES+31+20,00+0,00+20,00"]
+    ges_segs, gzf_segs = _ges_and_gzf(content)
+    assert gzf_segs == ["GZF+20,00+10,00+10,00"]
+    assert ges_segs == ["GES+00+20,00+0,00+20,00", "GES+31+20,00+0,00+20,00"]
     assert "+1+EN1+04+" in content
 
     validator = EsolValidator()
@@ -717,24 +716,24 @@ def test_vk03_zkz1_pauschale_in_ges_und_gzf_gleich(tmp_path: Path):
     assert res.is_valid(), res.get_errors()
 
 
-def test_vk03_zkz1_ohne_pauschale(tmp_path: Path):
-    """Pauschale abgewählt (Patient behält die bezahlten 10 € nicht, sie
-    werden nicht gefordert): nur der prozentuale Teil, GES und GZF gleich."""
+def test_vk03_zkz1_without_flat_rate(tmp_path: Path):
+    """Flat rate unchecked (patient does not keep the paid 10 EUR; it is not
+    claimed): only the percentage portion, GES and GZF match."""
     orig = _vk03_orig(tmp_path)
     res_file = generate_correction_file(
         orig, target_vk="03", new_rec_nr="05100", new_rec_date="20260325",
         beleg_modifications=_mods_zkz1(orig, 0.0),
     )
     content = res_file.read_text(encoding="iso-8859-1")
-    ges, gzf = _ges_und_gzf(content)
-    assert gzf == ["GZF+10,00+10,00+0,00"]
-    assert ges == ["GES+00+10,00+0,00+10,00", "GES+31+10,00+0,00+10,00"]
+    ges_segs, gzf_segs = _ges_and_gzf(content)
+    assert gzf_segs == ["GZF+10,00+10,00+0,00"]
+    assert ges_segs == ["GES+00+10,00+0,00+10,00", "GES+31+10,00+0,00+10,00"]
 
 
-def test_vk04_zkz1_keine_pauschale_in_bes_und_ges(tmp_path: Path):
-    """Bei einer Korrekturrechnung heißt ZKZ 1 weiterhin: befreit, keine
-    Pauschale. BES und GES müssen das gleich sehen — vorher stand im BES die
-    angehakte Pauschale, im GES nicht."""
+def test_vk04_zkz1_no_flat_rate_in_bes_and_ges(tmp_path: Path):
+    """For a correction invoice, ZKZ 1 still means exempt, no flat rate.
+    BES and GES must agree on this — previously BES included the checked
+    flat rate while GES did not."""
     orig = _vk03_orig(tmp_path)
     res_file = generate_correction_file(
         orig, target_vk="04", new_rec_nr="05100", new_rec_date="20260325",
@@ -742,6 +741,6 @@ def test_vk04_zkz1_keine_pauschale_in_bes_und_ges(tmp_path: Path):
     )
     content = res_file.read_text(encoding="iso-8859-1")
     segs = [s.strip() for s in content.replace("\n", "").split("'") if s.strip()]
-    bes = [s for s in segs if s.startswith("BES+")]
-    assert bes == ["BES+100,00+10,00+10,00+0,00"]
+    bes_segs = [s for s in segs if s.startswith("BES+")]
+    assert bes_segs == ["BES+100,00+10,00+10,00+0,00"]
     assert "GES+00+90,00+100,00+10,00" in segs

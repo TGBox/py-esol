@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
-"""
-Auftragssatz (.auf) prüfen und Versandweg anzeigen.
+"""Check an order record (.auf) and display the delivery route.
 
-Nutzung:
-  python tools/pruefe_auftragssatz.py <datei> [<datei> ...]
-  py-esol.exe pruefe_auftragssatz <datei>
+Usage:
+  python -m py_esol check-auf <file> [<file> ...]
+  py-esol.exe check-auf <file>
 
-<datei> darf die Nutzdatendatei (ESOL0145) oder der Auftragssatz
-(ESOL0145.auf) sein; die jeweils andere Datei wird daneben gesucht.
-Exit-Code 1, wenn mindestens ein FEHLER gefunden wurde.
+<file> may be either the payload file (e.g. ESOL0145) or the order record
+(ESOL0145.auf); the corresponding partner file is searched alongside it.
+Exits with status 1 if at least one ERROR is found.
 """
 
 import argparse
@@ -19,10 +18,10 @@ project_root = Path(__file__).resolve().parent.parent
 if str(project_root) not in sys.path:
     sys.path.insert(0, str(project_root))
 
-from py_esol.core import order_record as auftragssatz
+from py_esol.core import order_record
 try:
     from py_esol.i18n import add_lang_argument, tr
-except ImportError:  # Skript direkt aus tools/ gestartet
+except ImportError:  # Script invoked directly from tools/
     import sys as _sys
     from pathlib import Path as _Path
     _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
@@ -30,6 +29,7 @@ except ImportError:  # Skript direkt aus tools/ gestartet
 
 
 def main() -> None:
+    """CLI entrypoint for checking .auf order records."""
     for stream in (sys.stdout, sys.stderr):
         if stream and hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
@@ -38,27 +38,27 @@ def main() -> None:
         description=tr("Check order record (.auf) and show delivery route")
     )
     add_lang_argument(parser)
-    parser.add_argument("dateien", nargs="+",
+    parser.add_argument("files", nargs="+",
                         help=tr("Payload file or .auf file"))
     args = parser.parse_args()
 
-    fehler = False
-    for name in args.dateien:
-        pfad = Path(name)
-        if not pfad.is_file():
-            print(tr("ERROR   File not found: {pfad}").format(pfad=pfad), file=sys.stderr)
-            fehler = True
+    has_error = False
+    for name in args.files:
+        file_path = Path(name)
+        if not file_path.is_file():
+            print(tr("ERROR   File not found: {pfad}").format(pfad=file_path), file=sys.stderr)
+            has_error = True
             continue
         try:
-            bericht = auftragssatz.pruefe(pfad)
-        except Exception as exc:  # eine defekte Datei darf den Lauf nicht abbrechen
-            print(tr("ERROR   {name}: order record cannot be checked: {exc}").format(name=pfad.name, exc=exc))
-            fehler = True
+            report = order_record.check_order_record(file_path)
+        except Exception as exc:  # A corrupt file must not abort the check
+            print(tr("ERROR   {name}: order record cannot be checked: {exc}").format(name=file_path.name, exc=exc))
+            has_error = True
             continue
-        print(auftragssatz.bericht_text(bericht))
-        fehler = fehler or bericht.hat_fehler
+        print(order_record.format_report(report))
+        has_error = has_error or report.has_errors
 
-    sys.exit(1 if fehler else 0)
+    sys.exit(1 if has_error else 0)
 
 
 if __name__ == "__main__":

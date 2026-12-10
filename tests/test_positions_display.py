@@ -4,15 +4,15 @@ import tkinter as tk
 from unittest.mock import MagicMock
 import pytest
 
-from py_esol.core import code_lists as codelisten
+from py_esol.core import code_lists
 from py_esol.core import support as sh
 from py_esol.gui.vkz_correction_editor import PositionSearchDialog, PositionEditDialog
-from py_esol.gui.record_dashboard import BelegDashboardFrame
+from py_esol.gui.record_dashboard import RecordDashboardFrame
 from py_esol.gui.main_window import EsolValidatorGUI
 
 
-def test_codelisten_alle_positionen():
-    all_pos = codelisten.alle_positionen()
+def test_code_lists_all_positions():
+    all_pos = code_lists.all_positions()
     assert len(all_pos) > 0
 
     first = all_pos[0]
@@ -22,12 +22,12 @@ def test_codelisten_alle_positionen():
     assert "quelle" in first
 
     # Test filtering by code (e.g. 54103 matches X4103 in GKV catalogue)
-    filtered_code = codelisten.alle_positionen("54103")
+    filtered_code = code_lists.all_positions("54103")
     assert len(filtered_code) > 0
     assert any("4103" in p["code"] for p in filtered_code)
 
     # Test filtering by partial description
-    filtered_text = codelisten.alle_positionen("sensomotorisch")
+    filtered_text = code_lists.all_positions("sensomotorisch")
     assert len(filtered_text) > 0
     assert all("sensomotorisch" in p["bezeichnung"].lower() or "sensomotorisch" in p["bereich"].lower() or "sensomotorisch" in p["code"].lower() for p in filtered_text)
 
@@ -42,7 +42,7 @@ def test_support_helper_positions_segment_summary():
     assert "45,50" in summary
 
 
-def test_support_helper_positions_zusatz_children():
+def test_support_helper_positions_extra_children():
     ids = sh._IdGen()
     fields = [["26", "00501"], "54103", "1,00", "45,50", "20260116", "4,55"]
     children = sh._zusatz_children(ids, "EHE", fields)
@@ -73,12 +73,12 @@ def test_position_edit_dialog_live_lookup():
         root.destroy()
 
 
-def test_beleg_dashboard_positions_tab_and_text():
+def test_record_dashboard_positions_tab_and_text():
     root = tk.Tk()
     root.withdraw()
     try:
-        dash = BelegDashboardFrame(root)
-        beleg = {
+        dash = RecordDashboardFrame(root)
+        record = {
             "belegnr": "12345",
             "nachname": "Mustermann",
             "vorname": "Max",
@@ -100,7 +100,7 @@ def test_beleg_dashboard_positions_tab_and_text():
                 }
             ],
         }
-        dash.load_data([beleg], [])
+        dash.load_data([record], [])
 
         # Select the item
         dash.beleg_tree.selection_set("12345")

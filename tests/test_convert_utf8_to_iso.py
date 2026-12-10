@@ -76,9 +76,8 @@ def test_convert_file_line_endings_preserved(tmp_path: Path):
 
 
 # ---------------------------------------------------------------------------
-# Zieldateinamen: ESOL-Dateien tragen keine Endung, und die darf beim
-# Konvertieren auch nicht entstehen (Rückmeldung aus der Praxis: aus ESOL0253
-# wurde ESOL0253.iso).
+# Target filenames: ESOL files have no extension, and converting must not add
+# one (real-world feedback: ESOL0253 became ESOL0253.iso).
 # ---------------------------------------------------------------------------
 
 def _run_cli(monkeypatch, argv):
@@ -86,107 +85,105 @@ def _run_cli(monkeypatch, argv):
     main()
 
 
-def _esol_utf8(pfad: Path) -> bytes:
-    """Legt eine UTF-8-kodierte ESOL-Datei ohne Dateiendung an."""
-    roh = "UNB+UNOC:3+123456789+661430035+20260408:1200+00151+B+SL051293S04+2'\r\nNAD+Müster+Märta+19900101'\r\n"
-    pfad.write_bytes(roh.encode("utf-8"))
-    return roh.encode("iso-8859-1")
+def _write_utf8_esol(path: Path) -> bytes:
+    """Create a UTF-8 encoded ESOL file without a file extension."""
+    raw = "UNB+UNOC:3+123456789+661430035+20260408:1200+00151+B+SL051293S04+2'\r\nNAD+Müster+Märta+19900101'\r\n"
+    path.write_bytes(raw.encode("utf-8"))
+    return raw.encode("iso-8859-1")
 
 
-def test_cli_ohne_out_dir_ersetzt_original_ohne_endung(tmp_path: Path, monkeypatch):
+def test_cli_without_out_dir_replaces_original_without_extension(tmp_path: Path, monkeypatch):
     src = tmp_path / "ESOL0253"
-    erwartet = _esol_utf8(src)
+    expected = _write_utf8_esol(src)
 
     _run_cli(monkeypatch, [src])
 
-    assert src.read_bytes() == erwartet, "Datei muss an ihrem Platz ersetzt werden"
-    assert not (tmp_path / "ESOL0253.iso").exists(), "Es darf keine .iso-Datei entstehen"
+    assert src.read_bytes() == expected, "File must be replaced in place"
+    assert not (tmp_path / "ESOL0253.iso").exists(), "No .iso file may be created"
     assert [p.name for p in tmp_path.iterdir()] == ["ESOL0253"]
 
 
-def test_cli_out_dir_gleich_quellordner_ersetzt_original(tmp_path: Path, monkeypatch):
+def test_cli_out_dir_same_as_source_replaces_original(tmp_path: Path, monkeypatch):
     src = tmp_path / "ESOL0253"
-    erwartet = _esol_utf8(src)
+    expected = _write_utf8_esol(src)
 
-    # Genau der Fall aus der GUI: der Ausgabeordner ist der Quellordner
+    # Exact case from the GUI: the output directory is the source directory
     _run_cli(monkeypatch, [src, "--out-dir", tmp_path])
 
-    assert src.read_bytes() == erwartet
+    assert src.read_bytes() == expected
     assert not (tmp_path / "ESOL0253.iso").exists()
     assert [p.name for p in tmp_path.iterdir()] == ["ESOL0253"]
 
 
-def test_cli_out_dir_behaelt_dateinamen(tmp_path: Path, monkeypatch):
+def test_cli_out_dir_keeps_filename(tmp_path: Path, monkeypatch):
     src = tmp_path / "ESOL0253"
-    erwartet = _esol_utf8(src)
-    out_dir = tmp_path / "konvertiert"
+    expected = _write_utf8_esol(src)
+    out_dir = tmp_path / "converted"
 
     _run_cli(monkeypatch, [src, "--out-dir", out_dir])
 
-    ziel = out_dir / "ESOL0253"
-    assert ziel.read_bytes() == erwartet
-    # Original unangetastet (noch UTF-8)
-    assert src.read_bytes() != erwartet
+    target = out_dir / "ESOL0253"
+    assert target.read_bytes() == expected
+    # Original untouched (still UTF-8)
+    assert src.read_bytes() != expected
     assert not (out_dir / "ESOL0253.iso").exists()
 
 
-def test_cli_ordner_ersetzt_alle_dateien_ohne_endung(tmp_path: Path, monkeypatch):
-    quelle = tmp_path / "in"
-    quelle.mkdir()
-    erwartet = {}
+def test_cli_directory_replaces_all_files_without_extension(tmp_path: Path, monkeypatch):
+    source_dir = tmp_path / "in"
+    source_dir.mkdir()
+    expected = {}
     for name in ("ESOL0001", "ESOL0002"):
-        erwartet[name] = _esol_utf8(quelle / name)
+        expected[name] = _write_utf8_esol(source_dir / name)
 
-    _run_cli(monkeypatch, [quelle])
+    _run_cli(monkeypatch, [source_dir])
 
-    assert sorted(p.name for p in quelle.iterdir()) == ["ESOL0001", "ESOL0002"]
-    for name, inhalt in erwartet.items():
-        assert (quelle / name).read_bytes() == inhalt
-
-
+    assert sorted(p.name for p in source_dir.iterdir()) == ["ESOL0001", "ESOL0002"]
+    for name, content in expected.items():
+        assert (source_dir / name).read_bytes() == content
 
 
-def test_keine_temporaere_datei_bleibt_liegen(tmp_path: Path, monkeypatch):
+def test_no_temporary_file_left_behind(tmp_path: Path, monkeypatch):
     src = tmp_path / "ESOL0253"
-    _esol_utf8(src)
+    _write_utf8_esol(src)
 
     _run_cli(monkeypatch, [src])
 
-    uebrig = [p.name for p in tmp_path.iterdir()]
-    assert uebrig == ["ESOL0253"], f"Aufräumen fehlgeschlagen: {uebrig}"
+    remaining = [p.name for p in tmp_path.iterdir()]
+    assert remaining == ["ESOL0253"], f"Cleanup failed: {remaining}"
 
 
-def test_original_bleibt_bei_schreibfehler_unversehrt(tmp_path: Path, monkeypatch):
+def test_original_intact_on_write_error(tmp_path: Path, monkeypatch):
     """
-    Beim Ersetzen am Originalort darf ein abgebrochener Schreibvorgang die
-    Ursprungsdatei nicht beschädigen — deshalb wird atomar geschrieben.
+    When replacing in place, an aborted write must not corrupt the source file
+    — which is why writes are performed atomically.
     """
     src = tmp_path / "ESOL0253"
-    _esol_utf8(src)
+    _write_utf8_esol(src)
     original = src.read_bytes()
 
-    from py_esol.core import encoding_converter as konverter
+    from py_esol.core import encoding_converter
 
-    echtes_open = konverter.open if hasattr(konverter, "open") else open
+    real_open = encoding_converter.open if hasattr(encoding_converter, "open") else open
 
-    def kaputtes_open(pfad, *args, **kwargs):
-        if konverter._TMP_MARKER in str(pfad):
-            raise OSError("Datenträger voll (simuliert)")
-        return echtes_open(pfad, *args, **kwargs)
+    def failing_open(path, *args, **kwargs):
+        if encoding_converter._TMP_MARKER in str(path):
+            raise OSError("Disk full (simulated)")
+        return real_open(path, *args, **kwargs)
 
-    monkeypatch.setattr(konverter, "open", kaputtes_open, raising=False)
+    monkeypatch.setattr(encoding_converter, "open", failing_open, raising=False)
 
     ok, msg = convert_file(src, src)
 
     assert ok is False
     assert "Error" in msg
-    assert src.read_bytes() == original, "Original wurde beschädigt"
+    assert src.read_bytes() == original, "Original was corrupted"
     assert [p.name for p in tmp_path.iterdir()] == ["ESOL0253"]
 
 
-def test_collect_files_ignoriert_temporaere_dateien(tmp_path: Path):
+def test_collect_files_ignores_temporary_files(tmp_path: Path):
     (tmp_path / "ESOL0253").write_text("a", encoding="iso-8859-1")
     (tmp_path / "ESOL0253.convert-tmp-4711").write_text("b", encoding="iso-8859-1")
 
-    gefunden = [p.name for p in collect_files(tmp_path)]
-    assert gefunden == ["ESOL0253"]
+    found = [p.name for p in collect_files(tmp_path)]
+    assert found == ["ESOL0253"]

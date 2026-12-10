@@ -15,7 +15,7 @@ class UniqueEheDateServiceRule(RuleInterface):
     (field 1 / "third column") must be different.
     """
 
-    def get_stufe(self) -> int:
+    def get_level(self) -> int:
         return 4
 
     def validate(self, context: ValidationContext) -> List[ValidationError]:
@@ -38,34 +38,34 @@ class UniqueEheDateServiceRule(RuleInterface):
                         continue
 
                     service_code = ContentHelper.get_field(seg, 1)
-                    datum = ContentHelper.get_field(seg, 4)
+                    service_date = ContentHelper.get_field(seg, 4)
                     seg_index = self._find_global_index(msg, seg)
 
-                    if not datum or not service_code:
+                    if not service_date or not service_code:
                         continue
 
-                    if datum not in date_service_map:
-                        date_service_map[datum] = []
+                    if service_date not in date_service_map:
+                        date_service_map[service_date] = []
 
-                    date_service_map[datum].append({
+                    date_service_map[service_date].append({
                         "code": service_code,
                         "seg_index": seg_index,
                     })
 
                 # Check for duplicate service codes on the same date
-                for datum, entries in date_service_map.items():
+                for service_date, entries in date_service_map.items():
                     seen: Dict[str, int] = {}
                     for entry in entries:
                         code = entry["code"]
                         if code in seen:
                             errors.append(
                                 ValidationError.error(
-                                    stufe=4,
+                                    level=4,
                                     code="1.4.1",
                                     message=(
                                         tr(
                                             "INV block {block_idx}: Billing item number \"{code}\" appears more than once on date \"{datum}\". The same service on the same day must have different item numbers or be merged via the quantity."
-                                        ).format(block_idx=block_idx, code=code, datum=datum)
+                                        ).format(block_idx=block_idx, code=code, datum=service_date)
                                     ),
                                     segment="EHE",
                                     segment_index=entry["seg_index"],

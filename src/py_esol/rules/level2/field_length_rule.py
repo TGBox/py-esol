@@ -21,7 +21,7 @@ class FieldLengthRule(RuleInterface):
         else:
             self.schema = schema
 
-    def get_stufe(self) -> int:
+    def get_level(self) -> int:
         return 2
 
     def validate(self, context) -> List:

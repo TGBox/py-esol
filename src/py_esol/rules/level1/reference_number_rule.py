@@ -15,19 +15,19 @@ class ReferenceNumberRule(RuleInterface):
     1.1.10: UNH.Nachrichtenreferenznummer must be sequential (00001, 00002, ...) with 5-digit leading zeros.
     """
 
-    def get_stufe(self) -> int:
+    def get_level(self) -> int:
         return 1
 
     def validate(self, context) -> List:
         errors = []
 
-        errors.extend(self._check_datenaustauschreferenz(context))
-        errors.extend(self._check_nachrichtenreferenznummern(context))
+        errors.extend(self._check_interchange_reference(context))
+        errors.extend(self._check_message_reference_numbers(context))
         errors.extend(self._check_sequential_numbering(context))
 
         return errors
 
-    def _check_datenaustauschreferenz(self, context) -> List:
+    def _check_interchange_reference(self, context) -> List:
         errors = []
 
         unb_segment = context.find_first_segment("UNB")
@@ -54,7 +54,7 @@ class ReferenceNumberRule(RuleInterface):
 
         return errors
 
-    def _check_nachrichtenreferenznummern(self, context) -> List:
+    def _check_message_reference_numbers(self, context) -> List:
         errors = []
         messages = context.get_messages()
 

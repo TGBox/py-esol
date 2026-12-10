@@ -1,23 +1,21 @@
-"""
-Auftragssatz (.auf) lesen, prüfen und den Versandweg bestimmen.
+"""Read and validate order records (.auf) and determine the delivery route.
 
-Zu jeder ESOL-Nutzdatendatei gehört ein Auftragssatz mit 348 Zeichen
-(Richtlinien für den Datenaustausch im Gesundheits- und Sozialwesen). Steht
-darin etwas anderes als in der Nutzdatendatei, weist die Annahmestelle die
-Lieferung ab, bevor der Inhalt überhaupt geprüft wird. Dieses Modul zeigt die
-Felder im Klartext und prüft:
+Each ESOL payload file is accompanied by a 348-character order record
+(Richtlinien für den Datenaustausch im Gesundheits- und Sozialwesen). If its
+contents disagree with the payload file, the receiving office rejects the
+delivery before inspecting the payload. This module formats fields as plain
+text and checks:
 
-  - Länge und Kennung des Auftragssatzes,
-  - Dateiname und logischen Dateinamen gegen die Nutzdatendatei,
-  - Dateigröße im Auftragssatz gegen die tatsächliche Datei,
-  - Absender und Empfänger gegen den UNB (auch: vertauscht),
-  - Empfänger gegen die Datenannahmestelle laut Kostenträgerdatei,
+  - length and identifier of the order record,
+  - file name and logical file name against the payload file,
+  - payload file size in the order record against the actual file,
+  - sender and recipient against UNB (including swapped values),
+  - recipient against the data receiving office from the payer directory,
 
-und gibt aus, an welche Annahmestelle und Mailadresse die Datei gehen müsste.
+and outputs the target receiving office and e-mail address.
 
-Das Feld-Layout ist dasselbe, das tools/generate_auf.py schreibt.
-Nur Codes, deren Bedeutung belegt ist, bekommen einen Klartext; alles andere
-wird roh angezeigt statt geraten.
+The field layout matches what ``core/auf_generator.py`` writes. Only codes
+whose meaning is documented receive plain text; everything else is shown raw.
 """
 
 from __future__ import annotations
@@ -27,19 +25,19 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-from py_esol.core import code_lists as codelisten
+from py_esol.core import code_lists
 from py_esol.parser.segment_tokenizer import SegmentTokenizer
 from py_esol.rules.level3.content_helper import ContentHelper
 from py_esol.i18n import tr
 
-SATZLAENGE = 348
+RECORD_LENGTH = 348
 
-FEHLER = "ERROR"
-WARNUNG = "WARNING"
-HINWEIS = "NOTE"
+ERROR = "ERROR"
+WARNING = "WARNING"
+NOTE = "NOTE"
 OK = "OK"
 
-# (Schlüssel, erste Stelle, Länge, Beschriftung) — Stellen ab 1 gezählt
+# (key, 1-based start position, length, label)
 FELDER: List[Tuple[str, int, int, str]] = [
     ("kennung", 1, 6, tr("Identifier")),
     ("version", 7, 2, tr("Version")),
@@ -69,7 +67,7 @@ FELDER: List[Tuple[str, int, int, str]] = [
     ("uebertragungsweg", 230, 1, tr("Transfer route")),
 ]
 
-# Felder, die in der Klartextanzeige erscheinen (der Rest ist Technik)
+# Fields shown in the plain-text summary (remaining fields are technical)
 ANZEIGE = [
     "dateiname", "absender_eigner", "absender_physisch", "empfaenger_nutzer",
     "empfaenger_physisch", "logischer_name", "erstellt", "gesendet",
@@ -77,429 +75,452 @@ ANZEIGE = [
     "komprimierung", "verschluesselung", "fehler_nummer",
 ]
 
-# Belegt durch die Richtlinien bzw. tools/generate_auf.py
-_ZEICHENSATZ = {"I1": "ISO-8859-1", "I5": "ISO-8859-15"}
-_KEINE = {"00": tr("none")}
+# Documented by the GKV guidelines and auf_generator.py
+_CHARSETS = {"I1": "ISO-8859-1", "I5": "ISO-8859-15"}
+_NONE_MAP = {"00": tr("none")}
 
-_IK_FELDER = ("absender_eigner", "absender_physisch",
+_IK_FIELDS = ("absender_eigner", "absender_physisch",
               "empfaenger_nutzer", "empfaenger_physisch")
 
 
 @dataclass
-class Befund:
-    stufe: str
+class OrderFinding:
+    """Single finding produced when checking an order record."""
+
+    level: str
     text: str
 
 
 @dataclass
-class Bericht:
-    auf_pfad: Path
-    nutz_pfad: Optional[Path]
-    felder: Dict[str, str] = field(default_factory=dict)
-    befunde: List[Befund] = field(default_factory=list)
-    versand: List[str] = field(default_factory=list)
+class OrderReport:
+    """Aggregated check result and delivery routing information for an ``.auf`` file."""
 
-    def add(self, stufe: str, text: str) -> None:
-        self.befunde.append(Befund(stufe, text))
+    auf_path: Path
+    payload_path: Optional[Path]
+    fields: Dict[str, str] = field(default_factory=dict)
+    findings: List[OrderFinding] = field(default_factory=list)
+    routing_lines: List[str] = field(default_factory=list)
+
+    def add(self, level: str, text: str) -> None:
+        """Append a finding to the report."""
+        self.findings.append(OrderFinding(level, text))
 
     @property
-    def hat_fehler(self) -> bool:
-        return any(b.stufe == FEHLER for b in self.befunde)
+    def has_errors(self) -> bool:
+        """Return True if at least one error-level finding is present."""
+        return any(finding.level == ERROR for finding in self.findings)
 
 
 # ---------------------------------------------------------------------------
-# Dateien finden und lesen
+# Locating and reading files
 # ---------------------------------------------------------------------------
 
-def finde_auftragssatz(nutz_pfad: Path) -> Optional[Path]:
-    """`<Datei>.auf` neben der Nutzdatendatei, Groß-/Kleinschreibung egal."""
-    nutz_pfad = Path(nutz_pfad)
-    gesucht = (nutz_pfad.name + ".auf").lower()
+def find_order_file(payload_path: Path) -> Optional[Path]:
+    """Locate ``<file>.auf`` next to *payload_path* case-insensitively."""
+    payload_path = Path(payload_path)
+    expected_name = (payload_path.name + ".auf").lower()
     try:
-        for kandidat in nutz_pfad.parent.iterdir():
-            if kandidat.name.lower() == gesucht and kandidat.is_file():
-                return kandidat
+        for candidate in payload_path.parent.iterdir():
+            if candidate.name.lower() == expected_name and candidate.is_file():
+                return candidate
     except OSError:
         return None
     return None
 
 
-def finde_nutzdatei(auf_pfad: Path) -> Optional[Path]:
-    """Die Nutzdatendatei zu `<Datei>.auf` (Endung abschneiden)."""
-    auf_pfad = Path(auf_pfad)
-    if auf_pfad.suffix.lower() != ".auf":
+def find_payload_file(auf_path: Path) -> Optional[Path]:
+    """Locate the payload file corresponding to ``<file>.auf``."""
+    auf_path = Path(auf_path)
+    if auf_path.suffix.lower() != ".auf":
         return None
-    kandidat = auf_pfad.with_suffix("")
-    return kandidat if kandidat.is_file() else None
+    candidate = auf_path.with_suffix("")
+    return candidate if candidate.is_file() else None
 
 
-def lese_felder(roh: bytes) -> Dict[str, str]:
+def read_fields(roh: bytes) -> Dict[str, str]:
+    """Slice raw ISO-8859-1 order record bytes into named fixed-width fields."""
     text = roh.decode("iso-8859-1")
-    return {name: text[start - 1:start - 1 + laenge]
-            for name, start, laenge, _ in FELDER}
+    return {name: text[start - 1:start - 1 + length]
+            for name, start, length, _ in FELDER}
 
 
-def _zahl(wert: str) -> Optional[int]:
-    wert = wert.strip()
-    return int(wert) if wert.isdigit() else None
+def _parse_int(value: str) -> Optional[int]:
+    stripped = value.strip()
+    return int(stripped) if stripped.isdigit() else None
 
 
-def _zeit(wert: str) -> str:
-    """JHJJMMTThhmmss -> TT.MM.JJJJ hh:mm:ss; Nullen = leer."""
-    w = wert.strip()
-    if not w.strip("0"):
+def _format_timestamp(value: str) -> str:
+    """Format ``CCYYMMDDhhmmss`` as ``DD.MM.YYYY hh:mm:ss``; all zeros yield empty."""
+    stripped = value.strip()
+    if not stripped.strip("0"):
         return ""
-    if len(w) == 14 and w.isdigit():
-        return f"{w[6:8]}.{w[4:6]}.{w[0:4]} {w[8:10]}:{w[10:12]}:{w[12:14]}"
-    return w
+    if len(stripped) == 14 and stripped.isdigit():
+        return (
+            f"{stripped[6:8]}.{stripped[4:6]}.{stripped[0:4]} "
+            f"{stripped[8:10]}:{stripped[10:12]}:{stripped[12:14]}"
+        )
+    return stripped
 
 
-def _code(wert: str, tabelle: Dict[str, str]) -> str:
-    w = wert.strip()
-    if w in tabelle:
-        return f"{w} ({tabelle[w]})"
-    return tr("{w} (meaning not available)").format(w=w) if w else "—"
+def _lookup_code(value: str, table: Dict[str, str]) -> str:
+    stripped = value.strip()
+    if stripped in table:
+        return f"{stripped} ({table[stripped]})"
+    return tr("{w} (meaning not available)").format(w=stripped) if stripped else "—"
 
 
-def klartext(name: str, wert: str) -> str:
-    if name in _IK_FELDER:
-        return codelisten.describe_ik(wert.strip())
+def plain_text(name: str, wert: str) -> str:
+    """Return a human-readable display string for an order-record field."""
+    if name in _IK_FIELDS:
+        return code_lists.describe_ik(wert.strip())
     if name in ("erstellt", "gesendet"):
-        return _zeit(wert) or "—"
+        return _format_timestamp(wert) or "—"
     if name in ("groesse_nutzdaten", "groesse_uebertragen"):
-        zahl = _zahl(wert)
-        return f"{zahl} Bytes" if zahl is not None else repr(wert)
+        num = _parse_int(wert)
+        return f"{num} Bytes" if num is not None else repr(wert)
     if name == "zeichensatz":
-        return _code(wert, _ZEICHENSATZ)
+        return _lookup_code(wert, _CHARSETS)
     if name in ("komprimierung", "verschluesselung"):
-        return _code(wert, _KEINE)
+        return _lookup_code(wert, _NONE_MAP)
     if name == "fehler_nummer":
         return wert.strip() if wert.strip("0 ") else "—"
     return wert.strip() or "—"
 
 
 # ---------------------------------------------------------------------------
-# Nutzdatendatei
+# Payload file inspection
 # ---------------------------------------------------------------------------
 
 @dataclass
-class _Nutzdaten:
-    groesse: int
+class _PayloadInfo:
+    size: int
     crlf: int
-    unb_absender: str
-    unb_empfaenger: str
-    unb_zeit: str
-    logischer_name: str
-    le_ik: str
-    kostentraeger: List[str]
+    unb_sender: str
+    unb_recipient: str
+    unb_timestamp: str
+    logical_name: str
+    provider_ik: str
+    payer_info: List[str]
 
 
-def _lese_nutzdaten(pfad: Path) -> _Nutzdaten:
-    roh = pfad.read_bytes()
-    text = roh.decode("iso-8859-1")
+def _read_payload_info(path: Path) -> _PayloadInfo:
+    raw_bytes = path.read_bytes()
+    text = raw_bytes.decode("iso-8859-1")
     tok = SegmentTokenizer()
-    segmente = [tok.parse_segment(s) for s in tok.tokenize_segments(text)]
-    unb = next((s for s in segmente if s.get("tag") == "UNB"), None)
+    segments = [tok.parse_segment(s) for s in tok.tokenize_segments(text)]
+    unb = next((s for s in segments if s.get("tag") == "UNB"), None)
     if unb is None:
         raise ValueError(tr("No UNB segment in the payload file."))
     g = ContentHelper.get_field
-    kostentraeger: List[str] = []
-    le_ik = ""
-    for seg in segmente:
+    payer_info: List[str] = []
+    provider_ik = ""
+    for seg in segments:
         if seg.get("tag") != "FKT":
             continue
-        le_ik = le_ik or (g(seg, 2) or "").strip()
+        provider_ik = provider_ik or (g(seg, 2) or "").strip()
         ik = (g(seg, 3) or "").strip()
-        if ik and ik not in kostentraeger:
-            kostentraeger.append(ik)
-    return _Nutzdaten(
-        groesse=len(roh),
-        crlf=roh.count(b"\r\n"),
-        unb_absender=(g(unb, 1) or "").strip(),
-        unb_empfaenger=(g(unb, 2) or "").strip(),
-        unb_zeit=f"{g(unb, 3, 0) or ''}{g(unb, 3, 1) or ''}".strip(),
-        logischer_name=(g(unb, 6) or "").strip(),
-        le_ik=le_ik,
-        kostentraeger=kostentraeger,
+        if ik and ik not in payer_info:
+            payer_info.append(ik)
+    return _PayloadInfo(
+        size=len(raw_bytes),
+        crlf=raw_bytes.count(b"\r\n"),
+        unb_sender=(g(unb, 1) or "").strip(),
+        unb_recipient=(g(unb, 2) or "").strip(),
+        unb_timestamp=f"{g(unb, 3, 0) or ''}{g(unb, 3, 1) or ''}".strip(),
+        logical_name=(g(unb, 6) or "").strip(),
+        provider_ik=provider_ik,
+        payer_info=payer_info,
     )
 
 
 # ---------------------------------------------------------------------------
-# Versandweg laut Kostenträgerdatei
+# Delivery route according to payer directory
 # ---------------------------------------------------------------------------
 
-def datenannahmestelle(kostentraeger_ik: str, max_schritte: int = 4
+def data_receiving_office(kostentraeger_ik: str, max_schritte: int = 4
                        ) -> Tuple[Dict[str, str], List[str]]:
-    """
-    DFÜ-Annahmestelle zu einem Kostenträger-IK.
+    """Resolve the DFÜ data receiving office for a payer IK.
 
-    Viele Kassen-IKs haben in der Kostenträgerdatei keine eigene Annahmestelle,
-    sondern verweisen auf ein anderes Kostenträger-IK (Verknüpfung "Zahlung"),
-    das sie dann hat — z. B. BARMER 104080005 -> 104940005 -> DDG. Dem Verweis
-    wird hier gefolgt. Rückgabe: (Annahmestelle, Weg der IKs).
+    Many health-insurer IKs have no direct receiving office in the payer file
+    and instead link to another payer IK ("payment" link) that has one — e.g.
+    BARMER 104080005 -> 104940005 -> DDG. Follows links up to *max_schritte*
+    hops.
+
+    Args:
+        kostentraeger_ik: Payer institution code (IK).
+        max_schritte: Maximum number of referral hops to follow.
+
+    Returns:
+        Tuple ``(receiving_office_dict, ik_chain)``.
     """
-    weg = [kostentraeger_ik]
+    chain = [kostentraeger_ik]
     ik = kostentraeger_ik
     for _ in range(max_schritte):
-        stelle = codelisten.annahmestelle(ik, "dfu")
-        if stelle.get("ik"):
-            return stelle, weg
-        naechstes = codelisten.annahmestelle(ik, "zahlung").get("ik", "")
-        if not naechstes or naechstes in weg:
+        office = code_lists.receiving_office(ik, "dfu")
+        if office.get("ik"):
+            return office, chain
+        next_ik = code_lists.receiving_office(ik, "zahlung").get("ik", "")
+        if not next_ik or next_ik in chain:
             break
-        weg.append(naechstes)
-        ik = naechstes
-    return {}, weg
+        chain.append(next_ik)
+        ik = next_ik
+    return {}, chain
 
 
-def _versand_zeilen(kostentraeger_ik: str, stelle: Dict[str, str],
-                    weg: List[str]) -> List[str]:
-    zeilen = [tr("Payer: {v2}").format(v2=codelisten.describe_ik(kostentraeger_ik))]
-    if len(weg) > 1:
-        zeilen.append(tr("  refers in the payer file to: {liste}").format(liste=" -> ".join(weg[1:])))
-    if not stelle:
-        zeilen.append(tr(
+def _routing_lines(payer_ik: str, office: Dict[str, str],
+                   chain: List[str]) -> List[str]:
+    lines = [tr("Payer: {v2}").format(v2=code_lists.describe_ik(payer_ik))]
+    if len(chain) > 1:
+        lines.append(tr("  refers in the payer file to: {liste}").format(liste=" -> ".join(chain[1:])))
+    if not office:
+        lines.append(tr(
             "  No data receiving office found in the payer file — please check the current payer file."
         ))
-        return zeilen
-    text = codelisten.describe_ik(stelle["ik"])
-    if stelle.get("art_text"):
-        text += f" [{stelle['art_text']}]"
-    zeilen.append(tr("  Data receiving office (DFÜ): {text}").format(text=text))
-    eintrag = codelisten.kostentraeger(stelle["ik"])
-    if eintrag.get("email"):
-        zeilen.append(tr("  E-mail address: {email}").format(email=eintrag['email']))
+        return lines
+    text = code_lists.describe_ik(office["ik"])
+    if office.get("art_text"):
+        text += f" [{office['art_text']}]"
+    lines.append(tr("  Data receiving office (DFÜ): {text}").format(text=text))
+    entry = code_lists.payer_info(office["ik"])
+    if entry.get("email"):
+        lines.append(tr("  E-mail address: {email}").format(email=entry['email']))
     else:
-        zeilen.append(tr("  E-mail address: not in the payer file"))
-    anschrift = ", ".join(p for p in [
-        str(eintrag.get("strasse", "")).strip(),
-        f"{eintrag.get('plz', '')} {eintrag.get('ort', '')}".strip(),
+        lines.append(tr("  E-mail address: not in the payer file"))
+    address = ", ".join(p for p in [
+        str(entry.get("strasse", "")).strip(),
+        f"{entry.get('plz', '')} {entry.get('ort', '')}".strip(),
     ] if p)
-    if anschrift:
-        zeilen.append(tr("  Address: {anschrift}").format(anschrift=anschrift))
-    return zeilen
+    if address:
+        lines.append(tr("  Address: {anschrift}").format(anschrift=address))
+    return lines
 
 
 # ---------------------------------------------------------------------------
-# Prüfung
+# Validation
 # ---------------------------------------------------------------------------
 
-def _pruefe_groesse(b: Bericht, nutz: _Nutzdaten, nutz_pfad: Path) -> None:
-    f = b.felder
-    soll_nutz = _zahl(f["groesse_nutzdaten"])
-    soll_ueb = _zahl(f["groesse_uebertragen"])
-    ist = nutz.groesse
-    if soll_nutz is None or soll_ueb is None:
-        b.add(FEHLER, tr(
+def _check_size(report: OrderReport, payload: _PayloadInfo, payload_path: Path) -> None:
+    fields = report.fields
+    expected_payload = _parse_int(fields["groesse_nutzdaten"])
+    expected_transferred = _parse_int(fields["groesse_uebertragen"])
+    actual_size = payload.size
+    if expected_payload is None or expected_transferred is None:
+        report.add(ERROR, tr(
             "File size in the order record is not a number ({groesse_nutzdaten!r} / {groesse_uebertragen!r})."
-        ).format(groesse_nutzdaten=f['groesse_nutzdaten'], groesse_uebertragen=f['groesse_uebertragen']))
+        ).format(groesse_nutzdaten=fields['groesse_nutzdaten'], groesse_uebertragen=fields['groesse_uebertragen']))
         return
 
-    unveraendert = (f["verschluesselung"].strip() in ("00", "")
-                    and f["komprimierung"].strip() in ("00", ""))
-    if unveraendert:
-        if soll_nutz == ist and soll_ueb == ist:
-            b.add(OK, tr("File size matches ({ist} bytes).").format(ist=ist))
+    unmodified = (fields["verschluesselung"].strip() in ("00", "")
+                  and fields["komprimierung"].strip() in ("00", ""))
+    if unmodified:
+        if expected_payload == actual_size and expected_transferred == actual_size:
+            report.add(OK, tr("File size matches ({ist} bytes).").format(ist=actual_size))
             return
-        laut_auf = (f"{soll_nutz}" if soll_nutz == soll_ueb
-                    else f"{soll_nutz} / {soll_ueb}")
-        b.add(FEHLER, tr(
+        declared = (f"{expected_payload}" if expected_payload == expected_transferred
+                    else f"{expected_payload} / {expected_transferred}")
+        report.add(ERROR, tr(
             "File size does not match: order record {laut_auf} bytes, file {ist} bytes (difference {v2:+d})."
-        ).format(laut_auf=laut_auf, ist=ist, v2=ist - soll_nutz))
-        if nutz.crlf and soll_nutz == ist - nutz.crlf:
-            b.add(HINWEIS, tr(
+        ).format(laut_auf=declared, ist=actual_size, v2=actual_size - expected_payload))
+        if payload.crlf and expected_payload == actual_size - payload.crlf:
+            report.add(NOTE, tr(
                 "The file is larger by exactly the number of its Windows line breaks (CR LF). It was probably saved in an editor after the order record was created."
             ))
-        elif soll_nutz != soll_ueb:
-            b.add(HINWEIS, tr(
+        elif expected_payload != expected_transferred:
+            report.add(NOTE, tr(
                 "The two size fields differ although according to the order record the file was neither compressed nor encrypted."
             ))
-        _hinweis_juenger(b, nutz_pfad)
+        _note_if_payload_newer(report, payload_path)
         return
 
-    # Verschlüsselt oder komprimiert: Nutzdaten = Original, übertragen = Datei
-    if ist == soll_ueb:
-        b.add(OK, tr(
+    # Encrypted or compressed: payload = original, transferred = transmitted file
+    if actual_size == expected_transferred:
+        report.add(OK, tr(
             "File size matches the transferred size ({ist} bytes; unencrypted {soll_nutz} bytes)."
-        ).format(ist=ist, soll_nutz=soll_nutz))
-    elif ist == soll_nutz:
-        b.add(HINWEIS, tr(
+        ).format(ist=actual_size, soll_nutz=expected_payload))
+    elif actual_size == expected_payload:
+        report.add(NOTE, tr(
             "The file has the unencrypted size ({ist} bytes). According to the order record it is transferred encrypted or compressed with {soll_ueb} bytes — the deviation is therefore not an error."
-        ).format(ist=ist, soll_ueb=soll_ueb))
+        ).format(ist=actual_size, soll_ueb=expected_transferred))
     else:
-        b.add(FEHLER, tr(
+        report.add(ERROR, tr(
             "File size does not match: order record {soll_nutz} (unencrypted) / {soll_ueb} (transferred) bytes, file {ist} bytes."
-        ).format(soll_nutz=soll_nutz, soll_ueb=soll_ueb, ist=ist))
-        _hinweis_juenger(b, nutz_pfad)
+        ).format(soll_nutz=expected_payload, soll_ueb=expected_transferred, ist=actual_size))
+        _note_if_payload_newer(report, payload_path)
 
 
-def _hinweis_juenger(b: Bericht, nutz_pfad: Path) -> None:
+def _note_if_payload_newer(report: OrderReport, payload_path: Path) -> None:
     try:
-        if os.path.getmtime(nutz_pfad) > os.path.getmtime(b.auf_pfad) + 2:
-            b.add(HINWEIS, tr(
+        if os.path.getmtime(payload_path) > os.path.getmtime(report.auf_path) + 2:
+            report.add(NOTE, tr(
                 "According to the modification date, the payload file was saved after the order record — probably changed afterwards. Recreate the order record."
             ))
     except OSError:
         pass
 
 
-def _pruefe_ik(b: Bericht, nutz: _Nutzdaten) -> List[str]:
-    f = {k: b.felder[k].strip() for k in _IK_FELDER}
-    absender = {f["absender_eigner"], f["absender_physisch"]}
-    empfaenger = {f["empfaenger_nutzer"], f["empfaenger_physisch"]}
+def _check_iks(report: OrderReport, payload: _PayloadInfo) -> List[str]:
+    fields = {k: report.fields[k].strip() for k in _IK_FIELDS}
+    senders = {fields["absender_eigner"], fields["absender_physisch"]}
+    recipients = {fields["empfaenger_nutzer"], fields["empfaenger_physisch"]}
 
-    vertauscht = (nutz.unb_empfaenger in absender
-                  and (nutz.unb_absender in empfaenger
-                       or (nutz.le_ik and nutz.le_ik in empfaenger)))
-    if vertauscht:
-        b.add(FEHLER, tr(
+    swapped = (payload.unb_recipient in senders
+               and (payload.unb_sender in recipients
+                    or (payload.provider_ik and payload.provider_ik in recipients)))
+    if swapped:
+        report.add(ERROR, tr(
             "Sender and recipient are swapped in the order record: the receiving office {v2} is entered as sender."
-        ).format(v2=codelisten.describe_ik(nutz.unb_empfaenger)))
+        ).format(v2=code_lists.describe_ik(payload.unb_recipient)))
     else:
-        if nutz.unb_absender in absender:
-            b.add(OK, tr("Sender matches the UNB of the payload file."))
+        if payload.unb_sender in senders:
+            report.add(OK, tr("Sender matches the UNB of the payload file."))
         else:
-            b.add(FEHLER, tr(
+            report.add(ERROR, tr(
                 "Sender in the order record ({liste}) does not match the UNB sender {unb_absender}."
-            ).format(liste=' / '.join(sorted(absender)), unb_absender=nutz.unb_absender))
-        if f["empfaenger_physisch"] == nutz.unb_empfaenger:
-            b.add(OK, tr("Recipient matches the UNB of the payload file."))
+            ).format(liste=' / '.join(sorted(senders)), unb_absender=payload.unb_sender))
+        if fields["empfaenger_physisch"] == payload.unb_recipient:
+            report.add(OK, tr("Recipient matches the UNB of the payload file."))
         else:
-            b.add(FEHLER, tr(
+            report.add(ERROR, tr(
                 "Recipient in the order record ({v2}) does not match the UNB recipient {unb_empfaenger}."
-            ).format(v2=f['empfaenger_physisch'] or 'leer', unb_empfaenger=nutz.unb_empfaenger))
-        if f["empfaenger_nutzer"] != f["empfaenger_physisch"]:
-            b.add(HINWEIS, tr("Recipient (user) and recipient (physical) differ."))
-    return [f["empfaenger_physisch"]]
+            ).format(v2=fields['empfaenger_physisch'] or 'leer', unb_empfaenger=payload.unb_recipient))
+        if fields["empfaenger_nutzer"] != fields["empfaenger_physisch"]:
+            report.add(NOTE, tr("Recipient (user) and recipient (physical) differ."))
+    return [fields["empfaenger_physisch"]]
 
 
-def _pruefe_routing(b: Bericht, nutz: _Nutzdaten, auf_empfaenger: str) -> None:
-    if not nutz.kostentraeger:
-        b.add(WARNUNG, tr("No payer IK found in FKT — delivery route cannot be determined."))
+def _check_routing(report: OrderReport, payload: _PayloadInfo, auf_recipient: str) -> None:
+    if not payload.payer_info:
+        report.add(WARNING, tr("No payer IK found in FKT — delivery route cannot be determined."))
         return
-    stellen: Dict[str, List[str]] = {}
-    for kt in nutz.kostentraeger:
-        stelle, weg = datenannahmestelle(kt)
-        b.versand.extend(_versand_zeilen(kt, stelle, weg))
-        if stelle.get("ik"):
-            stellen.setdefault(stelle["ik"], []).append(kt)
+    offices: Dict[str, List[str]] = {}
+    for payer_ik in payload.payer_info:
+        office, chain = data_receiving_office(payer_ik)
+        report.routing_lines.extend(_routing_lines(payer_ik, office, chain))
+        if office.get("ik"):
+            offices.setdefault(office["ik"], []).append(payer_ik)
 
-    if not stellen:
-        b.add(WARNUNG, tr("Data receiving office unknown according to the payer file."))
+    if not offices:
+        report.add(WARNING, tr("Data receiving office unknown according to the payer file."))
         return
-    if len(stellen) > 1:
-        b.add(FEHLER, tr(
+    if len(offices) > 1:
+        report.add(ERROR, tr(
             "The file contains invoices for different data receiving offices: {liste}. A separate delivery is needed per receiving office."
-        ).format(liste=", ".join(codelisten.describe_ik(ik) for ik in stellen)))
+        ).format(liste=", ".join(code_lists.describe_ik(ik) for ik in offices)))
         return
-    soll = next(iter(stellen))
-    pruefen = {"Auftragssatz": auf_empfaenger, "UNB": nutz.unb_empfaenger}
-    abweichend = [wo for wo, ik in pruefen.items() if ik != soll]
-    if not abweichend:
-        b.add(OK, tr("Recipient is the data receiving office according to the payer file."))
+    expected_ik = next(iter(offices))
+    to_check = {"Auftragssatz": auf_recipient, "UNB": payload.unb_recipient}
+    mismatches = [where for where, ik in to_check.items() if ik != expected_ik]
+    if not mismatches:
+        report.add(OK, tr("Recipient is the data receiving office according to the payer file."))
     else:
-        b.add(FEHLER, tr(
+        report.add(ERROR, tr(
             "Recipient ({liste}: {v2}) is not the data receiving office according to the payer file ({v3}). If the payer file is outdated, compare with the current version."
-        ).format(liste=' / '.join(abweichend), v2=codelisten.describe_ik(pruefen[abweichend[0]]), v3=codelisten.describe_ik(soll)))
+        ).format(liste=' / '.join(mismatches), v2=code_lists.describe_ik(to_check[mismatches[0]]), v3=code_lists.describe_ik(expected_ik)))
 
 
-def pruefe(pfad: Path) -> Bericht:
-    """
-    Prüft einen Auftragssatz. `pfad` darf die .auf-Datei oder die
-    Nutzdatendatei sein; die jeweils andere wird daneben gesucht.
+def check_order_record(pfad: Path) -> OrderReport:
+    """Validate an order record (``.auf``) against its companion ESOL payload file.
+
+    Args:
+        pfad: Path to either the ``.auf`` file or the payload file; the
+            corresponding companion file is searched next to it.
+
+    Returns:
+        Populated ``OrderReport`` instance with findings and routing info.
     """
     pfad = Path(pfad)
     if pfad.suffix.lower() == ".auf":
-        auf_pfad, nutz_pfad = pfad, finde_nutzdatei(pfad)
+        auf_path, payload_path = pfad, find_payload_file(pfad)
     else:
-        auf_pfad, nutz_pfad = finde_auftragssatz(pfad), pfad
-        if auf_pfad is None:
-            b = Bericht(auf_pfad=Path(str(pfad) + ".auf"), nutz_pfad=pfad)
-            b.add(WARNUNG, tr("No order record {name}.auf found next to the file.").format(name=pfad.name))
-            return b
+        auf_path, payload_path = find_order_file(pfad), pfad
+        if auf_path is None:
+            report = OrderReport(auf_path=Path(str(pfad) + ".auf"), payload_path=pfad)
+            report.add(WARNING, tr("No order record {name}.auf found next to the file.").format(name=pfad.name))
+            return report
 
-    b = Bericht(auf_pfad=auf_pfad, nutz_pfad=nutz_pfad)
-    roh = auf_pfad.read_bytes()
-    b.felder = lese_felder(roh)
-    f = b.felder
+    report = OrderReport(auf_path=auf_path, payload_path=payload_path)
+    raw_bytes = auf_path.read_bytes()
+    report.fields = read_fields(raw_bytes)
+    fields = report.fields
 
-    # Aufbau
-    verlaesslich = len(roh) == SATZLAENGE
-    if not verlaesslich:
+    # Structure checks
+    is_reliable = len(raw_bytes) == RECORD_LENGTH
+    if not is_reliable:
         extra = ""
-        if roh.endswith((b"\r\n", b"\n")) and len(roh.rstrip(b"\r\n")) == SATZLAENGE:
+        if raw_bytes.endswith((b"\r\n", b"\n")) and len(raw_bytes.rstrip(b"\r\n")) == RECORD_LENGTH:
             extra = tr(" There is a line break at the end that does not belong there.")
-        b.add(FEHLER, tr(
+        report.add(ERROR, tr(
             "Order record has {n_roh} instead of {SATZLAENGE} characters — the fields after the deviation are shifted and not reliable below.{extra}"
-        ).format(n_roh=len(roh), SATZLAENGE=SATZLAENGE, extra=extra))
+        ).format(n_roh=len(raw_bytes), SATZLAENGE=RECORD_LENGTH, extra=extra))
     else:
-        b.add(OK, tr("Length {SATZLAENGE} characters.").format(SATZLAENGE=SATZLAENGE))
-    if f["kennung"] != "500000" or _zahl(f["laenge"]) != SATZLAENGE:
-        b.add(FEHLER, tr(
+        report.add(OK, tr("Length {SATZLAENGE} characters.").format(SATZLAENGE=RECORD_LENGTH))
+    if fields["kennung"] != "500000" or _parse_int(fields["laenge"]) != RECORD_LENGTH:
+        report.add(ERROR, tr(
             "Header of the order record invalid (identifier {kennung!r}, length {laenge!r})."
-        ).format(kennung=f['kennung'], laenge=f['laenge']))
-    zs = f["zeichensatz"].strip()
-    if verlaesslich and zs != "I1":
-        b.add(HINWEIS, tr("Character set {v2} — ESOL files are ISO-8859-1 (I1).").format(v2=_code(zs, _ZEICHENSATZ)))
-    if f["fehler_nummer"].strip("0 "):
-        b.add(WARNUNG, tr("An error number is entered in the order record: {v2}.").format(v2=f['fehler_nummer'].strip()))
+        ).format(kennung=fields['kennung'], laenge=fields['laenge']))
+    charset = fields["zeichensatz"].strip()
+    if is_reliable and charset != "I1":
+        report.add(NOTE, tr("Character set {v2} — ESOL files are ISO-8859-1 (I1).").format(v2=_lookup_code(charset, _CHARSETS)))
+    if fields["fehler_nummer"].strip("0 "):
+        report.add(WARNING, tr("An error number is entered in the order record: {v2}.").format(v2=fields['fehler_nummer'].strip()))
 
-    if nutz_pfad is None:
-        b.add(WARNUNG, tr(
+    if payload_path is None:
+        report.add(WARNING, tr(
             "Payload file {name} not found — only the order record was checked."
-        ).format(name=auf_pfad.with_suffix('').name))
-        return b
+        ).format(name=auf_path.with_suffix('').name))
+        return report
 
     try:
-        nutz = _lese_nutzdaten(nutz_pfad)
+        payload = _read_payload_info(payload_path)
     except (OSError, ValueError) as exc:
-        b.add(FEHLER, tr("Payload file not readable: {exc}").format(exc=exc))
-        return b
+        report.add(ERROR, tr("Payload file not readable: {exc}").format(exc=exc))
+        return report
 
-    if not verlaesslich:
-        # Verschobene Felder würden nur Folgefehler erzeugen. Der Versandweg
-        # kommt aus der Nutzdatendatei und ist trotzdem verlässlich.
-        _pruefe_routing(b, nutz, f["empfaenger_physisch"].strip())
-        return b
+    if not is_reliable:
+        # Shifted fixed-width fields would only produce cascading errors,
+        # whereas routing comes from the payload file and remains reliable.
+        _check_routing(report, payload, fields["empfaenger_physisch"].strip())
+        return report
 
-    if f["dateiname"].strip() == nutz_pfad.name:
-        b.add(OK, tr("File name matches."))
+    if fields["dateiname"].strip() == payload_path.name:
+        report.add(OK, tr("File name matches."))
     else:
-        b.add(FEHLER, tr("File name in the order record ({v2!r}) does not match the file {name}.").format(v2=f['dateiname'].strip(), name=nutz_pfad.name))
-    if f["logischer_name"].strip() == nutz.logischer_name:
-        b.add(OK, tr("Logical file name matches the UNB."))
+        report.add(ERROR, tr("File name in the order record ({v2!r}) does not match the file {name}.").format(v2=fields['dateiname'].strip(), name=payload_path.name))
+    if fields["logischer_name"].strip() == payload.logical_name:
+        report.add(OK, tr("Logical file name matches the UNB."))
     else:
-        b.add(FEHLER, tr(
+        report.add(ERROR, tr(
             "Logical file name in the order record ({v2!r}) does not match the UNB ({logischer_name!r})."
-        ).format(v2=f['logischer_name'].strip(), logischer_name=nutz.logischer_name))
+        ).format(v2=fields['logischer_name'].strip(), logischer_name=payload.logical_name))
 
-    _pruefe_groesse(b, nutz, nutz_pfad)
-    empfaenger = _pruefe_ik(b, nutz)
-    _pruefe_routing(b, nutz, empfaenger[0])
-    return b
+    _check_size(report, payload, payload_path)
+    recipients = _check_iks(report, payload)
+    _check_routing(report, payload, recipients[0])
+    return report
 
 
 # ---------------------------------------------------------------------------
-# Ausgabe
+# Report formatting
 # ---------------------------------------------------------------------------
 
-_BESCHRIFTUNG = {name: text for name, _, _, text in FELDER}
+_FIELD_LABELS = {name: text for name, _, _, text in FELDER}
 
 
-def bericht_text(b: Bericht) -> str:
-    zeilen = [tr("Order record: {name}").format(name=b.auf_pfad.name)]
-    if b.felder:
-        zeilen.append("")
-        breite = max(len(_BESCHRIFTUNG[n]) for n in ANZEIGE) + 1
+def format_report(b: OrderReport) -> str:
+    """Format an ``OrderReport`` as a multi-line human-readable report."""
+    lines = [tr("Order record: {name}").format(name=b.auf_path.name)]
+    if b.fields:
+        lines.append("")
+        width = max(len(_FIELD_LABELS[n]) for n in ANZEIGE) + 1
         for name in ANZEIGE:
-            zeilen.append(f"  {(_BESCHRIFTUNG[name] + ':').ljust(breite)} "
-                          f"{klartext(name, b.felder[name])}")
-    zeilen.append("")
-    zeilen.append(tr("Check:"))
-    for befund in b.befunde:
-        zeilen.append(f"  {tr(befund.stufe):<8}{befund.text}")
-    if b.versand:
-        zeilen.append("")
-        zeilen.append(tr("Delivery according to the payer file:"))
-        zeilen.extend(f"  {z}" for z in b.versand)
-    return "\n".join(zeilen) + "\n"
+            lines.append(f"  {(_FIELD_LABELS[name] + ':').ljust(width)} "
+                         f"{plain_text(name, b.fields[name])}")
+    lines.append("")
+    lines.append(tr("Check:"))
+    for finding in b.findings:
+        lines.append(f"  {tr(finding.level):<8}{finding.text}")
+    if b.routing_lines:
+        lines.append("")
+        lines.append(tr("Delivery according to the payer file:"))
+        lines.extend(f"  {line}" for line in b.routing_lines)
+    return "\n".join(lines) + "\n"

@@ -1,29 +1,28 @@
 #!/usr/bin/env python3
-"""
-Import der Kostenträger-Verzeichnisse nach data/kostentraeger.json.
+"""Import payer directories into data/kostentraeger.json.
 
-In den ESOL-Dateien stehen an vier Stellen Institutionskennzeichen: im UNB
-(Absender/Empfänger) sowie im FKT als IK des Leistungserbringers, des
-Kostenträgers und der Krankenkasse. In der Hotline ist eine neunstellige Zahl
-ohne Namen wertlos — dieses Skript baut die Nachschlagetabelle dafür.
+ESOL files reference institution codes (IK) in four places: in UNB
+(sender/recipient) and in FKT as the IK of the service provider, payer, and
+health insurer. For support hotlines, a nine-digit number without a name is
+useless — this script builds the lookup table for it.
 
-    python tools/import_kostentraeger.py
+    python -m py_esol.tools.import_payers
 
-Ohne Argumente werden die Dateien in quellen/ genommen. Vier Quellen, in
-dieser Rangfolge (die erste, die einen Namen liefert, gewinnt):
+Without arguments, files in sources/ are used. Four sources in priority order
+(the first source providing a name wins):
 
-  1. quellen/ktr_parsed.json        Kostenträgerdatei nach § 302 SGB V. Die
-                                    wichtigste Quelle: sie kennt zusätzlich die
-                                    Datenannahmestelle je Kasse — also die
-                                    Frage "wohin muss die Datei überhaupt?".
-  2. quellen/ktr_heilfuersorge.json Heilfürsorge (Polizei, Bundeswehr, PBeaKK).
-  3. quellen/gkvliste.txt           Breites GKV-IK-Verzeichnis (Tab-getrennt).
-  4. quellen/bgliste.txt            Unfallversicherungsträger (BG, Unfallkassen,
-                                    SVLFG, DVUA-Verbindungsstellen).
+  1. sources/ktr_parsed.json        Payer file pursuant to § 302 SGB V. Most
+                                    important source: also lists the data
+                                    receiving office per insurer ("where must
+                                    the file be sent?").
+  2. sources/ktr_heilfuersorge.json Medical care for police/armed forces/PBeaKK.
+  3. sources/gkvliste.txt           Broad GKV IK directory (tab-delimited).
+  4. sources/bgliste.txt            Accident insurance carriers (BG, Unfallkassen,
+                                    SVLFG, DVUA liaison offices).
 
-Bewusst NICHT übernommen werden Telefon- und Faxnummern aus bgliste.txt: sie
-veralten schnell, und eine falsche Nummer, die in der Hotline weitergegeben
-wird, ist schlimmer als keine.
+Phone and fax numbers from bgliste.txt are INTENTIONALLY NOT imported: they
+go stale quickly, and passing a wrong number along on a support call is worse
+than having none.
 """
 
 from __future__ import annotations
@@ -34,28 +33,28 @@ import json
 import sys
 from collections import Counter
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict
 from py_esol.i18n import add_lang_argument, tr
 from py_esol.paths import PROJECT_ROOT, get_sources_dir
 
 STANDARD_QUELLEN = get_sources_dir()
 STANDARD_ZIEL = PROJECT_ROOT / "data" / "kostentraeger.json"
 
-# Art des Trägers — steuert die Beschriftung in der Anzeige
+# Carrier type — controls display labeling
 ART_GKV = "gkv"
 ART_UV = "uv"
 ART_HEILFUERSORGE = "heilfuersorge"
 
-_ART_TEXT = {
+_CARRIER_TYPE_TEXT = {
     ART_GKV: "Krankenkasse / Kostenträger",
     ART_UV: "Unfallversicherungsträger",
     ART_HEILFUERSORGE: "Heilfürsorge",
 }
 
-# Art der Verknüpfung (VKG) in der Kostenträgerdatei nach § 302 SGB V.
-# Nur die Werte, die in den Quelldaten tatsächlich vorkommen und deren
-# Bedeutung belegt ist; für alles andere wird nichts geraten.
-_VKG_ART = {
+# Link type (VKG) in the payer file pursuant to § 302 SGB V.
+# Only values actually present in the source data with documented meaning;
+# nothing else is guessed.
+_VKG_TYPE_TEXT = {
     "01": "Kostenträger (Zahlung)",
     "02": "Datenannahmestelle mit Entschlüsselungsbefugnis",
     "03": "Datenannahmestelle ohne Entschlüsselungsbefugnis",
@@ -63,19 +62,19 @@ _VKG_ART = {
 }
 
 
-def normalisiere(text: Any) -> str:
-    """Randleerzeichen weg, Mehrfach-Leerzeichen zusammenziehen."""
+def normalize_text(text: Any) -> str:
+    """Trim leading/trailing whitespace and collapse internal whitespace."""
     if text is None:
         return ""
     return " ".join(str(text).replace(" ", " ").split())
 
 
-def _ist_ik(wert: str) -> bool:
-    """Ein IK ist neunstellig numerisch. Alles andere ist ein Kopfzeilenrest."""
-    return len(wert) == 9 and wert.isdigit()
+def _is_ik(value: str) -> bool:
+    """Return True if *value* is a 9-digit numeric IK (filters out header rows)."""
+    return len(value) == 9 and value.isdigit()
 
 
-def _leer() -> Dict[str, Any]:
+def _empty_record() -> Dict[str, Any]:
     return {
         "name": "",
         "zusatz": "",
@@ -92,191 +91,218 @@ def _leer() -> Dict[str, Any]:
     }
 
 
-# Quellen, die für die Art des Trägers maßgeblich sind, auch wenn eine
-# frühere Quelle den IK schon kannte: gkvliste.txt und die Kostenträgerdatei
-# führen auch Unfallversicherungsträger und Heilfürsorgestellen, kennzeichnen
-# sie aber nicht als solche. Ohne diese Regel stünde über einer
-# Berufsgenossenschaft "Krankenkasse".
-_ART_MASSGEBLICH = ("bgliste", "heilfuersorge")
+# Sources authoritative for the carrier type even when an earlier source already
+# knew the IK: gkvliste.txt and the payer file also list accident insurance
+# carriers and Heilfürsorge offices without flagging them as such. Without this
+# rule, a Berufsgenossenschaft would be labeled "Krankenkasse".
+_AUTHORITATIVE_TYPE_SOURCES = ("bgliste", "heilfuersorge")
 
 
-def _uebernehmen(ziel: Dict[str, Any], neu: Dict[str, Any]) -> None:
+def _merge_record(target: Dict[str, Any], new_entry: Dict[str, Any]) -> None:
+    """Fill missing fields without overwriting existing ones.
+
+    Higher-priority sources read first win while later directories fill gaps.
+    The sole exception is the carrier type; see ``_AUTHORITATIVE_TYPE_SOURCES``.
     """
-    Ergänzt fehlende Felder, überschreibt aber nie vorhandene. So gewinnt
-    immer die zuerst gelesene (höherwertige) Quelle, ohne dass die späteren
-    Verzeichnisse nutzlos werden — sie füllen die Lücken. Einzige Ausnahme ist
-    die Art des Trägers, siehe _ART_MASSGEBLICH.
-    """
-    if neu.get("art") and neu.get("quelle") in _ART_MASSGEBLICH:
-        ziel["art"] = neu["art"]
+    if new_entry.get("art") and new_entry.get("quelle") in _AUTHORITATIVE_TYPE_SOURCES:
+        target["art"] = new_entry["art"]
 
-    for schluessel, wert in neu.items():
-        if schluessel == "annahmestelle":
-            if wert and not ziel.get("annahmestelle"):
-                ziel["annahmestelle"] = wert
+    for key, value in new_entry.items():
+        if key == "annahmestelle":
+            if value and not target.get("annahmestelle"):
+                target["annahmestelle"] = value
             continue
-        if wert and not ziel.get(schluessel):
-            ziel[schluessel] = wert
+        if value and not target.get(key):
+            target[key] = value
 
 
 def lade_ktr_json(pfad: Path, art: str, quelle: str) -> Dict[str, Dict[str, Any]]:
-    """
-    Liest ktr_parsed.json / ktr_heilfuersorge.json: ein Objekt IK -> Eintrag.
+    """Read ktr_parsed.json / ktr_heilfuersorge.json (object mapping IK -> entry).
 
-    Die Verknüpfungen VKGDFU (Datenfernübertragung), VKGANS (Papier) und
-    VKGZIEL (Zahlung) werden zu einer flachen 'annahmestelle' zusammengefasst.
+    VKGDFU (electronic data transfer), VKGANS (paper), and VKGZIEL (payment)
+    links are consolidated into a flat ``annahmestelle`` dictionary.
+
+    Args:
+        pfad: Path to the JSON file.
+        art: Carrier type constant (e.g., ``ART_GKV``).
+        quelle: Source identifier string.
+
+    Returns:
+        Dictionary mapping 9-digit IKs to normalized payer entries.
+
+    Raises:
+        ValueError: If the JSON root element is not an object.
     """
     with pfad.open("r", encoding="utf-8") as fh:
-        daten = json.load(fh)
-    if not isinstance(daten, dict):
+        data = json.load(fh)
+    if not isinstance(data, dict):
         raise ValueError(tr("{name}: root element is not a JSON object").format(name=pfad.name))
 
-    ergebnis: Dict[str, Dict[str, Any]] = {}
-    for ik, eintrag in daten.items():
-        ik = normalisiere(ik)
-        if not _ist_ik(ik) or not isinstance(eintrag, dict):
+    result: Dict[str, Dict[str, Any]] = {}
+    for ik, entry in data.items():
+        ik = normalize_text(ik)
+        if not _is_ik(ik) or not isinstance(entry, dict):
             continue
 
-        ans = eintrag.get("ANS") if isinstance(eintrag.get("ANS"), dict) else {}
-        satz = _leer()
-        satz.update({
-            "name": normalisiere(eintrag.get("Name")),
+        ans = entry.get("ANS") if isinstance(entry.get("ANS"), dict) else {}
+        record = _empty_record()
+        record.update({
+            "name": normalize_text(entry.get("Name")),
             "art": art,
-            "plz": normalisiere(ans.get("PLZ")),
-            "ort": normalisiere(ans.get("Ort")),
-            "strasse": normalisiere(ans.get("StrassePostfach")),
-            "email": normalisiere(eintrag.get("eMail")),
+            "plz": normalize_text(ans.get("PLZ")),
+            "ort": normalize_text(ans.get("Ort")),
+            "strasse": normalize_text(ans.get("StrassePostfach")),
+            "email": normalize_text(entry.get("eMail")),
             "quelle": quelle,
         })
-        if normalisiere(eintrag.get("Bundesland")):
-            satz["zusatz"] = f"Land {normalisiere(eintrag['Bundesland'])}"
+        if normalize_text(entry.get("Bundesland")):
+            record["zusatz"] = f"Land {normalize_text(entry['Bundesland'])}"
 
-        annahme: Dict[str, Any] = {}
-        for feld, name in (("VKGDFU", "dfu"), ("VKGANS", "papier"), ("VKGZIEL", "zahlung")):
-            vkg = eintrag.get(feld)
+        receiving: Dict[str, Any] = {}
+        for xml_field, target_name in (("VKGDFU", "dfu"), ("VKGANS", "papier"), ("VKGZIEL", "zahlung")):
+            vkg = entry.get(xml_field)
             if not isinstance(vkg, dict):
                 continue
-            ziel_ik = normalisiere(vkg.get("IK"))
-            if not _ist_ik(ziel_ik):
+            target_ik = normalize_text(vkg.get("IK"))
+            if not _is_ik(target_ik):
                 continue
-            vkg_art = normalisiere(vkg.get("Art"))
-            annahme[name] = {
-                "ik": ziel_ik,
-                "art": vkg_art,
-                "art_text": _VKG_ART.get(vkg_art, ""),
-                "tarifkennzeichen": normalisiere(vkg.get("Tarifkennzeichen")),
+            vkg_type = normalize_text(vkg.get("Art"))
+            receiving[target_name] = {
+                "ik": target_ik,
+                "art": vkg_type,
+                "art_text": _VKG_TYPE_TEXT.get(vkg_type, ""),
+                "tarifkennzeichen": normalize_text(vkg.get("Tarifkennzeichen")),
             }
-        satz["annahmestelle"] = annahme
+        record["annahmestelle"] = receiving
 
-        if satz["name"]:
-            ergebnis[ik] = satz
-    return ergebnis
+        if record["name"]:
+            result[ik] = record
+    return result
 
 
 def lade_gkvliste(pfad: Path) -> Dict[str, Dict[str, Any]]:
+    """Read gkvliste.txt (tab-delimited: Kassen-IK / Name / PLZ / Ort / Straße).
+
+    Args:
+        pfad: Path to ``gkvliste.txt``.
+
+    Returns:
+        Dictionary mapping 9-digit IKs to normalized payer entries.
     """
-    Liest gkvliste.txt: Tab-getrennt, Spalten
-    Kassen-IK / Kassen Bezeichnung / PLZ / Ort / Straße.
-    """
-    ergebnis: Dict[str, Dict[str, Any]] = {}
+    result: Dict[str, Dict[str, Any]] = {}
     with pfad.open("r", encoding="utf-8", errors="replace", newline="") as fh:
-        for zeile in csv.reader(fh, delimiter="\t"):
-            if len(zeile) < 2:
+        for row in csv.reader(fh, delimiter="\t"):
+            if len(row) < 2:
                 continue
-            ik = normalisiere(zeile[0])
-            if not _ist_ik(ik):
-                continue  # überspringt zugleich die Kopfzeile
-            satz = _leer()
-            satz.update({
-                "name": normalisiere(zeile[1]),
+            ik = normalize_text(row[0])
+            if not _is_ik(ik):
+                continue  # Also skips the header row
+            record = _empty_record()
+            record.update({
+                "name": normalize_text(row[1]),
                 "art": ART_GKV,
-                "plz": normalisiere(zeile[2]) if len(zeile) > 2 else "",
-                "ort": normalisiere(zeile[3]) if len(zeile) > 3 else "",
-                "strasse": normalisiere(zeile[4]) if len(zeile) > 4 else "",
+                "plz": normalize_text(row[2]) if len(row) > 2 else "",
+                "ort": normalize_text(row[3]) if len(row) > 3 else "",
+                "strasse": normalize_text(row[4]) if len(row) > 4 else "",
                 "quelle": "gkvliste",
             })
-            if satz["name"]:
-                ergebnis[ik] = satz
-    return ergebnis
+            if record["name"]:
+                result[ik] = record
+    return result
 
 
 def lade_bgliste(pfad: Path) -> Dict[str, Dict[str, Any]]:
-    """
-    Liest bgliste.txt: Semikolon-getrennt, Spalten
-    IK / Nachfolge-IK / Gültig ab / Gültig bis / Name1 / Name2 / Strasse /
-    Land / PLZ / Ort / Vorwahl / Tel / Fax / IK-UNIDAV / KIM UNI-DAV.
+    """Read bgliste.txt (semicolon-delimited UV carrier directory).
 
-    Name2 ist die Bezirksverwaltung ("BV Köln", "Hauptverwaltung") und wandert
-    nach 'zusatz', damit der Trägername allein in der Kopfzeile stehen kann.
+    Columns: IK / Nachfolge-IK / Gültig ab / Gültig bis / Name1 / Name2 /
+    Strasse / Land / PLZ / Ort / Vorwahl / Tel / Fax / IK-UNIDAV / KIM UNI-DAV.
+
+    ``Name2`` holds the regional administration ("BV Köln", "Hauptverwaltung")
+    and is stored under ``zusatz`` so the carrier name stands alone in headers.
+
+    Args:
+        pfad: Path to ``bgliste.txt``.
+
+    Returns:
+        Dictionary mapping 9-digit IKs to normalized payer entries.
     """
-    ergebnis: Dict[str, Dict[str, Any]] = {}
+    result: Dict[str, Dict[str, Any]] = {}
     with pfad.open("r", encoding="utf-8", errors="replace", newline="") as fh:
-        for zeile in csv.reader(fh, delimiter=";"):
-            if len(zeile) < 5:
+        for row in csv.reader(fh, delimiter=";"):
+            if len(row) < 5:
                 continue
-            ik = normalisiere(zeile[0])
-            if not _ist_ik(ik):
+            ik = normalize_text(row[0])
+            if not _is_ik(ik):
                 continue
-            satz = _leer()
-            nachfolge = normalisiere(zeile[1])
-            satz.update({
-                "name": normalisiere(zeile[4]),
-                "zusatz": normalisiere(zeile[5]) if len(zeile) > 5 else "",
+            record = _empty_record()
+            successor = normalize_text(row[1])
+            record.update({
+                "name": normalize_text(row[4]),
+                "zusatz": normalize_text(row[5]) if len(row) > 5 else "",
                 "art": ART_UV,
-                "strasse": normalisiere(zeile[6]) if len(zeile) > 6 else "",
-                "plz": normalisiere(zeile[8]) if len(zeile) > 8 else "",
-                "ort": normalisiere(zeile[9]) if len(zeile) > 9 else "",
-                "gueltig_ab": normalisiere(zeile[2]),
-                "gueltig_bis": normalisiere(zeile[3]),
-                "nachfolge_ik": nachfolge if _ist_ik(nachfolge) else "",
+                "strasse": normalize_text(row[6]) if len(row) > 6 else "",
+                "plz": normalize_text(row[8]) if len(row) > 8 else "",
+                "ort": normalize_text(row[9]) if len(row) > 9 else "",
+                "gueltig_ab": normalize_text(row[2]),
+                "gueltig_bis": normalize_text(row[3]),
+                "nachfolge_ik": successor if _is_ik(successor) else "",
                 "quelle": "bgliste",
             })
-            if len(zeile) > 14 and "@" in normalisiere(zeile[14]):
-                satz["email"] = normalisiere(zeile[14])
-            if satz["name"]:
-                ergebnis[ik] = satz
-    return ergebnis
+            if len(row) > 14 and "@" in normalize_text(row[14]):
+                record["email"] = normalize_text(row[14])
+            if record["name"]:
+                result[ik] = record
+    return result
 
 
-def baue_tabelle(quellen: Path) -> Dict[str, Any]:
+def build_table(quellen: Path) -> Dict[str, Any]:
+    """Merge all available payer directories in *quellen*.
+
+    Missing files are skipped and noted in the output metadata so a partial set
+    of sources does not block importing.
+
+    Args:
+        quellen: Directory containing the payer source files.
+
+    Returns:
+        Structured dictionary ready to be serialized as ``kostentraeger.json``.
+
+    Raises:
+        ValueError: If none of the expected payer sources were found.
     """
-    Führt alle vorhandenen Verzeichnisse zusammen. Fehlt eine Datei, wird sie
-    übersprungen und im Ergebnis vermerkt — ein unvollständiger Satz Quellen
-    soll den Import nicht verhindern.
-    """
-    reihenfolge = [
+    order = [
         ("ktr_parsed.json", lambda p: lade_ktr_json(p, ART_GKV, "ktr")),
         ("ktr_heilfuersorge.json", lambda p: lade_ktr_json(p, ART_HEILFUERSORGE, "heilfuersorge")),
-        # bgliste vor gkvliste: die UV-Träger stehen in beiden Verzeichnissen,
-        # aber nur die bgliste kennt Bezirksverwaltung und Gültigkeitszeitraum.
+        # bgliste before gkvliste: UV carriers appear in both directories,
+        # but only bgliste includes regional administration and validity dates.
         ("bgliste.txt", lade_bgliste),
         ("gkvliste.txt", lade_gkvliste),
     ]
 
-    traeger: Dict[str, Dict[str, Any]] = {}
-    gelesen: Dict[str, int] = {}
-    fehlend: list[str] = []
+    carriers: Dict[str, Dict[str, Any]] = {}
+    read_counts: Dict[str, int] = {}
+    missing_files: list[str] = []
 
-    for dateiname, leser in reihenfolge:
-        pfad = quellen / dateiname
-        if not pfad.is_file():
-            fehlend.append(dateiname)
+    for filename, reader in order:
+        path = quellen / filename
+        if not path.is_file():
+            missing_files.append(filename)
             continue
-        teil = leser(pfad)
-        gelesen[dateiname] = len(teil)
-        for ik, satz in teil.items():
-            if ik in traeger:
-                _uebernehmen(traeger[ik], satz)
+        part = reader(path)
+        read_counts[filename] = len(part)
+        for ik, record in part.items():
+            if ik in carriers:
+                _merge_record(carriers[ik], record)
             else:
-                traeger[ik] = satz
+                carriers[ik] = record
 
-    if not traeger:
+    if not carriers:
         raise ValueError(
-            tr("None of the payer sources found. Expected in {quellen}: {liste}").format(quellen=quellen, liste=", ".join(name for name, _ in reihenfolge))
+            tr("None of the payer sources found. Expected in {quellen}: {liste}").format(quellen=quellen, liste=", ".join(name for name, _ in order))
         )
 
-    arten = Counter(satz.get("art", "") for satz in traeger.values())
-    mit_annahmestelle = sum(1 for s in traeger.values() if s.get("annahmestelle"))
+    type_counts = Counter(record.get("art", "") for record in carriers.values())
+    with_receiving_office = sum(1 for r in carriers.values() if r.get("annahmestelle"))
 
     return {
         "_hinweis": [
@@ -291,17 +317,18 @@ def baue_tabelle(quellen: Path) -> Dict[str, Any]:
             "schnell, und eine falsch weitergegebene Nummer ist schlimmer als keine.",
         ],
         "_quelle": {
-            "gelesen": gelesen,
-            "fehlende_dateien": fehlend,
-            "anzahl_ik": len(traeger),
-            "arten": {_ART_TEXT.get(a, a or "ohne Art"): n for a, n in sorted(arten.items())},
-            "mit_annahmestelle": mit_annahmestelle,
+            "gelesen": read_counts,
+            "fehlende_dateien": missing_files,
+            "anzahl_ik": len(carriers),
+            "arten": {_CARRIER_TYPE_TEXT.get(a, a or "ohne Art"): n for a, n in sorted(type_counts.items())},
+            "mit_annahmestelle": with_receiving_office,
         },
-        "traeger": dict(sorted(traeger.items())),
+        "traeger": dict(sorted(carriers.items())),
     }
 
 
 def main() -> None:
+    """CLI entrypoint for importing payer directories into JSON."""
     if sys.stdout and hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
@@ -310,33 +337,33 @@ def main() -> None:
     )
     add_lang_argument(parser)
     parser.add_argument(
-        "--quellen", "-q", default=str(STANDARD_QUELLEN),
+        "--sources", "-s", default=str(STANDARD_QUELLEN),
         help=tr("Directory with the source files (default: {name}/)").format(name=STANDARD_QUELLEN.name),
     )
     parser.add_argument("--out", "-o", default=str(STANDARD_ZIEL), help=tr("Target file"))
     args = parser.parse_args()
 
     try:
-        daten = baue_tabelle(Path(args.quellen))
+        data = build_table(Path(args.sources))
     except ValueError as e:
         print(tr("Error: {e}").format(e=e), file=sys.stderr)
         sys.exit(1)
 
-    ziel = Path(args.out)
-    ziel.parent.mkdir(parents=True, exist_ok=True)
-    ziel.write_text(json.dumps(daten, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    target_path = Path(args.out)
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    target_path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
-    quelle = daten["_quelle"]
+    meta = data["_quelle"]
     print(tr("Payer directories read:"))
-    for name, anzahl in quelle["gelesen"].items():
-        print(f"  {anzahl:6}  {name}")
-    if quelle["fehlende_dateien"]:
-        print(tr("  not found: {liste}").format(liste=', '.join(quelle['fehlende_dateien'])))
-    print(tr("\n  {anzahl_ik} institution codes in total").format(anzahl_ik=quelle['anzahl_ik']))
-    for art, anzahl in quelle["arten"].items():
-        print(f"    {anzahl:6}  {art}")
-    print(tr("    {mit_annahmestelle:6}  of which with data receiving office").format(mit_annahmestelle=quelle['mit_annahmestelle']))
-    print(tr("\nWritten: {ziel}").format(ziel=ziel))
+    for name, count in meta["gelesen"].items():
+        print(f"  {count:6}  {name}")
+    if meta["fehlende_dateien"]:
+        print(tr("  not found: {liste}").format(liste=', '.join(meta['fehlende_dateien'])))
+    print(tr("\n  {anzahl_ik} institution codes in total").format(anzahl_ik=meta['anzahl_ik']))
+    for carrier_type, count in meta["arten"].items():
+        print(f"    {count:6}  {carrier_type}")
+    print(tr("    {mit_annahmestelle:6}  of which with data receiving office").format(mit_annahmestelle=meta['mit_annahmestelle']))
+    print(tr("\nWritten: {ziel}").format(ziel=target_path))
 
 
 if __name__ == "__main__":

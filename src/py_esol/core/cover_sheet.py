@@ -8,7 +8,7 @@ from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
 
 
-def generate_begleitzettel_pdf(data: Dict[str, Any], output_path: str) -> str:
+def generate_cover_sheet_pdf(data: Dict[str, Any], output_path: str) -> str:
     """
     Generates a Begleitzettel PDF file according to the specifications in BegleitzettelBsp.pdf.
 

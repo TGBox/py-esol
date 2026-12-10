@@ -51,14 +51,14 @@ class TestSyntaxRules:
     
     def test_field_presence_rule_missing_mandatory_field(self, tokenizer):
         rule = field_presence_rule.FieldPresenceRule()
-        # FKT-Segment ohne verpflichtendes Feld 01 (Funktionscode)
+        # FKT segment missing mandatory field 01 (function code)
         ctx = make_context("UNB+UNOC:3'UNH+00001+SLGA:21:0:0'FKT+'UNT+2+00001'UNZ+1+00001'", tokenizer)
         errors = rule.validate(ctx)
         assert_error_code(errors, '1.2.2.3', 'Missing mandatory field should fail')
 
     def test_field_length_exceeded(self, tokenizer):
         rule = field_length_rule.FieldLengthRule()
-        # Erzeuge einen Wert, der das Längenlimit des Feldes überschreitet
+        # Create a value exceeding the field's length limit
         long_ref = "A" * 50
         ctx = make_context(f"UNB+UNOC:3'UNH+00001+SLGA:21:0:0'INV+{long_ref}'UNT+2+00001'UNZ+1+00001'", tokenizer)
         errors = rule.validate(ctx)
@@ -66,14 +66,14 @@ class TestSyntaxRules:
 
     def test_decimal_format_rule_invalid_comma(self, tokenizer):
         rule = decimal_format_rule.DecimalFormatRule()
-        # Punkt statt Komma oder mehr als 2 Nachkommastellen verwendet
+        # Dot instead of comma or more than 2 decimal places used
         ctx = make_context("UNB+UNOC:3'UNH+00001+SLGA:21:0:0'GES+00+82.89'UNT+2+00001'UNZ+1+00001'", tokenizer)
         errors = rule.validate(ctx)
         assert_error_code(errors, '1.2.2.7', 'Dot used as decimal separator should fail')
 
     def test_escape_sequence_unescaped_char(self, tokenizer):
         rule = escape_sequence_rule.EscapeSequenceRule()
-        # Unescapetes Steuerzeichen innerhalb eines Datenfeldes
+        # Unescaped control character inside a data field
         ctx = make_context("UNB+UNOC:3'UNH+00001+SLGA:21:0:0'NAM+Test+Name+mit+'+'UNT+2+00001'UNZ+1+00001'", tokenizer)
         errors = rule.validate(ctx)
         assert_error_code(errors, '1.2.3.1', 'Unescaped special character should fail')

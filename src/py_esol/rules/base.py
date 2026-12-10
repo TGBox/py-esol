@@ -1,18 +1,21 @@
+"""Abstract base class for ESOL validation rules."""
+
 from abc import ABC, abstractmethod
 from typing import List
+
 from py_esol.core.context import ValidationContext
 from py_esol.core.error import ValidationError
 
 
 class RuleInterface(ABC):
-    """Contract for all validation rules."""
+    """Contract implemented by every validation rule."""
 
     @abstractmethod
     def validate(self, context: ValidationContext) -> List[ValidationError]:
-        """Execute validation and return any findings (errors/warnings)."""
+        """Execute validation against *context* and return findings."""
         pass
 
     @abstractmethod
-    def get_stufe(self) -> int:
-        """The Prüfstufe this rule belongs to (1, 2, 3, 4, etc.)."""
+    def get_level(self) -> int:
+        """Return the Technical Annex 1 check level (1-4) for this rule."""
         pass

@@ -16,40 +16,35 @@ class SegmentOrderRule(RuleInterface):
     1.2.1.3: SLLA INV block order across all Sammelgruppenschlüssel A-S
     1.2.1.4: SLGA before SLLA for each group
     1.2.1.5: No mixed VK in file
-    1.2.1.6: Vorkommen der Segmente je INV-Block — Muss-Segmente vorhanden,
-             Höchstzahl eingehalten (Segmentzusammenstellung der Technischen
-             Anlage 1, Abschnitte 5.5.3.1 und 5.5.3.x)
+    1.2.1.6: Segment occurrence per INV block — mandatory segments present,
+             maximum counts respected (TA1 segment layout, sections 5.5.3.1
+             and 5.5.3.x).
     """
 
-    # Segmente, die laut Segmentzusammenstellung je INV-Block genau einmal
-    # vorkommen müssen, und ihre Höchstzahl. Quelle: Anlage 1, 5.5.3.1
-    # (Basis-Segmente) und 5.5.3.3 (Leistungsbereich B).
-    #
-    # NAD stand vorher in keiner Prüfung: eine Datei ohne Namen und Adresse des
-    # Versicherten lief fehlerfrei durch, obwohl das Segment Muss ist. Dasselbe
-    # galt für ZHE.
-    _BASIS_MAX = {"INV": 1, "URI": 1, "NAD": 1, "IMG": 1, "EVO": 1}
-    _BASIS_PFLICHT = ("NAD",)
+    # Segments that may appear at most once per INV block and mandatory base
+    # segments per TA1 5.5.3.1 (base segments) and 5.5.3.3 (service area B).
+    _BASE_MAX = {"INV": 1, "URI": 1, "NAD": 1, "IMG": 1, "EVO": 1}
+    _BASE_MANDATORY = ("NAD",)
 
-    # Je Sammelgruppenschlüssel: Muss-Segmente im INV-Block und Höchstzahlen,
-    # soweit die Anlage sie je Block festlegt. TXT und MWS sind mit "0-1 je
-    # EHE" angegeben, ihre Höchstzahl richtet sich also nach der Zahl der
-    # Positionssegmente und steht deshalb nicht in dieser Tabelle.
-    _BLOCK_VORKOMMEN = {
-        "A": {"pflicht": ("MEH", "ZHI", "BES"), "max": {"ZHI": 1, "MEH": 1, "SKZ": 1, "BES": 1}},
-        "B": {"pflicht": ("ZHE",), "max": {"ZHE": 1, "SKZ": 1, "BES": 1, "GZF": 1}},
-        "C": {"pflicht": ("BES",), "max": {"BES": 1}},
-        "F": {"pflicht": ("ZHB", "BES"), "max": {"ZHB": 1, "SKZ": 1, "BES": 1}},
-        "G-N": {"pflicht": ("BES",), "max": {"SUT": 1, "ZUV": 1, "SKZ": 1, "BES": 1}},
-        "Q": {"pflicht": ("BES",), "max": {"BES": 1}},
-        "R": {"pflicht": ("BES",), "max": {"BES": 1}},
-        "S": {"pflicht": ("BES",), "max": {"BES": 1}},
+    # Per service area group key: mandatory segments in an INV block and their
+    # maximum counts as specified by TA1. TXT and MWS are specified as "0-1 per
+    # EHE", so their maximum depends on the number of line item segments and
+    # is omitted from this table.
+    _BLOCK_OCCURRENCE = {
+        "A": {"mandatory": ("MEH", "ZHI", "BES"), "max": {"ZHI": 1, "MEH": 1, "SKZ": 1, "BES": 1}},
+        "B": {"mandatory": ("ZHE",), "max": {"ZHE": 1, "SKZ": 1, "BES": 1, "GZF": 1}},
+        "C": {"mandatory": ("BES",), "max": {"BES": 1}},
+        "F": {"mandatory": ("ZHB", "BES"), "max": {"ZHB": 1, "SKZ": 1, "BES": 1}},
+        "G-N": {"mandatory": ("BES",), "max": {"SUT": 1, "ZUV": 1, "SKZ": 1, "BES": 1}},
+        "Q": {"mandatory": ("BES",), "max": {"BES": 1}},
+        "R": {"mandatory": ("BES",), "max": {"BES": 1}},
+        "S": {"mandatory": ("BES",), "max": {"BES": 1}},
     }
 
     def __init__(self, _schema: Optional[Any] = None) -> None:
         pass
 
-    def get_stufe(self) -> int:
+    def get_level(self) -> int:
         return 2
 
     def validate(self, context) -> List:
@@ -83,29 +78,28 @@ class SegmentOrderRule(RuleInterface):
             {"tag": "NAM", "optional": False, "repeatable": False},
         ]
 
-        # 1.2.1.6 — Vorkommen der Segmente in der SLGA-Nachricht.
-        # Die Schleife unten prüft nur die Position der vorhandenen Segmente.
-        # Ein am Ende fehlendes NAM oder ein ganz fehlendes GES fiel dabei
-        # niemandem auf, obwohl beide Muss-Segmente sind
-        # (Segmentzusammenstellung SLGA, Anlage 1 Abschnitt 5.5.2).
-        anzahl_slga: Dict[str, int] = {}
+        # 1.2.1.6 — Segment occurrence counts in the SLGA message.
+        # The loop below only validates ordering of present segments; missing
+        # mandatory segments like NAM or GES must be checked explicitly
+        # (TA1 section 5.5.2, SLGA segment layout).
+        slga_counts: Dict[str, int] = {}
         for t in inner_tags:
-            anzahl_slga[t] = anzahl_slga.get(t, 0) + 1
-        for t, mindest, hoechst in (
+            slga_counts[t] = slga_counts.get(t, 0) + 1
+        for t, min_count, max_count in (
             ("FKT", 1, 1), ("REC", 1, 1), ("UST", 0, 1),
             ("SKO", 0, 9), ("GES", 2, 9), ("NAM", 1, 1),
         ):
-            ist = anzahl_slga.get(t, 0)
-            if ist < mindest or ist > hoechst:
-                grenze = (f"genau {mindest}-mal" if mindest == hoechst
-                          else f"{mindest}- bis {hoechst}-mal")
+            actual_count = slga_counts.get(t, 0)
+            if actual_count < min_count or actual_count > max_count:
+                limit_desc = (f"genau {min_count}-mal" if min_count == max_count
+                              else f"{min_count}- bis {max_count}-mal")
                 errors.append(
                     context.create_validation_error(
                         2,
                         "1.2.1.6",
                         tr(
                             "SLGA message {refNr}: Segment {t} occurs {ist} times, according to the segment layout {grenze}."
-                        ).format(refNr=msg.get('refNr'), t=t, ist=ist, grenze=grenze),
+                        ).format(refNr=msg.get('refNr'), t=t, ist=actual_count, grenze=limit_desc),
                         t,
                         msg["start"],
                     )
@@ -283,8 +277,8 @@ class SegmentOrderRule(RuleInterface):
         else:
             lb_group = lb
 
-        # Configuration of allowed tags and primary service tags per Sammelgruppenschlüssel
-        sammelgruppen_config = {
+        # Configuration of allowed tags and primary service tags per billing group key
+        group_config = {
             "A": {
                 "primary": ("EHI", "HIL"),
                 "allowed": {"INV", "URI", "NAD", "IMG", "EVO", "HIL", "EHI", "TXT", "MWS", "ZUH", "MEH", "ZHI", "DIA", "SKZ", "BES"},
@@ -335,7 +329,7 @@ class SegmentOrderRule(RuleInterface):
             },
         }
 
-        config = sammelgruppen_config.get(lb_group, sammelgruppen_config["B"])
+        config = group_config.get(lb_group, group_config["B"])
         primary_tags = config["primary"]
         allowed_tags = config["allowed"]
 
@@ -391,8 +385,8 @@ class SegmentOrderRule(RuleInterface):
             )
 
         errors.extend(
-            self._check_block_vorkommen(tags, global_start, msg_ref_nr, block_num,
-                                        lb, lb_group, context)
+            self._check_block_occurrence(tags, global_start, msg_ref_nr, block_num,
+                                         lb, lb_group, context)
         )
 
         # Check terminator segment presence
@@ -409,7 +403,7 @@ class SegmentOrderRule(RuleInterface):
 
         return errors
 
-    def _check_block_vorkommen(
+    def _check_block_occurrence(
         self,
         tags: List[str],
         global_start: int,
@@ -419,26 +413,24 @@ class SegmentOrderRule(RuleInterface):
         lb_group: str,
         context: Any,
     ) -> List:
-        """
-        Regel 1.2.1.6 — Vorkommen der Segmente je INV-Block.
+        """Rule 1.2.1.6 — Segment occurrence counts per INV block.
 
-        Geprüft wird gegen die Segmentzusammenstellung der Anlage: welche
-        Segmente Muss sind und wie oft sie höchstens vorkommen dürfen. Für die
-        Leistungsbereiche D, E, O und P liegt hier keine Tabelle vor; dort
-        greifen nur die Basis-Segmente.
+        Validates against TA1 segment layouts: mandatory segments and maximum
+        occurrences. Service areas D, E, O, and P do not have a dedicated table
+        here, so only base segment rules apply.
         """
         errors = []
-        anzahl: Dict[str, int] = {}
+        counts: Dict[str, int] = {}
         for t in tags:
-            anzahl[t] = anzahl.get(t, 0) + 1
+            counts[t] = counts.get(t, 0) + 1
 
-        vorkommen = self._BLOCK_VORKOMMEN.get(lb_group, {})
-        pflicht = tuple(self._BASIS_PFLICHT) + tuple(vorkommen.get("pflicht", ()))
-        grenzen = dict(self._BASIS_MAX)
-        grenzen.update(vorkommen.get("max", {}))
+        occurrence = self._BLOCK_OCCURRENCE.get(lb_group, {})
+        mandatory_tags = tuple(self._BASE_MANDATORY) + tuple(occurrence.get("mandatory", ()))
+        max_limits = dict(self._BASE_MAX)
+        max_limits.update(occurrence.get("max", {}))
 
-        for tag in pflicht:
-            if anzahl.get(tag, 0) == 0:
+        for tag in mandatory_tags:
+            if counts.get(tag, 0) == 0:
                 errors.append(
                     context.create_validation_error(
                         2,
@@ -451,25 +443,25 @@ class SegmentOrderRule(RuleInterface):
                     )
                 )
 
-        for tag, grenze in sorted(grenzen.items()):
-            ist = anzahl.get(tag, 0)
-            if ist > grenze:
+        for tag, max_limit in sorted(max_limits.items()):
+            actual_count = counts.get(tag, 0)
+            if actual_count > max_limit:
                 errors.append(
                     context.create_validation_error(
                         2,
                         "1.2.1.6",
                         tr(
                             "SLLA message {msg_ref_nr}, INV block #{block_num}: Segment {tag} occurs {ist} times, at most {grenze} times permitted (service area '{lb}')."
-                        ).format(msg_ref_nr=msg_ref_nr, block_num=block_num, tag=tag, ist=ist, grenze=grenze, lb=lb),
+                        ).format(msg_ref_nr=msg_ref_nr, block_num=block_num, tag=tag, ist=actual_count, grenze=max_limit, lb=lb),
                         tag,
                         global_start,
                     )
                 )
 
-        # BES und GZF schließen sich aus: die Regelabrechnung und die
-        # Nachforderung schließen mit BES, die Zuzahlungsforderung mit GZF.
-        # Beide nebeneinander lassen die Zuzahlung doppelt zählen.
-        if anzahl.get("BES", 0) and anzahl.get("GZF", 0):
+        # BES and GZF are mutually exclusive: regular billing and supplementary
+        # claims end with BES, whereas co-payment claims end with GZF. Having
+        # both would double-count co-payments.
+        if counts.get("BES", 0) and counts.get("GZF", 0):
             errors.append(
                 context.create_validation_error(
                     2,

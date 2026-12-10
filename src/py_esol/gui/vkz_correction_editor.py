@@ -7,7 +7,7 @@ from pathlib import Path
 from tkinter import messagebox, ttk, simpledialog
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from py_esol.core import code_lists as codelisten
+from py_esol.core import code_lists
 from py_esol import theme as theme_manager
 
 # Ensure project root is in sys.path
@@ -17,18 +17,18 @@ if str(project_root) not in sys.path:
 
 from py_esol.core.validator import EsolValidator
 from py_esol.core.correction import (
-    parse_esol_belege_summary,
+    parse_esol_records_summary,
     generate_correction_esol,
     generate_correction_file,
-    vk03_ausgeschlossene_belege,
-    vk02_unveraenderte_belege,
-    zkz_ohne_pauschale,
-    mengendifferenz_modifikationen,
-    pruefe_iso_8859_1,
+    vk03_excluded_records,
+    vk02_unchanged_records,
+    copayment_without_flat_fee,
+    quantity_diff_modifications,
+    check_iso_8859_1,
     read_esol_file_text,
     format_date_german,
     parse_date_to_iso,
-    naechste_freie_esol_nummer,
+    next_free_esol_number,
 )
 from py_esol.i18n import tr
 
@@ -42,9 +42,9 @@ _VKZ_LABELS: Dict[str, str] = {
 
 
 class PositionSearchDialog(tk.Toplevel):
-    """
-    Such- und Auswahldialog für amtliche Leistungsschlüssel.
-    Erlaubt Volltextsuche nach Code, Bezeichnung und Fachbereich.
+    """Search and selection dialog for official service codes.
+
+    Supports full-text search by code, description, and specialty area.
     """
 
     def __init__(self, parent: tk.Widget, initial_search: str = ""):
@@ -59,7 +59,7 @@ class PositionSearchDialog(tk.Toplevel):
 
         self.selected_code: Optional[str] = None
         self.selected_bez: Optional[str] = None
-        self._all_positions = codelisten.alle_positionen()
+        self._all_positions = code_lists.all_positions()
 
         self._setup_ui(initial_search)
 
@@ -114,10 +114,10 @@ class PositionSearchDialog(tk.Toplevel):
         for item in self.tree.get_children():
             self.tree.delete(item)
 
-        matches = codelisten.alle_positionen(term)
+        matches = code_lists.all_positions(term)
 
-        for p in matches[:350]:
-            self.tree.insert("", "end", values=(p["code"], p["bezeichnung"], p["bereich"] or "—", p["quelle"]))
+        for pos in matches[:350]:
+            self.tree.insert("", "end", values=(pos["code"], pos["bezeichnung"], pos["bereich"] or "—", pos["quelle"]))
 
         total = len(self._all_positions)
         visible = len(matches)
@@ -162,7 +162,7 @@ class PositionEditDialog(tk.Toplevel):
         self.result: Optional[Dict[str, Any]] = None
         self.position_data = position_data or {}
         self.default_tarif_kz = default_tarif_kz
-        # Abrechnungscode für den Klartext-Lookup (codelisten.json ist danach gestaffelt)
+        # Billing code for plain-text lookup (codelisten.json is indexed by it)
         self.abr_code = str(self.position_data.get("abr_code") or default_abr_code or "")
 
         self._setup_ui()
@@ -173,7 +173,7 @@ class PositionEditDialog(tk.Toplevel):
         frame = ttk.Frame(self, padding=15)
         frame.pack(fill="both", expand=True)
 
-        # Segment-Typ
+        # Segment type
         ttk.Label(frame, text=tr("Segment type:")).grid(row=0, column=0, sticky="w", **pad)
         self.tag_combo = ttk.Combobox(
             frame, values=["EHE", "ENF", "EHI", "EHK", "EKT", "EHB", "ESP"], state="readonly", width=15
@@ -181,7 +181,7 @@ class PositionEditDialog(tk.Toplevel):
         self.tag_combo.set(self.position_data.get("tag", "EHE"))
         self.tag_combo.grid(row=0, column=1, sticky="w", **pad)
 
-        # Leistungsschlüssel / Code + Suchbutton
+        # Service code + search button
         ttk.Label(frame, text=tr("Service code:")).grid(row=1, column=0, sticky="w", **pad)
         code_box = ttk.Frame(frame)
         code_box.grid(row=1, column=1, sticky="w", **pad)
@@ -194,45 +194,45 @@ class PositionEditDialog(tk.Toplevel):
         btn_search = ttk.Button(code_box, text=tr("🔍 Search..."), command=self._open_code_search)
         btn_search.pack(side="left", padx=(6, 0))
 
-        # Dynamische Klartext-Vorschau
+        # Dynamic plain-text preview
         self.lbl_code_desc = ttk.Label(
             frame, text="", font=("Segoe UI", 9, "italic"), wraplength=360, justify="left"
         )
         self.lbl_code_desc.grid(row=2, column=1, sticky="w", padx=10, pady=(0, 6))
 
-        # Tarifkennzeichen
+        # Tariff code
         ttk.Label(frame, text=tr("Tariff code (10 digits):")).grid(row=3, column=0, sticky="w", **pad)
         self.tarif_entry = ttk.Entry(frame, width=25)
         tkz = self.position_data.get("tarif_kz") or self.default_tarif_kz
         self.tarif_entry.insert(0, str(tkz))
         self.tarif_entry.grid(row=3, column=1, sticky="w", **pad)
 
-        # Behandlungsdatum (TT.MM.JJJJ)
+        # Treatment date (DD.MM.YYYY)
         ttk.Label(frame, text=tr("Treatment date (DD.MM.YYYY):")).grid(row=4, column=0, sticky="w", **pad)
         self.datum_entry = ttk.Entry(frame, width=20)
-        raw_datum = str(self.position_data.get("datum", datetime.datetime.now().strftime("%Y%m%d")))
-        fmt_datum = format_date_german(raw_datum) if raw_datum else ""
-        self.datum_entry.insert(0, fmt_datum)
+        raw_date = str(self.position_data.get("datum", datetime.datetime.now().strftime("%Y%m%d")))
+        format_date = format_date_german(raw_date) if raw_date else ""
+        self.datum_entry.insert(0, format_date)
         self.datum_entry.grid(row=4, column=1, sticky="w", **pad)
 
-        # Anzahl
+        # Quantity
         ttk.Label(frame, text=tr("Quantity:")).grid(row=5, column=0, sticky="w", **pad)
         self.anzahl_entry = ttk.Entry(frame, width=15)
         self.anzahl_entry.insert(0, f"{self.position_data.get('anzahl', 1.0):g}")
         self.anzahl_entry.grid(row=5, column=1, sticky="w", **pad)
 
-        # Einzelpreis (€)
+        # Unit price (€)
         ttk.Label(frame, text=tr("Unit price (€):")).grid(row=6, column=0, sticky="w", **pad)
         self.einzel_entry = ttk.Entry(frame, width=15)
-        einzel_val = self.position_data.get("einzelbetrag", 0.0)
-        self.einzel_entry.insert(0, f"{einzel_val:.2f}".replace(".", ","))
+        unit_val = self.position_data.get("einzelbetrag", 0.0)
+        self.einzel_entry.insert(0, f"{unit_val:.2f}".replace(".", ","))
         self.einzel_entry.grid(row=6, column=1, sticky="w", **pad)
 
-        # Zuzahlung pro Einheit (€)
+        # Co-payment per unit (€)
         ttk.Label(frame, text=tr("Co-payment per unit (€):")).grid(row=7, column=0, sticky="w", **pad)
         self.zuz_entry = ttk.Entry(frame, width=15)
-        zuz_val = self.position_data.get("zuzahlung", 0.0)
-        self.zuz_entry.insert(0, f"{zuz_val:.2f}".replace(".", ","))
+        copay_val = self.position_data.get("zuzahlung", 0.0)
+        self.zuz_entry.insert(0, f"{copay_val:.2f}".replace(".", ","))
         self.zuz_entry.grid(row=7, column=1, sticky="w", **pad)
 
         # Buttons
@@ -249,11 +249,11 @@ class PositionEditDialog(tk.Toplevel):
         if not code:
             self.lbl_code_desc.config(text="", foreground="")
             return
-        info = codelisten.position_info(code, self.abr_code)
-        bez = info.get("bezeichnung", "")
-        if bez:
-            bereich = f" ({info['bereich']})" if info.get("bereich") else ""
-            self.lbl_code_desc.config(text=f"✓ {bez}{bereich}", foreground="#2e7d32")
+        info = code_lists.position_info(code, self.abr_code)
+        desc = info.get("bezeichnung", "")
+        if desc:
+            area = f" ({info['bereich']})" if info.get("bereich") else ""
+            self.lbl_code_desc.config(text=f"✓ {desc}{area}", foreground="#2e7d32")
         else:
             self.lbl_code_desc.config(text=tr("ℹ️ No plain text in the code list"), foreground="#888888")
 
@@ -271,23 +271,23 @@ class PositionEditDialog(tk.Toplevel):
             tag = self.tag_combo.get().strip()
             code = self.code_entry.get().strip()
             tarif_kz = self.tarif_entry.get().strip()
-            datum_raw = self.datum_entry.get().strip()
-            datum_iso = parse_date_to_iso(datum_raw)
+            date_raw = self.datum_entry.get().strip()
+            date_iso = parse_date_to_iso(date_raw)
 
-            anzahl_str = self.anzahl_entry.get().strip().replace(",", ".")
-            anzahl = float(anzahl_str) if anzahl_str else 0.0
+            qty_str = self.anzahl_entry.get().strip().replace(",", ".")
+            qty = float(qty_str) if qty_str else 0.0
 
-            einzel_str = self.einzel_entry.get().strip().replace(",", ".")
-            einzel = float(einzel_str) if einzel_str else 0.0
+            unit_str = self.einzel_entry.get().strip().replace(",", ".")
+            unit_price = float(unit_str) if unit_str else 0.0
 
-            zuz_str = self.zuz_entry.get().strip().replace(",", ".")
-            zuz = float(zuz_str) if zuz_str else 0.0
+            copay_str = self.zuz_entry.get().strip().replace(",", ".")
+            copay = float(copay_str) if copay_str else 0.0
 
             if not code:
                 messagebox.showwarning(tr("Input error"), tr("Please enter a service code."))
                 return
 
-            if datum_raw and not (len(datum_iso) == 8 and datum_iso.isdigit()):
+            if date_raw and not (len(date_iso) == 8 and date_iso.isdigit()):
                 messagebox.showwarning(
                     tr("Input error"), tr("Please enter a valid treatment date in the format DD.MM.YYYY (e.g. 04.12.2025).")
                 )
@@ -296,14 +296,14 @@ class PositionEditDialog(tk.Toplevel):
             self.result = {
                 "tag": tag,
                 "code": code,
-                "code_klartext": codelisten.lookup_position(code, self.abr_code),
+                "code_klartext": code_lists.lookup_position(code, self.abr_code),
                 "tarif_kz": tarif_kz,
-                "datum": datum_iso,
-                "anzahl": anzahl,
-                "einzelbetrag": round(einzel, 2),
-                "gesamtbetrag": round(anzahl * einzel, 2),
-                "zuzahlung": round(zuz, 2),
-                "zuzahlung_gesamt": round(anzahl * zuz, 2),
+                "datum": date_iso,
+                "anzahl": qty,
+                "einzelbetrag": round(unit_price, 2),
+                "gesamtbetrag": round(qty * unit_price, 2),
+                "zuzahlung": round(copay, 2),
+                "zuzahlung_gesamt": round(qty * copay, 2),
             }
             self.destroy()
         except ValueError:
@@ -311,10 +311,10 @@ class PositionEditDialog(tk.Toplevel):
 
 
 class VKZCorrectionEditorDialog(tk.Toplevel):
-    """
-    Generischer Master-Detail-Editor-Dialog für alle VKZ (02, 03, 04, 10).
-    Erlaubt die gezielte Auswahl und Anpassung von Preisen, Positionen, Terminen
-    und Tarifen für Korrekturabrechnungen aller Art.
+    """Generic master-detail editor dialog for all VKZ (02, 03, 04, 10).
+
+    Allows targeted selection and adjustment of prices, items, dates, and
+    tariffs for all types of correction invoices.
     """
 
     def __init__(
@@ -354,7 +354,7 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
 
         # Load raw content and parse Belege
         self.raw_content = read_esol_file_text(self.file_path)
-        self.all_belege = parse_esol_belege_summary(self.raw_content)
+        self.all_belege = parse_esol_records_summary(self.raw_content)
 
         # Filter to selected Belege
         selected_set = set(self.selected_belegnr_list)
@@ -374,17 +374,16 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
         # belegnr -> {"tarifkennzeichen": str, "zuzahlungskennzeichen": str, "positions": list}
         self.modifications: Dict[str, Dict[str, Any]] = {}
 
-        # Von Hand bearbeitete Fassung der vollständigen Korrekturdatei.
-        # Ist sie gesetzt, wird SIE gespeichert und nicht neu generiert.
+        # Manually edited version of the full correction file.
+        # When set, THIS version is saved instead of regenerating.
         self.manual_content: Optional[str] = None
-        # Schutz gegen Selbstauslösung: während die Vorschau programmatisch
-        # gefüllt wird, darf das <<Modified>>-Ereignis nichts als Handarbeit werten.
+        # Guard against self-triggering: while the preview is filled
+        # programmatically, <<Modified>> must not count as manual editing.
         self._filling_preview: bool = False
-        # Zuletzt programmatisch eingesetzter Vorschautext. Tk liefert
-        # <<Modified>> erst aus der Ereignisschleife, also wenn _filling_preview
-        # schon wieder False ist — deshalb zählt nur eine Abweichung von diesem
-        # Text als Handarbeit.
-        self._letzte_vorschau: Optional[str] = None
+        # Most recently populated preview text. Tk delivers <<Modified>>
+        # asynchronously from the event loop after _filling_preview is False
+        # again, so only actual deviations from this text count as manual edits.
+        self._last_preview: Optional[str] = None
 
         self.active_belegnr: Optional[str] = self.belege[0]["belegnr"] if self.belege else None
 
@@ -449,17 +448,17 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
         self.notebook = ttk.Notebook(right_frame)
         self.notebook.pack(fill="both", expand=True)
 
-        # Tab 1: Stammdaten & Tarif
+        # Tab 1: Master data & tariff
         self.tab_meta = ttk.Frame(self.notebook, padding=15)
         self.notebook.add(self.tab_meta, text=tr(" 📋 Master data & tariff "))
         self._setup_meta_tab()
 
-        # Tab 2: Leistungspositionen & Termine
+        # Tab 2: Service items & appointments
         self.tab_pos = ttk.Frame(self.notebook, padding=10)
         self.notebook.add(self.tab_pos, text=tr(" 💶 Service items & appointments "))
         self._setup_positions_tab()
 
-        # Tab 3: Vorschau & EDIFACT-Diff
+        # Tab 3: Preview & EDIFACT diff
         self.tab_diff = ttk.Frame(self.notebook, padding=10)
         self.notebook.add(self.tab_diff, text=tr(" 🔍 Preview & EDIFACT diff "))
         self._setup_diff_tab()
@@ -483,48 +482,42 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
         )
         btn_generate.pack(side="right", padx=5)
 
-    def _bestaetige_ausgeschlossene_belege(self, ist_handarbeit: bool) -> bool:
-        """
-        Nennt vor dem Speichern die Belege, für die es nichts zu fordern gibt.
+    def _confirm_excluded_records(self, is_manual: bool) -> bool:
+        """Inform the user before saving about records with nothing to claim.
 
-        Sie fallen aus der Datei heraus — früher landeten sie darin, entweder mit
-        einer Forderung über 0,00 € oder, bei global gesetzter Befreiung, mit
-        einer Forderung über den vollen Betrag trotz Befreiungskennzeichen.
-        Beides fiel keiner Prüfung auf. Wer die Belege bewusst dabei haben will,
-        setzt das Zuzahlungskennzeichen am einzelnen Beleg.
-
-        Rückgabe False bedeutet: nicht speichern.
+        Records without claimable co-payments are omitted from the output file.
+        Returning False aborts saving.
         """
-        if self.target_vk != "03" or ist_handarbeit:
+        if self.target_vk != "03" or is_manual:
             return True
 
         try:
-            ausgeschlossen = vk03_ausgeschlossene_belege(
+            excluded = vk03_excluded_records(
                 self.raw_content,
                 selected_belegnr_list=self.selected_belegnr_list,
                 zuzahlungskennzeichen=self.zuzahlungskennzeichen,
                 beleg_modifications=self.modifications,
             )
         except Exception:
-            return True  # Auskunft ist Beiwerk; sie darf das Speichern nicht verhindern
+            return True  # Informational check; must not block saving
 
-        if not ausgeschlossen:
+        if not excluded:
             return True
 
-        zeilen = "\n".join(
+        lines = "\n".join(
             tr("  • Record {belegnr} ({zuzahlung} €): {grund}").format(belegnr=e['belegnr'], zuzahlung=e['zuzahlung'], grund=e['grund'])
-            for e in ausgeschlossen[:12]
+            for e in excluded[:12]
         )
-        if len(ausgeschlossen) > 12:
-            zeilen += tr("\n  • … and {v2} more").format(v2=len(ausgeschlossen) - 12)
+        if len(excluded) > 12:
+            lines += tr("\n  • … and {v2} more").format(v2=len(excluded) - 12)
 
-        verbleibend = len(self.selected_belegnr_list) - len(ausgeschlossen)
-        if verbleibend <= 0:
+        remaining = len(self.selected_belegnr_list) - len(excluded)
+        if remaining <= 0:
             messagebox.showerror(
                 tr("No claimable record"),
                 tr(
                     "None of the {n_selected_belegnr_list} selected records has a co-payment that could be claimed:\n\n{zeilen}\n\nA co-payment claim under § 43c SGB V requires a co-payment that could not be collected. No file is created."
-                ).format(n_selected_belegnr_list=len(self.selected_belegnr_list), zeilen=zeilen),
+                ).format(n_selected_belegnr_list=len(self.selected_belegnr_list), zeilen=lines),
             )
             return False
 
@@ -532,58 +525,49 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
             tr("Records without a claim will be left out"),
             tr(
                 "{n_ausgeschlossen} of {n_selected_belegnr_list} records are not included in the file:\n\n{zeilen}\n\nThe file therefore contains {verbleibend} record(s). Continue?"
-            ).format(n_ausgeschlossen=len(ausgeschlossen), n_selected_belegnr_list=len(self.selected_belegnr_list), zeilen=zeilen, verbleibend=verbleibend),
+            ).format(n_ausgeschlossen=len(excluded), n_selected_belegnr_list=len(self.selected_belegnr_list), zeilen=lines, verbleibend=remaining),
         ))
 
     def _bestaetige_unveraenderte_belege(self, ist_handarbeit: bool) -> bool:
-        """
-        VKZ 02: warnt vor Belegen, die unverändert aus der Erstrechnung
-        übernommen würden.
+        """VKZ 02: warn about records copied unchanged from the initial invoice.
 
-        Anlage 1, Abschnitt 7.4.1: In eine Nachforderung dürfen nur Positionen,
-        Mengen- oder Preisdifferenzen, die in der Erstrechnung fehlten. Ein
-        unveränderter Beleg fordert alles bereits Bezahlte noch einmal — die
-        Datei ist trotzdem formal gültig, keine Prüfregel schlägt an.
-
-        Rückgabe False bedeutet: nicht speichern.
+        Per TA1 section 7.4.1, a supplementary claim may only contain items,
+        quantity, or price differences missing from the initial invoice.
+        Returning False aborts saving.
         """
         if self.target_vk != "02" or ist_handarbeit:
             return True
         try:
-            treffer = vk02_unveraenderte_belege(
+            matches = vk02_unchanged_records(
                 self.raw_content,
                 selected_belegnr_list=self.selected_belegnr_list,
                 beleg_modifications=self.modifications,
             )
         except Exception:
-            return True  # Auskunft ist Beiwerk; sie darf das Speichern nicht verhindern
-        if not treffer:
+            return True  # Informational check; must not block saving
+        if not matches:
             return True
 
-        zeilen = "\n".join(
-            tr("  • Record {belegnr} ({name}): {grund}").format(belegnr=t['belegnr'], name=t['name'], grund=t['grund']) for t in treffer[:12]
+        lines = "\n".join(
+            tr("  • Record {belegnr} ({name}): {grund}").format(belegnr=t['belegnr'], name=t['name'], grund=t['grund']) for t in matches[:12]
         )
-        if len(treffer) > 12:
-            zeilen += tr("\n  • … and {v2} more").format(v2=len(treffer) - 12)
+        if len(matches) > 12:
+            lines += tr("\n  • … and {v2} more").format(v2=len(matches) - 12)
         return bool(messagebox.askyesno(
             tr("Supplementary claim contains items already billed"),
             tr(
                 "{n_treffer} of {n_selected_belegnr_list} records appear in the supplementary claim exactly as in the initial invoice:\n\n{zeilen}\n\nAccording to Annex 1, section 7.4.1, a supplementary claim (VKZ 02) may only contain items, quantity or price differences that were missing from the initial invoice. Saved like this, the file claims these records a second time.\n\nIf a quantity is missing per appointment, use the button \"Quantity difference per appointment\".\n\nSave anyway?"
-            ).format(n_treffer=len(treffer), n_selected_belegnr_list=len(self.selected_belegnr_list), zeilen=zeilen),
+            ).format(n_treffer=len(matches), n_selected_belegnr_list=len(self.selected_belegnr_list), zeilen=lines),
             default="no",
         ))
 
     def _apply_mengendifferenz(self, differenz: Optional[float] = None, nachfragen: bool = True):
-        """
-        VKZ 02: setzt in ALLEN Belegen die Nachforderung einer Mengendifferenz.
+        """VKZ 02: apply a quantity-difference supplementary claim to all records.
 
-        Je Beleg bleiben nur die Zeitintervall-Positionen (data/
-        zeitintervall_positionen.json), jede mit Menge = differenz; alle
-        anderen Positionen entfallen, die 10-€-Zuzahlung je Verordnung wird
-        nicht erneut abgezogen. Belege ohne Zeitintervall-Position kommen aus
-        der Auswahl — unverändert würden sie doppelt abgerechnet.
-
-        differenz/nachfragen sind für Tests: ohne Rückfragen und Meldungen.
+        Keeps only time-interval items (from data/zeitintervall_positionen.json)
+        with quantity = differenz, drops other items and the €10 flat co-payment,
+        and removes records without time-interval items from the selection.
+        ``differenz`` and ``nachfragen`` allow non-interactive use in tests.
         """
         if differenz is None:
             differenz = simpledialog.askfloat(
@@ -599,7 +583,7 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
                 return
 
         try:
-            mods, bericht = mengendifferenz_modifikationen(
+            mods, report = quantity_diff_modifications(
                 self.raw_content,
                 selected_belegnr_list=self.selected_belegnr_list,
                 differenz=float(differenz),
@@ -630,13 +614,13 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
             ):
                 return
 
-        # Belege ohne Zeitintervall-Position aus der Auswahl nehmen
-        ausgelassen = [b for b in bericht if b["ausgelassen"]]
-        raus = {b["belegnr"] for b in ausgelassen}
-        if raus:
-            self.selected_belegnr_list = [n for n in self.selected_belegnr_list if n not in raus]
-            self.belege = [b for b in self.belege if b["belegnr"] not in raus]
-            for b_nr in raus:
+        # Remove records without time-interval items from selection
+        omitted = [b for b in report if b["ausgelassen"]]
+        removed_ids = {b["belegnr"] for b in omitted}
+        if removed_ids:
+            self.selected_belegnr_list = [n for n in self.selected_belegnr_list if n not in removed_ids]
+            self.belege = [b for b in self.belege if b["belegnr"] not in removed_ids]
+            for b_nr in removed_ids:
                 self.belege_map.pop(b_nr, None)
                 self.modifications.pop(b_nr, None)
                 if self.beleg_tree.exists(b_nr):
@@ -656,7 +640,7 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
                 name = f"{b.get('nachname', '')}, {b.get('vorname', '')}".strip(", ")
                 self.beleg_tree.item(b_nr, values=(b_nr, name, tr("+{differenz:g} per appointment").format(differenz=differenz)))
 
-        # Eine Handbearbeitung der Vorschau passt jetzt nicht mehr
+        # Any prior manual preview edit no longer applies
         self.manual_content = None
 
         if self.active_belegnr not in self.belege_map:
@@ -667,19 +651,19 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
         if not nachfragen:
             return
 
-        anz_pos = sum(b["positionen"] for b in bericht if not b["ausgelassen"])
+        item_count = sum(b["positionen"] for b in report if not b["ausgelassen"])
         text = (tr(
             "Quantity difference {differenz:g} per appointment set: {n_mods} record(s), {anz_pos} item(s)."
-        ).format(differenz=differenz, n_mods=len(mods), anz_pos=anz_pos))
-        if ausgelassen:
+        ).format(differenz=differenz, n_mods=len(mods), anz_pos=item_count))
+        if omitted:
             text += (tr(
                 "\n\nWithout a time-interval item, therefore removed from the selection:\n{liste}"
-            ).format(liste="\n".join(tr("  • Record {belegnr} ({name})").format(belegnr=b['belegnr'], name=b['name']) for b in ausgelassen[:12])))
-        mit_text = [b for b in bericht if b["freitext"] and not b["ausgelassen"]]
-        if mit_text:
+            ).format(liste="\n".join(tr("  • Record {belegnr} ({name})").format(belegnr=b['belegnr'], name=b['name']) for b in omitted[:12])))
+        with_freetext = [b for b in report if b["freitext"] and not b["ausgelassen"]]
+        if with_freetext:
             text += (tr(
                 "\n\nAttention — these records contain free texts (TXT/MWS) for individual items. Please check in the preview that they still belong to the right item:\n{liste}"
-            ).format(liste="\n".join(tr("  • Record {belegnr}").format(belegnr=b['belegnr']) for b in mit_text[:12])))
+            ).format(liste="\n".join(tr("  • Record {belegnr}").format(belegnr=b['belegnr']) for b in with_freetext[:12])))
         messagebox.showinfo(tr("Quantity difference"), text, parent=self)
 
     def _on_tab_changed(self, event):
@@ -690,7 +674,7 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
     def _setup_meta_tab(self):
         pad = {"padx": 10, "pady": 8}
 
-        # Rechnungs- & Dateieinstellungen
+        # Invoice & file settings
         rec_frame = ttk.LabelFrame(self.tab_meta, text=tr(" Invoice & file settings "), padding=10)
         rec_frame.pack(fill="x", pady=(0, 10))
 
@@ -698,8 +682,8 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
         self.entry_rec_nr = ttk.Entry(rec_frame, width=25)
         self.entry_rec_nr.grid(row=0, column=1, sticky="w", **pad)
 
-        # Vorgabe: nächste freie ESOL-Nummer aus Quell- und Ausgabeordner
-        default_rec_nr = self.new_rec_nr or naechste_freie_esol_nummer(
+        # Default: next free ESOL number across source and output folders
+        default_rec_nr = self.new_rec_nr or next_free_esol_number(
             self.file_path.parent, Path(self.output_dir) if self.output_dir else None
         )
         self.entry_rec_nr.insert(0, default_rec_nr)
@@ -839,12 +823,11 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
         bar = ttk.Frame(self.tab_diff)
         bar.pack(fill="x", pady=(0, 5))
 
-        # --- Umfang der Anzeige --------------------------------------------
-        # "datei": rechts steht die vollständige Korrekturdatei — genau das, was
-        #          beim Generieren geschrieben wird, und daher bearbeitbar.
-        # "beleg":  rechts steht nur der aktive Beleg, zum Vergleich mit links.
-        #          Nicht bearbeitbar, weil eine Teilbearbeitung nicht sauber in
-        #          die Gesamtdatei zurückgeführt werden kann.
+        # --- View scope ----------------------------------------------------
+        # "datei": right pane shows the complete correction file (what is written
+        #          on generate, and therefore editable).
+        # "beleg": right pane shows only the active record for comparison
+        #          (read-only, as partial edits cannot be merged back cleanly).
         ttk.Label(bar, text=tr("View:")).pack(side="left", padx=(0, 5))
         self.diff_scope = tk.StringVar(value="datei")
         ttk.Radiobutton(
@@ -866,8 +849,8 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
         )
         self.btn_diff_check.pack(side="left", padx=2)
 
-        # Statuszeile: sagt jederzeit, ob rechts eine generierte oder eine von
-        # Hand bearbeitete Fassung steht — und was davon gespeichert wird.
+        # Status line indicating whether the right pane shows generated or
+        # manually edited content and what will be saved.
         self.lbl_diff_status = ttk.Label(self.tab_diff, text="", font=("Segoe UI", 9), wraplength=1000,
                                          justify="left")
         self.lbl_diff_status.pack(fill="x", pady=(0, 5))
@@ -895,7 +878,7 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
         self.txt_mod.pack(side="left", fill="both", expand=True)
         sb_mod.pack(side="right", fill="y")
 
-        # Tippt der Anwender rechts hinein, gilt ab dann seine Fassung.
+        # Any manual typing on the right switches to manual edit mode.
         self.txt_mod.bind("<<Modified>>", self._on_mod_text_modified)
 
         colors = theme_manager.get_theme_colors()
@@ -974,10 +957,10 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
             zuz = f"{pos.get('zuzahlung', 0.0):.2f}".replace(".", ",")
             zuz_ges = f"{pos.get('zuzahlung_gesamt', 0.0):.2f}".replace(".", ",")
 
-            bezeichnung = (
+            description = (
                 pos.get("code_klartext")
                 or pos.get("bezeichnung")
-                or codelisten.lookup_position(code, pos.get("abr_code") or b.get("abrechnungscode", ""))
+                or code_lists.lookup_position(code, pos.get("abr_code") or b.get("abrechnungscode", ""))
                 or "—"
             )
 
@@ -985,7 +968,7 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
                 "",
                 "end",
                 iid=p_id,
-                values=(tag, code, bezeichnung, tarif_kz, datum, anzahl, einzel, gesamt, zuz, zuz_ges),
+                values=(tag, code, description, tarif_kz, datum, anzahl, einzel, gesamt, zuz, zuz_ges),
             )
 
     def _update_sums_display(self):
@@ -998,9 +981,9 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
         brutto = sum(round(p.get("anzahl", 0.0) * p.get("einzelbetrag", 0.0), 2) for p in positions)
         zuz_proz = sum(round(p.get("anzahl", 0.0) * p.get("zuzahlung", 0.0), 2) for p in positions)
 
-        # Gleiche Regel wie der Generator: bei VKZ 03 ist "1" der Fall 7.4.2.2,
-        # dort zaehlt die Pauschale laut Checkbox.
-        if zkz in zkz_ohne_pauschale(self.target_vk):
+        # Same rule as the generator: under VKZ 03, "1" is the TA1 7.4.2.2 case,
+        # where the flat fee follows the checkbox.
+        if zkz in copayment_without_flat_fee(self.target_vk):
             zuz_pausch = 0.0
         elif "zuzahlung_pausch" in b:
             zuz_pausch = float(b["zuzahlung_pausch"])
@@ -1233,17 +1216,17 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
         return parse_date_to_iso(self.new_rec_date) if self.new_rec_date else None
 
     # ------------------------------------------------------------------
-    # Vorschau & Diff
+    # Preview & Diff
     # ------------------------------------------------------------------
 
-    def _ist_dateiansicht(self) -> bool:
+    def _is_file_view(self) -> bool:
         return self.diff_scope.get() == "datei"
 
     def _on_diff_scope_changed(self):
         self._update_diff_preview()
 
     def _regenerate_diff_preview(self):
-        """Verwirft eine etwaige Handbearbeitung und erzeugt die Vorschau neu."""
+        """Discard any manual edits and regenerate the preview."""
         if self.manual_content is not None:
             if not messagebox.askyesno(
                 tr("Discard manual edits"),
@@ -1256,49 +1239,49 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
         self._update_diff_preview()
 
     def _generiere_vorschau(self, nur_aktiver_beleg: bool) -> str:
-        """Erzeugt den EDIFACT-Text der Korrekturdatei für die Vorschau."""
-        belege = [self.active_belegnr] if nur_aktiver_beleg else list(self.selected_belegnr_list)
+        """Generate the EDIFACT text of the correction file for preview."""
+        records = [self.active_belegnr] if nur_aktiver_beleg else list(self.selected_belegnr_list)
         return generate_correction_esol(
             raw_content=self.raw_content,
             target_vk=self.target_vk,
-            selected_belegnr_list=belege,
+            selected_belegnr_list=records,
             new_rec_nr=self.get_current_rec_nr(),
             new_rec_date=self.get_current_rec_date_iso(),
             zuzahlungskennzeichen=self.zuzahlungskennzeichen,
             beleg_modifications=self.modifications,
         )
 
-    def _original_text(self, nur_aktiver_beleg: bool) -> str:
-        """Linke Seite: Rohsegmente des aktiven Belegs bzw. die ganze Quelldatei."""
-        if not nur_aktiver_beleg:
-            # Segmentweise umbrechen, damit sich links und rechts vergleichen lassen
+    def _original_text(self, active_record_only: bool) -> str:
+        """Left pane: raw segments of the active record or the entire source file."""
+        if not active_record_only:
+            # Break by segment so left and right panes can be compared line by line
             return "\n".join(
                 s.strip() + "'"
                 for s in self.raw_content.split("'")
                 if s.strip()
             )
 
-        orig_b = self.original_belege_map.get(self.active_belegnr or "", {})
-        zeilen = []
-        for tag, fields in orig_b.get("raw_segments", []):
+        orig_record = self.original_belege_map.get(self.active_belegnr or "", {})
+        lines = []
+        for tag, fields in orig_record.get("raw_segments", []):
             parts = [tag]
             for f in fields:
                 if isinstance(f, list):
                     parts.append(":".join(str(x) for x in f))
                 else:
                     parts.append(str(f))
-            zeilen.append("+".join(parts) + "'")
-        return "\n".join(zeilen)
+            lines.append("+".join(parts) + "'")
+        return "\n".join(lines)
 
-    def _fuelle_vorschau(self, text: str):
-        """Setzt den Text der rechten Seite, ohne ihn als Handarbeit zu werten."""
+    def _fill_preview(self, text: str):
+        """Populate the right pane text without marking it as manual editing."""
         self._filling_preview = True
         try:
             self.txt_mod.config(state="normal")
             self.txt_mod.delete("1.0", "end")
             self.txt_mod.insert("1.0", text)
             self.txt_mod.edit_modified(False)
-            self._letzte_vorschau = self.txt_mod.get("1.0", "end-1c")
+            self._last_preview = self.txt_mod.get("1.0", "end-1c")
         finally:
             self._filling_preview = False
 
@@ -1306,35 +1289,34 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
         if not self.active_belegnr:
             return
 
-        nur_beleg = not self._ist_dateiansicht()
+        record_only = not self._is_file_view()
 
         self.txt_orig.config(state="normal")
         self.txt_orig.delete("1.0", "end")
-        self.txt_orig.insert("1.0", self._original_text(nur_aktiver_beleg=nur_beleg))
+        self.txt_orig.insert("1.0", self._original_text(active_record_only=record_only))
         self.txt_orig.config(state="disabled")
 
-        if self.manual_content is not None and not nur_beleg:
-            # Handbearbeitete Fassung stehen lassen — sie ist maßgeblich.
-            self._fuelle_vorschau(self.manual_content)
+        if self.manual_content is not None and not record_only:
+            # Keep manually edited version — it takes precedence.
+            self._fill_preview(self.manual_content)
         else:
             try:
-                self._fuelle_vorschau(self._generiere_vorschau(nur_aktiver_beleg=nur_beleg))
+                self._fill_preview(self._generiere_vorschau(nur_aktiver_beleg=record_only))
             except Exception as e:
-                self._fuelle_vorschau(tr("Preview could not be generated:\n{e}").format(e=e))
+                self._fill_preview(tr("Preview could not be generated:\n{e}").format(e=e))
 
         self._update_diff_controls()
 
     def _update_diff_controls(self):
-        """Beschriftungen, Bearbeitbarkeit und Statuszeile an den Zustand anpassen."""
-        nur_beleg = not self._ist_dateiansicht()
+        """Update labels, editability, and status line to match current state."""
+        record_only = not self._is_file_view()
         b_nr = self.active_belegnr or "-"
-        anzahl = len(self.selected_belegnr_list)
+        count = len(self.selected_belegnr_list)
 
-        if nur_beleg:
+        if record_only:
             self.frame_orig.config(text=tr(" Original — record {b_nr} ").format(b_nr=b_nr))
             self.frame_mod.config(text=tr(" New version — record {b_nr} (comparison only) ").format(b_nr=b_nr))
-            # Nur-Lesen: eine Teilbearbeitung liesse sich nicht sauber
-            # in die Gesamtdatei zurückschreiben.
+            # Read-only: partial edits cannot be merged back cleanly into the full file.
             self.txt_mod.config(state="disabled")
             self.btn_diff_check.state(["disabled"])
             status = (tr(
@@ -1345,12 +1327,12 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
             self.txt_mod.config(state="normal")
             self.btn_diff_check.state(["!disabled"])
             if self.manual_content is not None:
-                self.frame_mod.config(text=tr(" New version — EDITED MANUALLY ({anzahl} records) ").format(anzahl=anzahl))
+                self.frame_mod.config(text=tr(" New version — EDITED MANUALLY ({anzahl} records) ").format(anzahl=count))
                 status = (tr(
                     "⚠ Edited manually. This version is saved unchanged when generating — changes to master data or items are NOT included. 'Regenerate' discards the manual edits."
                 ))
             else:
-                self.frame_mod.config(text=tr(" New version — preview ({anzahl} records) ").format(anzahl=anzahl))
+                self.frame_mod.config(text=tr(" New version — preview ({anzahl} records) ").format(anzahl=count))
                 status = (tr(
                     "This version is saved when generating. It is editable — it is checked before saving."
                 ))
@@ -1358,68 +1340,68 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
         self.lbl_diff_status.config(text=status)
 
         colors = theme_manager.get_theme_colors()
-        if not nur_beleg and self.manual_content is not None:
+        if not record_only and self.manual_content is not None:
             self.lbl_diff_status.config(foreground=colors["log_error"])
         else:
             self.lbl_diff_status.config(foreground=colors["fg_subdued"])
 
     def _on_mod_text_modified(self, event=None):
-        """Wird ausgelöst, sobald der Anwender die rechte Seite verändert."""
+        """Triggered whenever the user edits the right-hand preview pane."""
         if self._filling_preview:
             return
-        # Das Modified-Flag muss zurückgesetzt werden, sonst feuert das
-        # Ereignis nur ein einziges Mal.
+        # Reset the modified flag; otherwise Tk fires <<Modified>> only once.
         try:
             self.txt_mod.edit_modified(False)
         except Exception:
             pass
 
-        if not self._ist_dateiansicht():
+        if not self._is_file_view():
             return
 
-        neu = self.txt_mod.get("1.0", "end-1c")
-        if neu == self._letzte_vorschau:
-            # Nachzügler-Ereignis vom programmatischen Füllen, keine Handarbeit
+        new_text = self.txt_mod.get("1.0", "end-1c")
+        if new_text == self._last_preview:
+            # Delayed event from programmatic fill, not a manual edit
             return
-        war_handarbeit = self.manual_content is not None
-        self.manual_content = neu
-        if not war_handarbeit:
+        was_manual = self.manual_content is not None
+        self.manual_content = new_text
+        if not was_manual:
             self._update_diff_controls()
 
     def _pruefe_manuelle_fassung(self, text: str) -> Tuple[List[str], List[str], List[str]]:
+        """Validate a manually edited version.
+
+        Returns:
+            Tuple of (errors, warnings, encoding_issues) as plain-text strings.
         """
-        Prüft eine von Hand bearbeitete Fassung.
-        Rückgabe: (Fehler, Warnungen, Encoding-Probleme) — jeweils als Klartext.
-        """
-        encoding_probleme: List[str] = []
-        for zeile, spalte, zeichen in pruefe_iso_8859_1(text)[:10]:
-            encoding_probleme.append(
+        encoding_issues: List[str] = []
+        for line_no, col_no, ch in check_iso_8859_1(text)[:10]:
+            encoding_issues.append(
                 tr(
                     "Line {zeile}, column {spalte}: '{zeichen}' (U+{v2:04X}) cannot be saved in ISO-8859-1"
-                ).format(zeile=zeile, spalte=spalte, zeichen=zeichen, v2=ord(zeichen))
+                ).format(zeile=line_no, spalte=col_no, zeichen=ch, v2=ord(ch))
             )
 
-        fehler: List[str] = []
-        warnungen: List[str] = []
+        errors: List[str] = []
+        warnings: List[str] = []
         try:
             validator = EsolValidator()
             validator.register_default_rules()
-            ergebnis = validator.validate_string(text)
-            fehler = [str(e) for e in ergebnis.get_errors()]
-            warnungen = [str(w) for w in ergebnis.get_warnings()]
+            result = validator.validate_string(text)
+            errors = [str(e) for e in result.get_errors()]
+            warnings = [str(w) for w in result.get_warnings()]
         except Exception as e:
-            fehler.append(tr("The file could not be checked: {e}").format(e=e))
+            errors.append(tr("The file could not be checked: {e}").format(e=e))
 
-        return fehler, warnungen, encoding_probleme
+        return errors, warnings, encoding_issues
 
     def _validate_manual_content(self):
-        """Button 'Bearbeitete Fassung prüfen' — prüft, ohne zu speichern."""
+        """Handler for 'Check edited version' — validates without saving."""
         text = self.txt_mod.get("1.0", "end-1c")
         if not text.strip():
             messagebox.showwarning(tr("Nothing to check"), tr("The right-hand side is empty."))
             return
 
-        fehler, warnungen, enc = self._pruefe_manuelle_fassung(text)
+        errors, warnings, enc = self._pruefe_manuelle_fassung(text)
 
         if enc:
             messagebox.showerror(
@@ -1430,27 +1412,27 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
             )
             return
 
-        if fehler:
+        if errors:
             messagebox.showerror(
                 tr("Check failed"),
-                tr("{n_fehler} errors found:\n\n{liste}").format(n_fehler=len(fehler), liste="\n".join(f"• {f}" for f in fehler[:15])),
+                tr("{n_fehler} errors found:\n\n{liste}").format(n_fehler=len(errors), liste="\n".join(f"• {f}" for f in errors[:15])),
             )
             return
 
-        if warnungen:
+        if warnings:
             messagebox.showwarning(
                 tr("Valid with warnings"),
-                tr("No errors, but {n_warnungen} warnings:\n\n{liste}").format(n_warnungen=len(warnungen), liste="\n".join(f"• {w}" for w in warnungen[:15])),
+                tr("No errors, but {n_warnungen} warnings:\n\n{liste}").format(n_warnungen=len(warnings), liste="\n".join(f"• {w}" for w in warnings[:15])),
             )
             return
 
         messagebox.showinfo(tr("Check successful"), tr("The version is valid — no errors, no warnings."))
 
     def _pruefe_und_bestaetige_handarbeit(self):
-        """
-        Liefert den zu speichernden Text, wenn von Hand bearbeitet wurde,
-        None wenn regulär generiert werden soll, und False wenn abgebrochen
-        werden muss (Fehler oder Abwahl durch den Anwender).
+        """Validate and confirm manually edited text before saving.
+
+        Returns the text to save when edited manually, None when standard
+        generation should proceed, or False if saving must be aborted.
         """
         if self.manual_content is None:
             return None
@@ -1465,7 +1447,7 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
             )
             return False
 
-        fehler, warnungen, enc = self._pruefe_manuelle_fassung(text)
+        errors, warnings, enc = self._pruefe_manuelle_fassung(text)
 
         if enc:
             messagebox.showerror(
@@ -1476,21 +1458,21 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
             )
             return False
 
-        if fehler:
+        if errors:
             messagebox.showerror(
                 tr("Edited version is invalid"),
                 tr(
                     "The file was NOT saved. {n_fehler} errors:\n\n{liste}{v2}\n\nMost common cause after manual editing: segment counter in UNT, totals in GES or the message count in UNZ no longer match the changed content."
-                ).format(n_fehler=len(fehler), liste="\n".join(f"• {f}" for f in fehler[:15]), v2="\n…" if len(fehler) > 15 else ""),
+                ).format(n_fehler=len(errors), liste="\n".join(f"• {f}" for f in errors[:15]), v2="\n…" if len(errors) > 15 else ""),
             )
             return False
 
-        if warnungen:
+        if warnings:
             if not messagebox.askyesno(
                 tr("Warnings in the edited version"),
                 tr(
                     "No errors, but {n_warnungen} warnings:\n\n{liste}{v2}\n\nSave anyway?"
-                ).format(n_warnungen=len(warnungen), liste="\n".join(f"• {w}" for w in warnungen[:10]), v2="\n…" if len(warnungen) > 10 else ""),
+                ).format(n_warnungen=len(warnings), liste="\n".join(f"• {w}" for w in warnings[:10]), v2="\n…" if len(warnings) > 10 else ""),
             ):
                 return False
 
@@ -1511,15 +1493,13 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
             )
             return
 
-        # Wurde die Vorschau von Hand bearbeitet, wird SIE gespeichert — aber
-        # nur, wenn sie die Validierung besteht. Eine handbearbeitete Datei kann
-        # abgeleitete Werte (UNT-Segmentzähler, GES-Summen, UNZ) zerstören, und
-        # das fällt sonst erst beim Abrechnungszentrum auf.
+        # If the preview was edited manually, save THAT version — but only if it
+        # passes validation (manual edits can break derived UNT/GES/UNZ counters).
         content_override = self._pruefe_und_bestaetige_handarbeit()
         if content_override is False:
             return
 
-        if not self._bestaetige_ausgeschlossene_belege(bool(content_override)):
+        if not self._confirm_excluded_records(bool(content_override)):
             return
 
         if not self._bestaetige_unveraenderte_belege(bool(content_override)):

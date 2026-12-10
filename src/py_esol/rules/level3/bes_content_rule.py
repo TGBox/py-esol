@@ -8,9 +8,9 @@ from py_esol.core.error import ValidationError
 from py_esol.i18n import tr
 
 class BesContentRule(RuleInterface):
-    """Rule 1.3.11 — BES segment content validation (Betrags-Summen)."""
+    """Rule 1.3.11 — BES segment content validation (amount totals)."""
 
-    def get_stufe(self) -> int:
+    def get_level(self) -> int:
         return 3
 
     def validate(self, context: Any) -> List[Any]:
@@ -71,146 +71,146 @@ class BesContentRule(RuleInterface):
                 if bes_seg is None:
                     continue
 
-                # 1.3.11.2 Brutto Calculation
-                calculated_brutto = 0.0
-                calculated_proz_zuz = 0.0
+                # 1.3.11.2 Gross calculation
+                calculated_gross = 0.0
+                calculated_pct_copay = 0.0
 
                 for seg in detail_segments:
                     tag = seg.get("tag")
                     if tag == "EHI":
-                        anz_idx, betrag_idx, zuz_idx = 2, 4, None
+                        qty_idx, amount_idx, copay_idx = 2, 4, None
                     elif tag == "ENF":
-                        anz_idx, betrag_idx, zuz_idx = 3, 4, 6
+                        qty_idx, amount_idx, copay_idx = 3, 4, 6
                     elif tag == "EHE":
-                        anz_idx, betrag_idx, zuz_idx = 2, 3, 5
+                        qty_idx, amount_idx, copay_idx = 2, 3, 5
                     else:
-                        anz_idx, betrag_idx, zuz_idx = 2, 3, None
+                        qty_idx, amount_idx, copay_idx = 2, 3, None
 
-                    anzahl = (
+                    quantity = (
                         ContentHelper.parse_decimal(
-                            ContentHelper.get_field(seg, anz_idx)
+                            ContentHelper.get_field(seg, qty_idx)
                         )
                         or 0.0
                     )
-                    einzelbetrag = (
+                    unit_amount = (
                         ContentHelper.parse_decimal(
-                            ContentHelper.get_field(seg, betrag_idx)
+                            ContentHelper.get_field(seg, amount_idx)
                         )
                         or 0.0
                     )
-                    calculated_brutto += einzelbetrag * anzahl
+                    calculated_gross += unit_amount * quantity
 
-                    if zuz_idx is not None:
-                        betrag_zuz = ContentHelper.parse_decimal(
-                            ContentHelper.get_field(seg, zuz_idx)
+                    if copay_idx is not None:
+                        copay_amount = ContentHelper.parse_decimal(
+                            ContentHelper.get_field(seg, copay_idx)
                         )
-                        if betrag_zuz is not None:
-                            calculated_proz_zuz += betrag_zuz * anzahl
+                        if copay_amount is not None:
+                            calculated_pct_copay += copay_amount * quantity
 
                 total_mws = 0.0
                 for mws in mws_segments:
-                    mws_betrag = (
+                    mws_amount = (
                         ContentHelper.parse_decimal(
                             ContentHelper.get_field(mws, 1)
                         )
                         or 0.0
                     )
-                    total_mws += mws_betrag
+                    total_mws += mws_amount
 
-                calculated_brutto += total_mws
-                calculated_brutto = ContentHelper.round_commercial(
-                    calculated_brutto
+                calculated_gross += total_mws
+                calculated_gross = ContentHelper.round_commercial(
+                    calculated_gross
                 )
 
-                bes_brutto = (
+                bes_gross = (
                     ContentHelper.parse_decimal(
                         ContentHelper.get_field(bes_seg, 0)
                     )
                     or 0.0
                 )
-                bes_brutto = ContentHelper.round_commercial(bes_brutto)
+                bes_gross = ContentHelper.round_commercial(bes_gross)
 
-                if abs(bes_brutto - calculated_brutto) > 0.005:
+                if abs(bes_gross - calculated_gross) > 0.005:
                     errors.append(
                         ValidationError.error(
                             3,
                             "1.3.11.2",
                             tr(
                                 "BES (block {block_idx}): Gross total {v2} does not match calculated value {v3} (difference: {v4})."
-                            ).format(block_idx=block_idx, v2=ContentHelper.format_decimal(bes_brutto), v3=ContentHelper.format_decimal(calculated_brutto), v4=ContentHelper.format_decimal(abs(bes_brutto - calculated_brutto))),
+                            ).format(block_idx=block_idx, v2=ContentHelper.format_decimal(bes_gross), v3=ContentHelper.format_decimal(calculated_gross), v4=ContentHelper.format_decimal(abs(bes_gross - calculated_gross))),
                             "BES",
                             bes_seg_index,
                         )
                     )
 
-                # 1.3.11.4 Proz Zuzahlung
-                calculated_proz_zuz = ContentHelper.round_commercial(
-                    calculated_proz_zuz
+                # 1.3.11.4 Percentage co-payment
+                calculated_pct_copay = ContentHelper.round_commercial(
+                    calculated_pct_copay
                 )
 
-                bes_proz_zuz = ContentHelper.parse_decimal(
+                bes_pct_copay = ContentHelper.parse_decimal(
                     ContentHelper.get_field(bes_seg, 2)
                 )
-                if bes_proz_zuz is not None:
-                    bes_proz_zuz = ContentHelper.round_commercial(bes_proz_zuz)
-                    if abs(bes_proz_zuz - calculated_proz_zuz) > 0.005:
+                if bes_pct_copay is not None:
+                    bes_pct_copay = ContentHelper.round_commercial(bes_pct_copay)
+                    if abs(bes_pct_copay - calculated_pct_copay) > 0.005:
                         errors.append(
                             ValidationError.error(
                                 3,
                                 "1.3.11.4",
                                 tr(
                                     "BES (block {block_idx}): Total percentage co-payment {v2} does not match calculated value {v3}."
-                                ).format(block_idx=block_idx, v2=ContentHelper.format_decimal(bes_proz_zuz), v3=ContentHelper.format_decimal(calculated_proz_zuz)),
+                                ).format(block_idx=block_idx, v2=ContentHelper.format_decimal(bes_pct_copay), v3=ContentHelper.format_decimal(calculated_pct_copay)),
                                 "BES",
                                 bes_seg_index,
                             )
                         )
 
-                # 1.3.11.3 Gesamtbetrag Zuzahlung
-                bes_ges_zuz = ContentHelper.parse_decimal(
+                # 1.3.11.3 Total co-payment
+                bes_total_copay = ContentHelper.parse_decimal(
                     ContentHelper.get_field(bes_seg, 1)
                 )
-                bes_pausch_zuz = ContentHelper.parse_decimal(
+                bes_flat_copay = ContentHelper.parse_decimal(
                     ContentHelper.get_field(bes_seg, 3)
                 )
 
-                if bes_ges_zuz is not None:
-                    calc_proz_zuz = bes_proz_zuz or 0.0
-                    calc_pausch_zuz = bes_pausch_zuz or 0.0
-                    calculated_ges_zuz = ContentHelper.round_commercial(
-                        calc_proz_zuz + calc_pausch_zuz
+                if bes_total_copay is not None:
+                    calc_pct_copay = bes_pct_copay or 0.0
+                    calc_flat_copay = bes_flat_copay or 0.0
+                    calculated_total_copay = ContentHelper.round_commercial(
+                        calc_pct_copay + calc_flat_copay
                     )
-                    bes_ges_zuz = ContentHelper.round_commercial(bes_ges_zuz)
+                    bes_total_copay = ContentHelper.round_commercial(bes_total_copay)
 
-                    if abs(bes_ges_zuz - calculated_ges_zuz) > 0.005:
+                    if abs(bes_total_copay - calculated_total_copay) > 0.005:
                         errors.append(
                             ValidationError.error(
                                 3,
                                 "1.3.11.3",
                                 tr(
                                     "BES (block {block_idx}): Total co-payment {v2} ≠ percentage co-payment {v3} + flat co-payment {v4} = {v5}."
-                                ).format(block_idx=block_idx, v2=ContentHelper.format_decimal(bes_ges_zuz), v3=ContentHelper.format_decimal(calc_proz_zuz), v4=ContentHelper.format_decimal(calc_pausch_zuz), v5=ContentHelper.format_decimal(calculated_ges_zuz)),
+                                ).format(block_idx=block_idx, v2=ContentHelper.format_decimal(bes_total_copay), v3=ContentHelper.format_decimal(calc_pct_copay), v4=ContentHelper.format_decimal(calc_flat_copay), v5=ContentHelper.format_decimal(calculated_total_copay)),
                                 "BES",
                                 bes_seg_index,
                             )
                         )
 
-                # 1.3.11.5 Pauschale Zuzahlung Max Limit
-                if bes_pausch_zuz is not None and bes_pausch_zuz > 0:
-                    max_pausch = bes_brutto - (bes_proz_zuz or 0.0)
-                    expected_pausch = min(10.00, max_pausch)
-                    expected_pausch = ContentHelper.round_commercial(
-                        max(0.0, expected_pausch)
+                # 1.3.11.5 Flat co-payment maximum limit
+                if bes_flat_copay is not None and bes_flat_copay > 0:
+                    max_flat = bes_gross - (bes_pct_copay or 0.0)
+                    expected_flat = min(10.00, max_flat)
+                    expected_flat = ContentHelper.round_commercial(
+                        max(0.0, expected_flat)
                     )
 
-                    if abs(bes_pausch_zuz - expected_pausch) > 0.005:
+                    if abs(bes_flat_copay - expected_flat) > 0.005:
                         errors.append(
                             ValidationError.warning(
                                 3,
                                 "1.3.11.5",
                                 tr(
                                     "BES (block {block_idx}): Flat co-payment {v2} — expected: {v3} (10.00 EUR, max gross - perc. co-payment)."
-                                ).format(block_idx=block_idx, v2=ContentHelper.format_decimal(bes_pausch_zuz), v3=ContentHelper.format_decimal(expected_pausch)),
+                                ).format(block_idx=block_idx, v2=ContentHelper.format_decimal(bes_flat_copay), v3=ContentHelper.format_decimal(expected_flat)),
                                 "BES",
                                 bes_seg_index,
                             )

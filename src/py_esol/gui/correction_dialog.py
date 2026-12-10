@@ -13,14 +13,13 @@ project_root = Path(__file__).resolve().parent
 if str(project_root) not in sys.path:
     sys.path.insert(0, str(project_root))
 
-from py_esol.core.correction import parse_esol_belege_summary, read_esol_file_text, format_date_german
+from py_esol.core.correction import parse_esol_records_summary, read_esol_file_text, format_date_german
 from py_esol.i18n import tr
 
 
 class CorrectionSelectionDialog(tk.Toplevel):
-    """
-    Interactive Dialog window for selecting Belege, VKZ (02, 03, 04), and options
-    when generating a correction invoice or co-payment demand.
+    """Interactive dialog for selecting records, VKZ (02, 03, 04, 10), and options
+    when generating a correction invoice or co-payment claim.
     """
 
     def __init__(self, parent: tk.Tk, file_path: str, default_vk: str = "02", output_dir: Optional[str] = None, on_complete_callback: Optional[Callable[[str], None]] = None):
@@ -48,7 +47,7 @@ class CorrectionSelectionDialog(tk.Toplevel):
     def _load_belege_data(self):
         try:
             content = read_esol_file_text(self.file_path)
-            self.belege_list = parse_esol_belege_summary(content)
+            self.belege_list = parse_esol_records_summary(content)
         except Exception as e:
             messagebox.showerror(tr("Read error"), tr("Could not read ESOL file:\n{e}").format(e=e))
             self.belege_list = []
@@ -61,12 +60,12 @@ class CorrectionSelectionDialog(tk.Toplevel):
         ttk.Label(header_frame, text=tr("Source file: {name}").format(name=self.file_path.name), font=("Consolas", 10, "bold")).pack(anchor="w")
         ttk.Label(header_frame, text=tr("Path: {file_path}").format(file_path=self.file_path), font=("Consolas", 9)).pack(anchor="w")
 
-        # Step 1: Beleg-Auswahl
-        beleg_frame = ttk.LabelFrame(self, text=tr(" 1. Select records "), padding=10)
-        beleg_frame.pack(fill="both", expand=True, padx=10, pady=5)
+        # Step 1: Record selection
+        record_frame = ttk.LabelFrame(self, text=tr(" 1. Select records "), padding=10)
+        record_frame.pack(fill="both", expand=True, padx=10, pady=5)
 
         # Buttons for Select All / Deselect All
-        btn_bar = ttk.Frame(beleg_frame)
+        btn_bar = ttk.Frame(record_frame)
         btn_bar.pack(fill="x", pady=(0, 5))
 
         ttk.Button(btn_bar, text=tr("Select all"), command=self._select_all).pack(side="left", padx=2)
@@ -74,7 +73,7 @@ class CorrectionSelectionDialog(tk.Toplevel):
 
         # Treeview Table
         columns = ("select", "belegnr", "name", "geburtstag", "brutto", "zuzahlung")
-        self.tree = ttk.Treeview(beleg_frame, columns=columns, show="headings", selectmode="extended")
+        self.tree = ttk.Treeview(record_frame, columns=columns, show="headings", selectmode="extended")
 
         self.tree.heading("select", text=tr("Selection"))
         self.tree.heading("belegnr", text=tr("Record number"))
@@ -90,7 +89,7 @@ class CorrectionSelectionDialog(tk.Toplevel):
         self.tree.column("brutto", width=100, anchor="e")
         self.tree.column("zuzahlung", width=100, anchor="e")
 
-        scrollbar = ttk.Scrollbar(beleg_frame, orient="vertical", command=self.tree.yview)
+        scrollbar = ttk.Scrollbar(record_frame, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=scrollbar.set)
 
         self.tree.pack(side="left", fill="both", expand=True)
@@ -98,15 +97,15 @@ class CorrectionSelectionDialog(tk.Toplevel):
 
         # Populate tree items
         self.item_select_map = {}
-        for b in self.belege_list:
-            b_nr = b.get("belegnr", "")
-            name = f"{b.get('nachname', '')}, {b.get('vorname', '')}".strip(", ")
-            geb = format_date_german(b.get("geburtstag", ""))
-            brutto_str = f"{b.get('brutto', 0.0):.2f}".replace(".", ",")
-            zuz_str = f"{b.get('total_zuzahlung', 0.0):.2f}".replace(".", ",")
+        for record in self.belege_list:
+            record_nr = record.get("belegnr", "")
+            name = f"{record.get('nachname', '')}, {record.get('vorname', '')}".strip(", ")
+            dob_str = format_date_german(record.get("geburtstag", ""))
+            gross_str = f"{record.get('brutto', 0.0):.2f}".replace(".", ",")
+            copay_str = f"{record.get('total_zuzahlung', 0.0):.2f}".replace(".", ",")
 
-            item_id = self.tree.insert("", "end", values=("[X]", b_nr, name, geb, brutto_str, zuz_str))
-            self.item_select_map[item_id] = {"selected": True, "belegnr": b_nr}
+            item_id = self.tree.insert("", "end", values=("[X]", record_nr, name, dob_str, gross_str, copay_str))
+            self.item_select_map[item_id] = {"selected": True, "belegnr": record_nr}
 
         self.tree.bind("<ButtonRelease-1>", self._on_tree_click)
 
@@ -188,11 +187,11 @@ class CorrectionSelectionDialog(tk.Toplevel):
             self.tree.item(item_id, values=vals)
 
     def _generate(self):
-        selected_belege = [
+        selected_records = [
             data["belegnr"] for data in self.item_select_map.values() if data["selected"]
         ]
 
-        if not selected_belege:
+        if not selected_records:
             messagebox.showwarning(tr("No records"), tr("Please select at least one record."))
             return
 
@@ -212,7 +211,7 @@ class CorrectionSelectionDialog(tk.Toplevel):
         VKZCorrectionEditorDialog(
             parent=parent_tk,
             file_path=f_path,
-            selected_belegnr_list=selected_belege,
+            selected_belegnr_list=selected_records,
             target_vk=target_vk,
             output_dir=o_dir,
             zuzahlungskennzeichen=selected_zkz,

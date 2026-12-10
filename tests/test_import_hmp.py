@@ -1,11 +1,11 @@
 """
-Tests für den Import der GKV-Heilmittelpreisstammdatei (tools/import_hmp.py)
-und die Auflösung der maskierten ersten Stelle in codelisten.py.
+Tests for importing the GKV remedy price master file (tools/import_hmp.py)
+and resolving the masked first digit in code_lists.py.
 
-Fachlicher Kern, der hier festgeschrieben wird: die Stammdatei führt Positionen
-nach § 125 (Regelversorgung) mit 'X' als erster Stelle (X4103), abgerechnet
-werden sie mit der Stelle des Heilmittelbereichs (54103). Ohne diese Auflösung
-bleiben genau die Positionen ohne Klartext, die am häufigsten vorkommen.
+Domain core enforced here: the master file lists items under § 125 (standard
+care) with 'X' as the first digit (X4103), while billing transmits them with
+the remedy-area digit (54103). Without this resolution, the most common items
+would remain without plain-text descriptions.
 """
 
 import json
@@ -13,11 +13,11 @@ from pathlib import Path
 
 import pytest
 
-from py_esol.core import code_lists as codelisten
-from py_esol.tools.import_hmp import normalisiere, parse_hmp
+from py_esol.core import code_lists
+from py_esol.tools.import_hmp import normalize_text, parse_hmp
 
-# Ausschnitt einer echten HMP-Datei: je eine Position nach § 125a (echter Code)
-# und nach § 125 (maskierter Code), plus ein Eintrag ohne Bezeichnung.
+# Excerpt of a real HMP file: one item under § 125a (real code) and one under
+# § 125 (masked code), plus an entry without description.
 HMP_XML = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <HMPRoot HMP_Version="3.0" HMP_Gueltig_ab="2024-01-01" Schema_Version="3.2">
     <HMP>
@@ -50,286 +50,284 @@ HMP_XML = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 
 @pytest.fixture
 def hmp_json(tmp_path: Path, monkeypatch):
-    """Importiert die Beispiel-XML und schaltet codelisten.py darauf um."""
+    """Import the sample XML and point code_lists.py at it."""
     xml = tmp_path / "HMP Stand 01.07.2026.xml"
     xml.write_text(HMP_XML, encoding="utf-8")
 
-    daten = parse_hmp(xml)
-    ziel = tmp_path / "heilmittelpreise.json"
-    ziel.write_text(json.dumps(daten, ensure_ascii=False), encoding="utf-8")
+    data = parse_hmp(xml)
+    target = tmp_path / "heilmittelpreise.json"
+    target.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
 
-    # Eigene Codelisten leeren, damit nur die HMP-Quelle greift
-    leer = tmp_path / "codelisten.json"
-    leer.write_text(json.dumps({"positionsnummern": {"*": {}}}), encoding="utf-8")
+    # Clear custom code lists so only the HMP source applies
+    empty = tmp_path / "codelisten.json"
+    empty.write_text(json.dumps({"positionsnummern": {"*": {}}}), encoding="utf-8")
 
-    monkeypatch.setenv("PY_ESOL_HEILMITTELPREISE", str(ziel))
-    monkeypatch.setenv("PY_ESOL_CODELISTEN", str(leer))
-    codelisten.reload()
+    monkeypatch.setenv("PY_ESOL_HEILMITTELPREISE", str(target))
+    monkeypatch.setenv("PY_ESOL_CODELISTEN", str(empty))
+    code_lists.reload()
     try:
-        yield daten
+        yield data
     finally:
         monkeypatch.delenv("PY_ESOL_HEILMITTELPREISE", raising=False)
         monkeypatch.delenv("PY_ESOL_CODELISTEN", raising=False)
-        codelisten.reload()
+        code_lists.reload()
 
 
-# ------------------------------------------------------------- Normalisierung
+# ------------------------------------------------------------- Normalization
 
-def test_normalisiere_ersetzt_geschuetztes_leerzeichen():
+def test_normalize_replaces_non_breaking_space():
     """
-    Die GKV-Datei setzt zwischen '§' und der Zahl ein geschütztes Leerzeichen
-    (U+00A0). Unsichtbar — aber die Volltextsuche im Rezept-Baum findet damit
-    "§ 125a" nicht.
+    The GKV file puts a non-breaking space (U+00A0) between '§' and the
+    number. Invisible — but full-text search in the prescription tree fails
+    to match "§ 125a".
     """
-    assert normalisiere("Vertrag nach \u00a7\u00a0125a SGB V") == "Vertrag nach \u00a7 125a SGB V"
-    assert normalisiere("nach \u00a7\u00a0125a") == "nach \u00a7 125a"
-    assert "\u00a0" not in normalisiere("a\u00a0b\u00a0c")
+    assert normalize_text("Vertrag nach \u00a7\u00a0125a SGB V") == "Vertrag nach \u00a7 125a SGB V"
+    assert normalize_text("nach \u00a7\u00a0125a") == "nach \u00a7 125a"
+    assert "\u00a0" not in normalize_text("a\u00a0b\u00a0c")
 
 
-def test_normalisiere_ersetzt_gedankenstriche():
-    """Gedankenstriche lassen sich nicht in ISO-8859-15 speichern."""
-    assert normalisiere("Gruppe \u20133 \u2013 6 Patienten") == "Gruppe -3 - 6 Patienten"
-    assert normalisiere("A \u2014 B") == "A - B"
+def test_normalize_replaces_dashes():
+    """En/em dashes cannot be saved in ISO-8859-15."""
+    assert normalize_text("Gruppe \u20133 \u2013 6 Patienten") == "Gruppe -3 - 6 Patienten"
+    assert normalize_text("A \u2014 B") == "A - B"
 
 
-def test_normalisiere_zieht_leerraum_zusammen():
-    assert normalisiere("  viel    Luft \n dazwischen  ") == "viel Luft dazwischen"
-    assert normalisiere("") == ""
-    assert normalisiere(None) == ""
+def test_normalize_collapses_whitespace():
+    assert normalize_text("  viel    Luft \n dazwischen  ") == "viel Luft dazwischen"
+    assert normalize_text("") == ""
+    assert normalize_text(None) == ""
 
 
-def test_normalisierte_bezeichnungen_sind_iso_speicherbar():
+def test_normalized_descriptions_are_iso_encodable():
     """
-    Nach dem Import muss jede Bezeichnung in ISO-8859-15 schreibbar sein —
-    sonst scheitert der HTML-/Ticket-Export an einem Zeichen aus der Quelle.
-    Das Eurozeichen ist erlaubt, es gehört zu ISO-8859-15.
+    After import, every description must be encodable in ISO-8859-15 —
+    otherwise HTML/ticket export fails on a character from the source.
+    The euro sign is allowed; it is part of ISO-8859-15.
     """
-    from py_esol.core import code_lists as codelisten
-    codelisten.reload()
-    if not codelisten.hmp_source_path():
-        pytest.skip("data/heilmittelpreise.json nicht vorhanden")
+    from py_esol.core import code_lists
+    code_lists.reload()
+    if not code_lists.hmp_source_path():
+        pytest.skip("data/heilmittelpreise.json not present")
 
-    for code, eintrag in codelisten.load_hmp()["positionen"].items():
+    for code, entry in code_lists.load_hmp()["positionen"].items():
         try:
-            eintrag["bezeichnung"].encode("iso-8859-15")
+            entry["bezeichnung"].encode("iso-8859-15")
         except UnicodeEncodeError as e:
-            pytest.fail(f"{code}: {eintrag['bezeichnung']!r} nicht speicherbar ({e})")
+            pytest.fail(f"{code}: {entry['bezeichnung']!r} not encodable ({e})")
 
 
 # --------------------------------------------------------------------- Import
 
-def test_import_liest_metadaten(hmp_json):
-    q = hmp_json["_quelle"]
-    assert q["hmp_version"] == "3.0"
-    assert q["schema_version"] == "3.2"
-    assert q["datei"] == "HMP Stand 01.07.2026.xml"
-    assert q["anzahl_positionen"] == 2  # der Eintrag ohne Bezeichnung fällt raus
-    assert q["heilmittelbereiche"] == {"Ergotherapie": 2}
+def test_import_reads_metadata(hmp_json):
+    src = hmp_json["_quelle"]
+    assert src["hmp_version"] == "3.0"
+    assert src["schema_version"] == "3.2"
+    assert src["datei"] == "HMP Stand 01.07.2026.xml"
+    assert src["anzahl_positionen"] == 2  # entry without description is dropped
+    assert src["heilmittelbereiche"] == {"Ergotherapie": 2}
 
 
-def test_import_ueberspringt_eintraege_ohne_bezeichnung(hmp_json):
+def test_import_skips_entries_without_description(hmp_json):
     assert "X9999" not in hmp_json["positionen"]
     assert hmp_json["_uebersprungen"] == 1
 
 
-def test_import_leitet_rechtsgrundlage_ab(hmp_json):
+def test_import_derives_legal_basis(hmp_json):
     assert hmp_json["positionen"]["54145"]["grundlage"] == "125a"
     assert hmp_json["positionen"]["X4103"]["grundlage"] == "125"
 
 
-def test_import_normalisiert_die_bezeichnungen(hmp_json):
-    """Die Beispiel-XML enthält '§ 125a' mit normalem Leerzeichen — nach dem
-    Import darf nirgends ein geschütztes Leerzeichen stehen."""
-    for eintrag in hmp_json["positionen"].values():
-        assert "\u00a0" not in eintrag["bezeichnung"]
-        assert "  " not in eintrag["bezeichnung"]
-        assert eintrag["bezeichnung"] == eintrag["bezeichnung"].strip()
+def test_import_normalizes_descriptions(hmp_json):
+    """The sample XML contains '§ 125a' with NBSP — after import no NBSP may remain."""
+    for entry in hmp_json["positionen"].values():
+        assert "\u00a0" not in entry["bezeichnung"]
+        assert "  " not in entry["bezeichnung"]
+        assert entry["bezeichnung"] == entry["bezeichnung"].strip()
 
 
-def test_import_uebernimmt_keine_preise(hmp_json):
-    """Die Quelle ist laut Haftungsausschluss nicht zu Abrechnungszwecken bestimmt."""
-    roh = json.dumps(hmp_json)
-    assert "19.76" not in roh
-    assert "79.03" not in roh
-    assert "Hoechstpreis" not in roh
-    for eintrag in hmp_json["positionen"].values():
-        assert "preis" not in " ".join(eintrag.keys()).lower()
+def test_import_does_not_import_prices(hmp_json):
+    """Per disclaimer, the source is not intended for billing purposes."""
+    raw = json.dumps(hmp_json)
+    assert "19.76" not in raw
+    assert "79.03" not in raw
+    assert "Hoechstpreis" not in raw
+    for entry in hmp_json["positionen"].values():
+        assert "preis" not in " ".join(entry.keys()).lower()
 
 
-def test_import_bricht_bei_falschem_wurzelelement_ab(tmp_path: Path):
-    fremd = tmp_path / "fremd.xml"
-    fremd.write_text("<Irgendwas><A/></Irgendwas>", encoding="utf-8")
+def test_import_aborts_on_wrong_root_element(tmp_path: Path):
+    foreign = tmp_path / "foreign.xml"
+    foreign.write_text("<Irgendwas><A/></Irgendwas>", encoding="utf-8")
     with pytest.raises(ValueError, match="HMPRoot"):
-        parse_hmp(fremd)
+        parse_hmp(foreign)
 
 
-def test_import_bricht_bei_kaputter_xml_ab(tmp_path: Path):
-    kaputt = tmp_path / "kaputt.xml"
-    kaputt.write_text("<HMPRoot><HMP>", encoding="utf-8")
+def test_import_aborts_on_malformed_xml(tmp_path: Path):
+    broken = tmp_path / "broken.xml"
+    broken.write_text("<HMPRoot><HMP>", encoding="utf-8")
     with pytest.raises(ValueError):
-        parse_hmp(kaputt)
+        parse_hmp(broken)
 
 
-def test_import_bricht_bei_leerer_stammdatei_ab(tmp_path: Path):
-    leer = tmp_path / "leer.xml"
-    leer.write_text('<?xml version="1.0"?><HMPRoot/>', encoding="utf-8")
+def test_import_aborts_on_empty_master_file(tmp_path: Path):
+    empty = tmp_path / "empty.xml"
+    empty.write_text('<?xml version="1.0"?><HMPRoot/>', encoding="utf-8")
     with pytest.raises(ValueError, match="no <HMP>"):
-        parse_hmp(leer)
+        parse_hmp(empty)
 
 
-# ------------------------------------------------------- Auflösung der X-Maske
+# ------------------------------------------------------- X-mask resolution
 
-def test_echter_code_wird_direkt_gefunden(hmp_json):
-    info = codelisten.position_info("54145", "26")
+def test_real_code_is_found_directly(hmp_json):
+    info = code_lists.position_info("54145", "26")
     assert info["quelle"] == "hmp"
     assert info["hmp_code"] == "54145"
     assert info["grundlage"] == "125a"
     assert "Psychisch-funktionelle" in info["bezeichnung"]
 
 
-def test_maskierter_code_wird_ueber_x_gefunden(hmp_json):
-    """54103 muss über X4103 auflösen — das ist der Kern der Einbindung."""
-    info = codelisten.position_info("54103", "26")
+def test_masked_code_is_found_via_x(hmp_json):
+    """54103 must resolve via X4103 — that is the core of the integration."""
+    info = code_lists.position_info("54103", "26")
     assert info["quelle"] == "hmp"
     assert info["hmp_code"] == "X4103"
     assert info["grundlage"] == "125"
     assert info["bezeichnung"].startswith("Sensomotorisch-perzeptive")
 
 
-def test_x_aufloesung_gilt_fuer_jede_erste_stelle(hmp_json):
+def test_x_resolution_applies_to_every_first_digit(hmp_json):
     """
-    Die erste Stelle steht für den Heilmittelbereich. Die Auflösung darf nicht
-    auf die 5 (Ergotherapie) festgenagelt sein.
+    The first digit represents the remedy area. Resolution must not be
+    hardcoded to 5 (occupational therapy).
     """
     for code in ("14103", "24103", "94103"):
-        assert codelisten.position_info(code, "26")["hmp_code"] == "X4103"
+        assert code_lists.position_info(code, "26")["hmp_code"] == "X4103"
 
 
-def test_unbekannter_code_wird_nicht_geraten(hmp_json):
-    info = codelisten.position_info("77777", "26")
+def test_unknown_code_is_not_guessed(hmp_json):
+    info = code_lists.position_info("77777", "26")
     assert info["bezeichnung"] == ""
     assert info["quelle"] == ""
-    assert codelisten.describe_position("77777", "26") == f"77777 ({codelisten.KEIN_KLARTEXT})"
+    assert code_lists.describe_position("77777", "26") == f"77777 ({code_lists.NO_PLAIN_TEXT})"
 
 
-def test_eigene_pflege_hat_vorrang(tmp_path: Path, monkeypatch, hmp_json):
-    """Ein selbst hinterlegter Text muss die Stammdatei überstimmen."""
-    eigene = tmp_path / "eigene.json"
-    eigene.write_text(json.dumps({
+def test_custom_entries_take_precedence(tmp_path: Path, monkeypatch, hmp_json):
+    """A custom-defined text must override the master file."""
+    custom = tmp_path / "custom.json"
+    custom.write_text(json.dumps({
         "positionsnummern": {"26": {"54145": "Eigene Bezeichnung"}}
     }), encoding="utf-8")
 
-    monkeypatch.setenv("PY_ESOL_CODELISTEN", str(eigene))
-    codelisten.reload()
+    monkeypatch.setenv("PY_ESOL_CODELISTEN", str(custom))
+    code_lists.reload()
 
-    info = codelisten.position_info("54145", "26")
+    info = code_lists.position_info("54145", "26")
     assert info["bezeichnung"] == "Eigene Bezeichnung"
     assert info["quelle"] == "codelisten"
 
-    # Ein Code, den nur die Stammdatei kennt, kommt weiter von dort
-    assert codelisten.position_info("54103", "26")["quelle"] == "hmp"
+    # A code known only to the master file still comes from there
+    assert code_lists.position_info("54103", "26")["quelle"] == "hmp"
 
 
-def test_nicht_existenter_env_pfad_faellt_auf_projektdatei_zurueck(tmp_path: Path, monkeypatch):
+def test_nonexistent_env_path_falls_back_to_project_file(tmp_path: Path, monkeypatch):
     """
-    Zeigt PY_ESOL_HEILMITTELPREISE auf eine nicht vorhandene Datei, wird die
-    nächste Kandidatendatei genommen (im Entwicklungsbaum data/, im Build die
-    Datei neben der EXE). Nichts darf abbrechen.
+    If PY_ESOL_HEILMITTELPREISE points to a non-existent file, the next
+    candidate file is used (data/ in the dev tree, next to the EXE in builds).
+    Nothing may abort.
     """
-    monkeypatch.setenv("PY_ESOL_HEILMITTELPREISE", str(tmp_path / "gibtsnicht.json"))
-    codelisten.reload()
+    monkeypatch.setenv("PY_ESOL_HEILMITTELPREISE", str(tmp_path / "doesnotexist.json"))
+    code_lists.reload()
     try:
-        assert isinstance(codelisten.load_hmp(), dict)
-        # Kein Absturz, und die Beschreibung ist in jedem Fall ein Einzeiler
-        assert isinstance(codelisten.hmp_beschreibung(), str)
+        assert isinstance(code_lists.load_hmp(), dict)
+        # No crash, and the description is always a single-line string
+        assert isinstance(code_lists.hmp_description(), str)
     finally:
         monkeypatch.delenv("PY_ESOL_HEILMITTELPREISE", raising=False)
-        codelisten.reload()
+        code_lists.reload()
 
 
-def test_defekte_hmp_datei_bricht_nichts(tmp_path: Path, monkeypatch):
-    """Eine unlesbare Stammdatei darf die GUI nicht abschießen."""
-    kaputt = tmp_path / "heilmittelpreise.json"
-    kaputt.write_text("{ das ist kein JSON", encoding="utf-8")
+def test_corrupt_hmp_file_breaks_nothing(tmp_path: Path, monkeypatch):
+    """An unreadable master file must not crash the GUI."""
+    broken = tmp_path / "heilmittelpreise.json"
+    broken.write_text("{ not valid JSON", encoding="utf-8")
 
-    monkeypatch.setenv("PY_ESOL_HEILMITTELPREISE", str(kaputt))
-    codelisten.reload()
+    monkeypatch.setenv("PY_ESOL_HEILMITTELPREISE", str(broken))
+    code_lists.reload()
     try:
-        assert isinstance(codelisten.load_hmp(), dict)
-        # Der Ladefehler wird gemeldet statt verschluckt
-        assert codelisten.last_error() is not None
-        assert isinstance(codelisten.describe_position("54103", "26"), str)
+        assert isinstance(code_lists.load_hmp(), dict)
+        # The load error is reported rather than swallowed
+        assert code_lists.last_error() is not None
+        assert isinstance(code_lists.describe_position("54103", "26"), str)
     finally:
         monkeypatch.delenv("PY_ESOL_HEILMITTELPREISE", raising=False)
-        codelisten.reload()
+        code_lists.reload()
 
 
-def test_kurzer_code_bricht_x_aufloesung_nicht(hmp_json):
+def test_short_code_does_not_break_x_resolution(hmp_json):
     """
-    Ein einstelliger Code darf keine IndexError-Falle sein.
+    A single-digit code must not trigger an IndexError.
 
-    Aufgelöst werden darf er trotzdem: das Gebührenverzeichnis für
-    Heilpraktiker in data/heilmittelkatalog.json führt die Nummern 1 bis 8.
-    Für ESOL ist das folgenlos — Abrechnungspositionsnummern nach § 302 sind
-    immer fünfstellig, ein einstelliger Code kommt dort nicht vor. Der Test
-    hält nur fest, dass die X-Maske ('X' + Rest) bei Länge 1 nicht zuschlägt
-    und nichts wirft.
+    It may still resolve: the fee schedule for naturopaths in
+    data/heilmittelkatalog.json lists numbers 1 through 8. For ESOL this has
+    no effect — billing item numbers under § 302 are always 5 digits, so a
+    1-digit code never occurs there. This test simply ensures the X-mask
+    ('X' + rest) does not trigger on length 1 and raises nothing.
     """
-    einstellig = codelisten.position_info("5", "26")
-    # hmp_code nennt den Code, unter dem der Eintrag gefunden wurde. Bei Länge 1
-    # darf das nur der Code selbst sein, niemals eine X-Variante.
-    assert einstellig["hmp_code"] in ("", "5")
-    assert not einstellig["hmp_code"].startswith("X")
-    assert einstellig["quelle"] in ("", "katalog")
+    single_digit = code_lists.position_info("5", "26")
+    # hmp_code names the code under which the entry was found. For length 1
+    # this may only be the code itself, never an X-variant.
+    assert single_digit["hmp_code"] in ("", "5")
+    assert not single_digit["hmp_code"].startswith("X")
+    assert single_digit["quelle"] in ("", "katalog")
 
-    leer = codelisten.position_info("", "26")
-    assert leer["bezeichnung"] == ""
-    assert leer["quelle"] == ""
+    empty = code_lists.position_info("", "26")
+    assert empty["bezeichnung"] == ""
+    assert empty["quelle"] == ""
 
 
-# --------------------------------------------- Ausgelieferte Projektdatei
+# --------------------------------------------- Shipped project file
 
-def test_projektdatei_deckt_die_testdaten_ab():
+def test_project_file_covers_test_data():
     """
-    Die im Projekt liegende heilmittelpreise.json muss alle Positionsnummern
-    der Testdaten abdecken. Schlägt das fehl, ist der Import veraltet.
+    The project's heilmittelpreise.json must cover all item numbers appearing
+    in the test data. If this fails, the import is outdated.
     """
-    codelisten.reload()
-    if not codelisten.hmp_source_path():
-        pytest.skip("data/heilmittelpreise.json nicht vorhanden (Import noch nicht gelaufen)")
+    code_lists.reload()
+    if not code_lists.hmp_source_path():
+        pytest.skip("data/heilmittelpreise.json not present (import not run yet)")
 
-    # Positionsnummern, die in testdata/in vorkommen (Ergotherapie, Abrechnungscode 26)
-    codes = ["54002", "54003", "54102", "54103", "54104", "54105", "54142",
-             "54144", "54145", "54251", "54503", "59702", "59741", "59952",
-             "59953", "59973", "59974"]
+    # Item numbers occurring in testdata/in (occupational therapy, billing code 26)
+    item_codes = ["54002", "54003", "54102", "54103", "54104", "54105", "54142",
+                  "54144", "54145", "54251", "54503", "59702", "59741", "59952",
+                  "59953", "59973", "59974"]
 
-    ohne = [c for c in codes if not codelisten.lookup_position(c, "26")]
-    assert ohne == [], f"Ohne Klartext: {ohne}"
+    missing = [c for c in item_codes if not code_lists.lookup_position(c, "26")]
+    assert missing == [], f"Missing plain text: {missing}"
 
 
-# ------------------------------------------------- Paragrafenhinweis in der GUI
+# ------------------------------------------------- Paragraph hint in the GUI
 
-def test_grundlage_zusatz_nur_wenn_er_etwas_beitraegt():
+def test_legal_basis_suffix_only_when_informative():
     """
-    Die § 125a-Bezeichnungen tragen den Paragrafen schon im Text — dann wäre
-    ein zusätzlicher Marker doppelt. Bei § 125 fehlt er im Text und ist die
-    einzige Unterscheidung zur Blankoversorgung.
+    The § 125a descriptions already carry the paragraph in the text — an
+    extra marker would be redundant. For § 125 it is absent from the text and
+    is the only distinction from blank prescriptions.
     """
     from py_esol.core import prescription as vo
 
-    assert vo.grundlage_zusatz(
+    assert vo.legal_basis_suffix(
         "Psychisch-funktionelle Behandlung: Einzelbehandlung zum Vertrag nach § 125a SGB V",
         "125a") == ""
-    assert vo.grundlage_zusatz(
+    assert vo.legal_basis_suffix(
         "Sensomotorisch-perzeptive Behandlung: Einzelbehandlung", "125") \
         == "§ 125 (Regelversorgung)"
-    assert vo.grundlage_zusatz(
+    assert vo.legal_basis_suffix(
         "Versorgungsbezogene Pauschale je Blankoverordnung", "125a") \
         == "§ 125a (Blankoversorgung)"
-    assert vo.grundlage_zusatz("Irgendwas", "") == ""
+    assert vo.legal_basis_suffix("Irgendwas", "") == ""
 
 
-def test_grundlage_zusatz_toleriert_geschuetztes_leerzeichen():
-    """Falls eine nicht normalisierte Bezeichnung durchkommt."""
+def test_legal_basis_suffix_tolerates_non_breaking_space():
+    """In case an unnormalized description slips through."""
     from py_esol.core import prescription as vo
-    assert vo.grundlage_zusatz("Vertrag nach \u00a7\u00a0125a SGB V", "125a") == ""
+    assert vo.legal_basis_suffix("Vertrag nach \u00a7\u00a0125a SGB V", "125a") == ""

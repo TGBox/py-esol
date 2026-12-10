@@ -1,12 +1,12 @@
 from pathlib import Path
-from py_esol.core.auf_generator import create_auftragsdatei, parse_esol_file, generate_auf
+from py_esol.core.auf_generator import create_order_record, parse_esol_file, generate_auf
 
 
-def test_create_auftragsdatei_format(tmp_path: Path):
+def test_create_order_file_format(tmp_path: Path):
     esol_file = tmp_path / "ESOL0179"
     esol_file.write_text("dummy content")
 
-    auf_str = create_auftragsdatei(
+    auf_str = create_order_record(
         file_path=esol_file,
         owner_ik="101777502",
         absender_ik="123456789",
@@ -25,10 +25,10 @@ def test_create_auftragsdatei_format(tmp_path: Path):
     assert "I1" in auf_str
 
 
-def test_auftragssatz_zeichensatz_an_stelle_203(tmp_path: Path):
-    """Zeichensatz steht in Stellen 203-204; I1 = ISO-8859-1 (ESOL-Vorgabe)."""
-    auf_str = create_auftragsdatei(
-        file_path=tmp_path / "ESOL0156",   # Verfahren ESOL0 + Transfer-Nr. 156
+def test_order_record_charset_at_position_203(tmp_path: Path):
+    """Character set is at positions 203-204; I1 = ISO-8859-1 (ESOL spec)."""
+    auf_str = create_order_record(
+        file_path=tmp_path / "ESOL0156",   # Procedure ESOL0 + transfer no. 156
         owner_ik="101777502",
         absender_ik="123456789",
         empfaenger_ik="661430035",
@@ -86,12 +86,12 @@ def test_generate_auf_with_out_dir(tmp_path: Path):
     assert auf_file.name == "ESOL0180.auf"
 
 
-def test_auftragssatz_lehnt_falschen_dateinamen_ab(tmp_path: Path):
-    """Ein Dateiname mit mehr als 8 Zeichen würde alle Felder ab Stelle 28 verschieben."""
+def test_order_record_rejects_invalid_filename(tmp_path: Path):
+    """A filename longer than 8 chars would shift all fields from position 28 onward."""
     import pytest
 
     with pytest.raises(ValueError, match="ESOL0156"):
-        create_auftragsdatei(
+        create_order_record(
             file_path=tmp_path / "ESOL0253_VK02",
             owner_ik="101777502",
             absender_ik="123456789",
@@ -102,8 +102,8 @@ def test_auftragssatz_lehnt_falschen_dateinamen_ab(tmp_path: Path):
         )
 
 
-def test_auftragssatz_fuellt_kurzen_logischen_namen_auf(tmp_path: Path):
-    auf_str = create_auftragsdatei(
+def test_order_record_pads_short_logical_name(tmp_path: Path):
+    auf_str = create_order_record(
         file_path=tmp_path / "ESOL0156",
         owner_ik="101777502",
         absender_ik="123456789",

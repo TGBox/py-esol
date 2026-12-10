@@ -7,7 +7,7 @@ from py_esol.core.context import ValidationContext
 
 
 class ContentHelper:
-    """Shared helper methods for Stufe 3 content validation rules."""
+    """Shared helper methods for level 3 content validation rules."""
 
     @staticmethod
     def is_valid_date(date_str: str, allow_partial_zero: bool = False) -> bool:
@@ -54,21 +54,21 @@ class ContentHelper:
         if not ContentHelper.is_valid_ik(ik):
             return False
 
-        # Nur Ziffern an Position 3 bis 8 (Index 2 bis 7) verwenden!
-        # Die Stellen 1 und 2 (Klassifikation) fließen NICHT ein.
+        # Use only digits at positions 3 through 8 (0-based indices 2 through 7).
+        # Digits 1 and 2 (classification) are NOT included.
         digits_3_to_8 = [int(d) for d in ik[2:8]]
 
-        # Gewichtung von rechts nach links: 1, 2, 1, 2, 1, 2
-        # (Bezogen auf Index 0 bis 5 entspricht das [2, 1, 2, 1, 2, 1])
+        # Weights from right to left: 1, 2, 1, 2, 1, 2
+        # (For indices 0 through 5 this corresponds to [2, 1, 2, 1, 2, 1])
         weights = [2, 1, 2, 1, 2, 1]
         sum_val = 0
 
         for i in range(6):
             product = digits_3_to_8[i] * weights[i]
-            # Quersumme bei zweistelligen Produkten (oder product // 10 + product % 10)
+            # Digit sum for two-digit products (product // 10 + product % 10)
             sum_val += (product // 10) + (product % 10)
 
-        # Die Prüfziffer ist direkt der Rest modulo 10 (Einerstelle)
+        # The check digit is the remainder modulo 10 (units digit)
         expected_check_digit = sum_val % 10
 
         return int(ik[8]) == expected_check_digit
@@ -167,31 +167,26 @@ class ContentHelper:
                 return ContentHelper.get_field(seg, 0)
         return None
 
-    # Schlüssel Summenstatus, Anlage 3 Abschnitt 8.1.6:
-    #   00 = Gesamtsumme aller Status
-    #   11 = Mitglieder        (Versichertenstatus beginnt mit "1")
-    #   31 = Angehörige        (Versichertenstatus beginnt mit "3")
-    #   51 = Rentner           (Versichertenstatus beginnt mit "5")
-    #   99 = nicht zuzuordnende Status
+    # Total status key, Annex 3 section 8.1.6:
+    #   00 = Grand total across all statuses
+    #   11 = Members           (insured status starts with "1")
+    #   31 = Dependents        (insured status starts with "3")
+    #   51 = Retirees          (insured status starts with "5")
+    #   99 = Unassigned statuses
     SUMMENSTATUS = {"1": "11", "3": "31", "5": "51"}
 
     @staticmethod
     def summenstatus(versichertenstatus: Optional[str]) -> str:
-        """
-        Der Summenstatus zu einem Versichertenstatus, nach Anlage 3, 8.1.6.
+        """Return the total status code for an insured status per Annex 3, 8.1.6.
 
-        Es zählt allein die erste Ziffer: "Die zweite bis fünfte Ziffer im Feld
-        Versichertenstatus wird bei der Kennzeichnung der Summenstatus nicht
-        berücksichtigt." Eine Unterscheidung nach Rechtskreisen entfällt.
-
-        Wer stattdessen die ersten zwei Stellen nimmt, landet bei "10", "30",
-        "50" — Werte, die der Schlüssel nicht kennt. Alles, was sich nicht
-        zuordnen lässt, geht nach "99".
+        Only the first digit counts: the 2nd through 5th digits of the insured
+        status field are ignored, and no distinction by legal jurisdiction is
+        made. Any status that cannot be assigned maps to "99".
         """
-        st = (versichertenstatus or "").strip()
-        if not st:
+        status_str = (versichertenstatus or "").strip()
+        if not status_str:
             return "99"
-        return ContentHelper.SUMMENSTATUS.get(st[0], "99")
+        return ContentHelper.SUMMENSTATUS.get(status_str[0], "99")
 
     @staticmethod
     def get_file_leistungsbereich(parsed_segments: List[Dict[str, Any]]) -> Optional[str]:

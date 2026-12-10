@@ -51,7 +51,7 @@ class TestContentRules:
         
     def test_fkt_content_rule_invalid_ik(self, tokenizer, valid_vk03_file):
         rule = fkt_content_rule.FktContentRule()
-        # 'ABC' hat die falsche Länge/Format für ein IK -> Code 1.3.2.1
+        # 'ABC' has the wrong length/format for an IK -> code 1.3.2.1
         bad_file = valid_vk03_file.replace('FKT+03++123456789', 'FKT+03++ABC')
         ctx = make_context(bad_file, tokenizer)
         errors = rule.validate(ctx)
@@ -59,7 +59,7 @@ class TestContentRules:
 
     def test_rec_content_rule_future_date(self, tokenizer, valid_vk03_file):
         rule = rec_content_rule.RecContentRule()
-        # Erstelle ein Rechnungsdatum in der Zukunft (z. B. 2099)
+        # Create an invoice date in the future (e.g. 2099)
         bad_file = valid_vk03_file.replace('20260122', '20990101')
         ctx = make_context(bad_file, tokenizer)
         errors = rule.validate(ctx)
@@ -67,7 +67,7 @@ class TestContentRules:
 
     def test_gzf_content_rule_sum_mismatch(self, tokenizer, valid_vk03_file):
         rule = gzf_content_rule.GzfContentRule()
-        # Verfälsche den Bruttobetrag im GZF-Segment (82,89 -> 99,99)
+        # Corrupt the gross amount in the GZF segment (82,89 -> 99,99)
         bad_file = valid_vk03_file.replace('82,89+72,89', '99,99+72,89')
         ctx = make_context(bad_file, tokenizer)
         errors = rule.validate(ctx)
@@ -75,45 +75,45 @@ class TestContentRules:
 
     def test_nad_content_rule_invalid_dob(self, tokenizer, valid_vk03_file):
         rule = nad_content_rule.NadContentRule()
-        # Geburtsdatum ungültig (z. B. 31. Februar)
+        # Invalid date of birth (e.g. February 31)
         bad_file = valid_vk03_file.replace('20210521', '20210231')
         ctx = make_context(bad_file, tokenizer)
         errors = rule.validate(ctx)
         assert_error_code(errors, '1.3.7.3', 'Invalid date of birth should fail')
         
     def test_uri_content_rule_valid(self, tokenizer, valid_vk03_file):
-        """Prüft, dass ein korrektes URI-Segment ohne Fehler durchläuft."""
+        """Verify that a valid URI segment passes without errors."""
         rule = uri_content_rule.UriContentRule()
         ctx = make_context(valid_vk03_file, tokenizer)
         errors = rule.validate(ctx)
         
-        # Es sollte kein Fehler für das URI-Segment geworfen werden
-        assert_no_error_code(errors, '1.3.6.1', 'Gültige URI-Daten sollten keinen Fehler erzeugen')
+        # No error should be raised for the URI segment
+        assert_no_error_code(errors, '1.3.6.1', 'Valid URI data must not produce an error')
 
     def test_uri_content_rule_invalid_ik(self, tokenizer, valid_vk03_file):
-        """Prüft ungültiges IK im URI-Segment (z.B. ABC)."""
+        """Verify invalid IK in the URI segment (e.g. ABC)."""
         rule = uri_content_rule.UriContentRule()
         bad_file = valid_vk03_file.replace('URI+123456789', 'URI+ABC')
         ctx = make_context(bad_file, tokenizer)
         errors = rule.validate(ctx)
-        assert_error_code(errors, '1.3.6.2', 'Ungültiges IK im URI-Segment muss erkannt werden')
+        assert_error_code(errors, '1.3.6.2', 'Invalid IK in URI segment must be detected')
 
     def test_uri_content_rule_invalid_date(self, tokenizer, valid_vk03_file):
-        """Prüft ungültige Datumsangaben im URI-Segment (z.B. 31. April)."""
+        """Verify invalid dates in the URI segment (e.g. April 31)."""
         rule = uri_content_rule.UriContentRule()
-        # Ersetze ein gültiges Datum durch ein existierendes, aber falsches Kalenderdatum
+        # Replace a valid date with a syntactically numeric but invalid calendar date
         bad_file = valid_vk03_file.replace('20251017', '20250431')
         
         ctx = make_context(bad_file, tokenizer)
         errors = rule.validate(ctx)
         
-        assert_error_code(errors, '1.3.6.4', 'Ungültiges Datum im URI-Segment muss erkannt werden')
+        assert_error_code(errors, '1.3.6.4', 'Invalid date in URI segment must be detected')
 
-    def test_uri_content_rule_belegnummer_too_long(self, tokenizer, valid_vk03_file):
-        """Prüft zu lange Belegnummer im URI-Segment (> 10 Zeichen)."""
+    def test_uri_content_rule_record_number_too_long(self, tokenizer, valid_vk03_file):
+        """Verify overlong record number in the URI segment (> 10 characters)."""
         rule = uri_content_rule.UriContentRule()
         bad_file = valid_vk03_file.replace("URI+123456789+13:19+20251017+19'", "URI+123456789+13:19+20251017+123456789012345'")
         
         ctx = make_context(bad_file, tokenizer)
         errors = rule.validate(ctx)
-        assert_error_code(errors, '1.3.6.5', 'Zu lange Belegnummer im URI-Segment muss erkannt werden')
+        assert_error_code(errors, '1.3.6.5', 'Overlong record number in URI segment must be detected')

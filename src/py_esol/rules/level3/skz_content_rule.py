@@ -7,24 +7,18 @@ from py_esol.i18n import tr
 
 
 class SkzContentRule(RuleInterface):
-    """
-    Regel 1.3.14 — Inhalt des SKZ-Segmentes (Kostenzusage/Genehmigung).
+    """Rule 1.3.14 — SKZ segment content validation (cost approval / authorization).
 
-    Das Segment hatte bisher keine Inhaltsprüfung. Geprüft wird gegen:
-
-    * Anlage 1, Abschnitt 5.5.3.3, Segment SKZ: Genehmigungskennzeichen (..20
-      AN M), Datum der Genehmigung (8 N M), Art der Genehmigung (2 AN M).
-    * Anlage 3, Abschnitt 8.1.17 Art der Genehmigung: zweistellig, die erste
-      Stelle ist der Leistungserbringer-Sammelgruppenschlüssel, die zweite die
-      Art. Für Heilmittel ist allein B2 besetzt; B1 führt die Anlage als
-      "nicht belegt".
-
-    In den vorliegenden Echtdateien kommt kein SKZ vor — die Regel greift also
-    erst, wenn eine Kostenzusage übermittelt wird. Genau dann ist sie nützlich:
-    ein "A2" in einer Heilmittelrechnung fällt sonst niemandem auf.
+    Validates against:
+    * TA1 section 5.5.3.3, segment SKZ: approval indicator (..20 AN M),
+      approval date (8 N M), approval type (2 AN M).
+    * Annex 3 section 8.1.17 (approval type): two-character code where the
+      first character is the service area collective group key and the second
+      is the type. For remedies (Heilmittel), only B2 is assigned; B1 is
+      explicitly marked as unassigned.
     """
 
-    # Anlage 3, Abschnitt 8.1.17 — vollständig
+    # Annex 3, section 8.1.17 — complete key list
     ART_DER_GENEHMIGUNG = {
         "A1", "A2",
         "B1", "B2",
@@ -38,15 +32,15 @@ class SkzContentRule(RuleInterface):
         "R1", "R2",
     }
 
-    # Werte, die die Anlage ausdrücklich als "nicht belegt" führt
+    # Values explicitly listed as unassigned in Annex 3
     NICHT_BELEGT = {"B1"}
 
-    def get_stufe(self) -> int:
+    def get_level(self) -> int:
         return 3
 
     def validate(self, context: Any) -> List[Any]:
         errors: List[Any] = []
-        leistungsbereich = (
+        service_area = (
             ContentHelper.get_file_leistungsbereich(context.get_parsed_segments()) or ""
         ).upper()
 
@@ -58,106 +52,106 @@ class SkzContentRule(RuleInterface):
                 for seg in block:
                     if seg.get("tag") != "SKZ":
                         continue
-                    self._pruefe(
+                    self._validate_skz(
                         seg,
                         self._index(msg, seg),
                         block_idx,
-                        leistungsbereich,
+                        service_area,
                         errors,
                     )
 
         return errors
 
-    def _pruefe(
+    def _validate_skz(
         self,
         seg: Dict[str, Any],
         seg_index: int,
         block_idx: int,
-        leistungsbereich: str,
+        service_area: str,
         errors: List[Any],
     ) -> None:
-        kennzeichen = ContentHelper.get_field(seg, 0)
-        if kennzeichen and len(kennzeichen) > 20:
+        indicator = ContentHelper.get_field(seg, 0)
+        if indicator and len(indicator) > 20:
             errors.append(
                 ValidationError.error(
                     3,
                     "1.3.14.1",
                     tr(
                         "SKZ (block {block_idx}): Approval indicator \"{kennzeichen}\" exceeds 20 characters."
-                    ).format(block_idx=block_idx, kennzeichen=kennzeichen),
+                    ).format(block_idx=block_idx, kennzeichen=indicator),
                     "SKZ",
                     seg_index,
                 )
             )
 
-        datum = ContentHelper.get_field(seg, 1)
-        if datum and not ContentHelper.is_valid_date(datum):
+        approval_date = ContentHelper.get_field(seg, 1)
+        if approval_date and not ContentHelper.is_valid_date(approval_date):
             errors.append(
                 ValidationError.error(
                     3,
                     "1.3.14.2",
                     tr(
                         "SKZ (block {block_idx}): Approval date \"{datum}\" is not a valid date (YYYYMMDD expected)."
-                    ).format(block_idx=block_idx, datum=datum),
+                    ).format(block_idx=block_idx, datum=approval_date),
                     "SKZ",
                     seg_index,
                 )
             )
-        elif datum and ContentHelper.is_date_in_future(datum):
+        elif approval_date and ContentHelper.is_date_in_future(approval_date):
             errors.append(
                 ValidationError.warning(
                     3,
                     "1.3.14.2",
                     tr(
                         "SKZ (block {block_idx}): Approval date \"{datum}\" is in the future."
-                    ).format(block_idx=block_idx, datum=datum),
+                    ).format(block_idx=block_idx, datum=approval_date),
                     "SKZ",
                     seg_index,
                 )
             )
 
-        art = (ContentHelper.get_field(seg, 2) or "").strip()
-        if not art:
+        approval_type = (ContentHelper.get_field(seg, 2) or "").strip()
+        if not approval_type:
             return
 
-        if art not in self.ART_DER_GENEHMIGUNG:
+        if approval_type not in self.ART_DER_GENEHMIGUNG:
             errors.append(
                 ValidationError.error(
                     3,
                     "1.3.14.3",
                     tr(
                         "SKZ (block {block_idx}): Approval type \"{art}\" is not a key value according to Annex 3 section 8.1.17."
-                    ).format(block_idx=block_idx, art=art),
+                    ).format(block_idx=block_idx, art=approval_type),
                     "SKZ",
                     seg_index,
                 )
             )
             return
 
-        if art in self.NICHT_BELEGT:
+        if approval_type in self.NICHT_BELEGT:
             errors.append(
                 ValidationError.error(
                     3,
                     "1.3.14.3",
                     tr(
                         "SKZ (block {block_idx}): Approval type \"{art}\" is listed as unassigned in Annex 3 (section 8.1.17)."
-                    ).format(block_idx=block_idx, art=art),
+                    ).format(block_idx=block_idx, art=approval_type),
                     "SKZ",
                     seg_index,
                 )
             )
             return
 
-        # Die erste Stelle ist der Leistungserbringer-Sammelgruppenschlüssel und
-        # muss zum Leistungsbereich der Datei passen.
-        if leistungsbereich and art[0] != leistungsbereich:
+        # The first character is the service area collective group key and
+        # must match the service area declared in the file's UNB segment.
+        if service_area and approval_type[0] != service_area:
             errors.append(
                 ValidationError.error(
                     3,
                     "1.3.14.4",
                     tr(
                         "SKZ (block {block_idx}): Approval type \"{art}\" belongs to service area '{v2}', but the file states '{leistungsbereich}' in the UNB segment."
-                    ).format(block_idx=block_idx, art=art, v2=art[0], leistungsbereich=leistungsbereich),
+                    ).format(block_idx=block_idx, art=approval_type, v2=approval_type[0], leistungsbereich=service_area),
                     "SKZ",
                     seg_index,
                 )

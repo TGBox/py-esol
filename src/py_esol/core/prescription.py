@@ -1,17 +1,14 @@
-"""
-Verordnungs-Auswertung — bereitet die in einer ESOL-Datei enthaltenen Verordnungen
-(INV-Blöcke mit ZHE / DIA / SKZ / URI / EHE) für die Anzeige auf.
+"""Prescription evaluation — prepares prescriptions contained in an ESOL file
+(INV blocks with ZHE / DIA / SKZ / URI / EHE) for display.
 
-Kernpunkte:
-  * ZHE wird vollständig ausgewertet (17 Felder statt bisher nur dem Zuzahlungskennzeichen).
-  * Klartexte kommen aus data/codelisten.json (eigene Pflege, Vorrang) und
-    data/heilmittelpreise.json (GKV-Stammdatei) — es wird nichts geraten.
-  * Feldnamen für beliebige Segmente kommen aus der vorhandenen SchemaRegistry,
-    damit der Rezept-Baum jedes Segment benennen kann, ohne dass hier eine
-    zweite Feldliste gepflegt werden muss.
-  * Behandlungspositionen werden zu Leistungsgruppen zusammengefasst
-    (Anzahl Termine, Zeitraum von–bis, Summen) und behalten die Einzeltermine
-    als Unterliste.
+Key points:
+  * ZHE is evaluated in full (all 17 fields rather than just the co-payment indicator).
+  * Plain-text descriptions come from ``data/codelisten.json`` (manual overrides,
+    highest priority) and ``data/heilmittelpreise.json`` (GKV master file) — nothing is guessed.
+  * Field names for arbitrary segments come from ``SchemaRegistry`` so the
+    recipe tree can label any segment without maintaining a second field list.
+  * Treatment items are grouped by service type (appointment count, date range,
+    totals) while retaining individual appointments as a sub-list.
 """
 
 from __future__ import annotations
@@ -19,13 +16,13 @@ from __future__ import annotations
 import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
-from py_esol.core import code_lists as codelisten
+from py_esol.core import code_lists
 from py_esol.schema.schema import SchemaFactory
 from py_esol.i18n import tr
 
 # ---------------------------------------------------------------------------
-# Feldpositionen des ZHE-Segments (0-basiert, nach dem Tag) gemäß
-# Technische Anlage 1, Segment ZHE — deckungsgleich mit schema/schema.py.
+# Field positions of the ZHE segment (0-based, after tag) per
+# Technical Annex 1, ZHE segment — aligned with schema/schema.py.
 # ---------------------------------------------------------------------------
 ZHE_BSNR = 0
 ZHE_LANR = 1
@@ -36,7 +33,7 @@ ZHE_VERORDNUNGSART = 5
 ZHE_VERORDNUNGSBESONDERHEITEN = 6
 ZHE_UNFALLKENNZEICHEN = 7
 ZHE_BVG = 8
-ZHE_BEHANDLUNGSBEGINN = 9  # laut TA1 entfallen, immer leer
+ZHE_BEHANDLUNGSBEGINN = 9  # Dropped per TA1, always empty
 ZHE_THERAPIEBERICHT = 10
 ZHE_HAUSBESUCH = 11
 ZHE_LEITSYMPTOMATIK = 12
@@ -45,15 +42,15 @@ ZHE_DRINGLICH = 14
 ZHE_HEILMITTELBEREICH = 15
 ZHE_THERAPIEFREQUENZ = 16
 
-# Positionen der Leitsymptomatik-Stellen. Stelle 4 = patientenindividuelle
-# Leitsymptomatik; das bestätigt auch rules/level3/zhe_content_rule.py (1.3.9.8).
+# Leading-symptom bit positions. Position 4 = patient-specific leading
+# symptoms, also confirmed by rules/level3/zhe_content_rule.py (1.3.9.8).
 LEITSYMPTOMATIK_STELLEN = ("a", "b", "c", tr("X (patient-specific)"))
 LEITSYMPTOMATIK_INDIVIDUELL = "9999"
 
-# Segmente, die eine Verordnung beschreiben (Zusatzinfo je Leistungsbereich).
+# Segments describing a prescription (supplementary info per service area).
 VERORDNUNGS_SEGMENTE = ("ZHE", "ZHI", "ZHK", "ZHH", "ZKT", "ZHB", "ZSP", "ZUZ", "ZUV")
 
-# Leistungs-/Positionssegmente je Leistungsbereich.
+# Service/item segments per service area.
 POSITIONS_SEGMENTE = ("EHE", "ENF", "EHI", "EHK", "EKT", "EHB", "ESP", "EHH", "EHP")
 
 _registry = None
@@ -67,19 +64,19 @@ def _schema_registry():
 
 
 # ---------------------------------------------------------------------------
-# Formatierungshilfen
+# Formatting helpers
 # ---------------------------------------------------------------------------
 
-def fmt_datum(value: Any) -> str:
-    """JJJJMMTT -> TT.MM.JJJJ; leere/abweichende Werte bleiben unverändert."""
+def format_date(value: Any) -> str:
+    """Format ``YYYYMMDD`` as ``DD.MM.YYYY``; empty/non-matching values pass through."""
     s = "" if value is None else str(value).strip()
     if len(s) == 8 and s.isdigit():
         return f"{s[6:8]}.{s[4:6]}.{s[0:4]}"
     return s
 
 
-def fmt_betrag(value: Any) -> str:
-    """Zahl -> '1.234,56 €' mit deutschem Tausender- und Dezimaltrennzeichen."""
+def format_amount(value: Any) -> str:
+    """Format numeric value as ``'1.234,56 €'`` with German separators."""
     try:
         num = float(str(value).replace(",", ".")) if value not in (None, "") else 0.0
     except (TypeError, ValueError):
@@ -87,7 +84,8 @@ def fmt_betrag(value: Any) -> str:
     return f"{num:,.2f} €".replace(",", "~").replace(".", ",").replace("~", ".")
 
 
-def fmt_menge(value: Any) -> str:
+def format_quantity(value: Any) -> str:
+    """Format quantity with German decimal comma and trimmed trailing zeros."""
     try:
         num = float(str(value).replace(",", ".")) if value not in (None, "") else 0.0
     except (TypeError, ValueError):
@@ -96,7 +94,7 @@ def fmt_menge(value: Any) -> str:
 
 
 def _as_text(value: Any) -> str:
-    """Ein Feld aus parse_segment_fields kann str oder Liste (Composite) sein."""
+    """Convert a field from ``parse_segment_fields`` (``str`` or composite ``list``) to text."""
     if value is None:
         return ""
     if isinstance(value, list):
@@ -114,26 +112,23 @@ def _to_date(value: Any) -> Optional[datetime.date]:
     return None
 
 
-def _split_leistungserbringergruppe(value: Any) -> Tuple[str, str]:
-    """Composite 'Abrechnungscode:Tarifkennzeichen' -> ('26', '00501')."""
+def _split_provider_group(value: Any) -> Tuple[str, str]:
+    """Split composite ``'billing_code:tariff_indicator'`` -> ``('26', '00501')``."""
     if isinstance(value, list):
         parts = [str(v).strip() for v in value]
     else:
         parts = [p.strip() for p in _as_text(value).split(":")]
     abr = parts[0] if parts else ""
-    tarif = parts[1] if len(parts) > 1 else ""
-    return abr, tarif
+    tariff = parts[1] if len(parts) > 1 else ""
+    return abr, tariff
 
 
 # ---------------------------------------------------------------------------
-# Generische, schema-gestützte Feldbenennung (für den Rezept-Baum)
+# Generic schema-backed field labeling (for the recipe tree)
 # ---------------------------------------------------------------------------
 
 def _segment_definition(tag: str, message_type: Optional[str] = None):
-    """
-    Felddefinition eines Segments. Manche Segmente (FKT) sind nur kontextspezifisch
-    registriert — dann werden die bekannten Kontexte nachgeschlagen.
-    """
+    """Look up a segment definition, falling back across known message contexts."""
     try:
         reg = _schema_registry()
     except Exception:
@@ -150,9 +145,16 @@ def _segment_definition(tag: str, message_type: Optional[str] = None):
 
 def segment_field_rows(tag: str, fields: List[Any], skip_empty: bool = True,
                        message_type: Optional[str] = None) -> List[Dict[str, str]]:
-    """
-    Liefert je Segmentfeld eine Zeile {'name', 'value', 'index'} mit dem
-    Feldnamen aus der SchemaRegistry. Unbekannte Felder erhalten 'Feld <n>'.
+    """Return ``{'index', 'name', 'value'}`` rows per segment field via SchemaRegistry.
+
+    Args:
+        tag: EDIFACT segment tag.
+        fields: Parsed segment field values.
+        skip_empty: Whether to omit empty fields.
+        message_type: Optional EDIFACT message context (e.g. ``'SLLA'``).
+
+    Returns:
+        List of row dictionaries with 1-based ``index``, ``name``, and ``value``.
     """
     definition = _segment_definition(tag, message_type)
 
@@ -167,7 +169,7 @@ def segment_field_rows(tag: str, fields: List[Any], skip_empty: bool = True,
         if fdef and fdef.get("name"):
             name = str(fdef["name"])
 
-        # Composite-Felder in ihre Bestandteile aufschlüsseln
+        # Expand composite fields into their sub-components
         if fdef and fdef.get("composite") and isinstance(fdef["composite"], list):
             parts = raw if isinstance(raw, list) else value.split(":")
             labels = []
@@ -185,13 +187,13 @@ def segment_field_rows(tag: str, fields: List[Any], skip_empty: bool = True,
 
 
 # ---------------------------------------------------------------------------
-# ZHE-Auswertung
+# ZHE evaluation
 # ---------------------------------------------------------------------------
 
-def decode_leitsymptomatik(value: Any) -> Dict[str, Any]:
-    """
-    Zerlegt das 4-stellige Leitsymptomatik-Feld in seine gesetzten Stellen.
-    '9999' bedeutet: ausschließlich patientenindividuelle Leitsymptomatik.
+def decode_leading_symptoms(value: Any) -> Dict[str, Any]:
+    """Decode the 4-digit leading-symptoms field into active positions.
+
+    ``'9999'`` denotes exclusively patient-specific leading symptoms.
     """
     raw = _as_text(value)
     result: Dict[str, Any] = {
@@ -215,24 +217,21 @@ def decode_leitsymptomatik(value: Any) -> Dict[str, Any]:
         result["text"] = tr("{raw} (invalid — expected 4 digits of 0/1 or 9999)").format(raw=raw)
         return result
 
-    gesetzt = [LEITSYMPTOMATIK_STELLEN[i] for i, ch in enumerate(raw) if ch == "1"]
-    result["stellen"] = gesetzt
+    active_positions = [LEITSYMPTOMATIK_STELLEN[i] for i, ch in enumerate(raw) if ch == "1"]
+    result["stellen"] = active_positions
     result["individuell"] = raw[3] == "1"
-    result["text"] = f"{raw} — " + (", ".join(gesetzt) if gesetzt else tr("no position set"))
+    result["text"] = f"{raw} — " + (", ".join(active_positions) if active_positions else tr("no position set"))
     return result
 
 
 def decode_zhe(fields: List[Any]) -> Dict[str, Any]:
-    """
-    Wertet ein ZHE-Segment vollständig aus. Rohwerte bleiben erhalten ('*_raw'),
-    dazu kommen anzeigefertige Klartexte ('*_text') aus den Codelisten.
-    """
+    """Decode a ZHE segment into raw values and display-ready plain-text labels."""
     def g(idx: int) -> str:
         return _as_text(fields[idx]) if len(fields) > idx else ""
 
     zhe: Dict[str, Any] = {
-        # Rohfelder mitführen, damit die Klartexte nach dem Neuladen der
-        # Codelisten ohne erneutes Parsen der Datei aufgelöst werden können.
+        # Retain raw fields so plain texts can be re-resolved after reloading
+        # code lists without re-parsing the entire ESOL file.
         "rohfelder": [_as_text(f) for f in fields],
         "bsnr": g(ZHE_BSNR),
         "lanr": g(ZHE_LANR),
@@ -253,51 +252,50 @@ def decode_zhe(fields: List[Any]) -> Dict[str, Any]:
         "therapiefrequenz": g(ZHE_THERAPIEFREQUENZ),
     }
 
-    zhe["verordnungsdatum_text"] = fmt_datum(zhe["verordnungsdatum"]) or "—"
-    zhe["arzt_text"] = _arzt_text(zhe["bsnr"], zhe["lanr"])
+    zhe["verordnungsdatum_text"] = format_date(zhe["verordnungsdatum"]) or "—"
+    zhe["arzt_text"] = _physician_text(zhe["bsnr"], zhe["lanr"])
 
-    zhe["zuzahlungskennzeichen_text"] = codelisten.describe(
+    zhe["zuzahlungskennzeichen_text"] = code_lists.describe(
         "zuzahlungskennzeichen", zhe["zuzahlungskennzeichen"]
     )
-    # describe_diagnosegruppe ergänzt den Heilmittelbereich aus der
-    # KBV-Heilmittelstammdatei: 'EN3 — Periphere Nervenläsionen [Ergotherapie]'.
-    # Damit ist auf einen Blick klar, ob Diagnosegruppe und Abrechnungscode
-    # überhaupt zueinander passen.
-    zhe["diagnosegruppe_text"] = codelisten.describe_diagnosegruppe(zhe["diagnosegruppe"])
-    zhe["diagnosegruppe_bereich"] = codelisten.diagnosegruppe_info(
+    # describe_diagnosis_group appends the remedy area from the KBV master
+    # file: 'EN3 — Periphere Nervenläsionen [Ergotherapie]'. This makes it easy
+    # to spot mismatches between diagnosis group and billing code.
+    zhe["diagnosegruppe_text"] = code_lists.describe_diagnosis_group(zhe["diagnosegruppe"])
+    zhe["diagnosegruppe_bereich"] = code_lists.diagnosis_group_info(
         zhe["diagnosegruppe"]
     ).get("bereich", "")
-    zhe["verordnungsart_text"] = codelisten.describe("verordnungsart", zhe["verordnungsart"])
-    zhe["verordnungsbesonderheiten_text"] = codelisten.describe(
+    zhe["verordnungsart_text"] = code_lists.describe("verordnungsart", zhe["verordnungsart"])
+    zhe["verordnungsbesonderheiten_text"] = code_lists.describe(
         "verordnungsbesonderheiten", zhe["verordnungsbesonderheiten"], leer_text=tr("none")
     )
-    zhe["unfallkennzeichen_text"] = codelisten.describe(
+    zhe["unfallkennzeichen_text"] = code_lists.describe(
         "unfallkennzeichen", zhe["unfallkennzeichen"], leer_text=tr("no accident")
     )
-    zhe["bvg_text"] = codelisten.describe("bvg_sonstiges_ser", zhe["bvg"], leer_text="—")
-    zhe["therapiebericht_text"] = codelisten.describe(
+    zhe["bvg_text"] = code_lists.describe("bvg_sonstiges_ser", zhe["bvg"], leer_text="—")
+    zhe["therapiebericht_text"] = code_lists.describe(
         "therapiebericht", zhe["therapiebericht"], leer_text=tr("not specified")
     )
-    zhe["hausbesuch_text"] = codelisten.describe(
+    zhe["hausbesuch_text"] = code_lists.describe(
         "hausbesuch", zhe["hausbesuch"], leer_text=tr("not specified")
     )
-    zhe["dringlich_text"] = codelisten.describe(
+    zhe["dringlich_text"] = code_lists.describe(
         "dringlicher_behandlungsbedarf", zhe["dringlich"], leer_text=tr("not specified")
     )
-    zhe["heilmittelbereich_text"] = codelisten.describe(
+    zhe["heilmittelbereich_text"] = code_lists.describe(
         "heilmittelbereich", zhe["heilmittelbereich"]
     )
-    zhe["therapiefrequenz_text"] = codelisten.describe(
+    zhe["therapiefrequenz_text"] = code_lists.describe(
         "therapiefrequenz", zhe["therapiefrequenz"]
     )
 
-    zhe["leitsymptomatik_decoded"] = decode_leitsymptomatik(zhe["leitsymptomatik"])
+    zhe["leitsymptomatik_decoded"] = decode_leading_symptoms(zhe["leitsymptomatik"])
     zhe["leitsymptomatik_text"] = zhe["leitsymptomatik_decoded"]["text"]
 
     return zhe
 
 
-def _arzt_text(bsnr: str, lanr: str) -> str:
+def _physician_text(bsnr: str, lanr: str) -> str:
     parts = []
     if bsnr:
         parts.append(f"BSNR {bsnr}")
@@ -306,57 +304,54 @@ def _arzt_text(bsnr: str, lanr: str) -> str:
     return " · ".join(parts) if parts else "—"
 
 
-def leeres_zhe() -> Dict[str, Any]:
-    """Platzhalter-Verordnungsdaten, wenn ein Beleg kein ZHE-Segment enthält."""
+def empty_zhe() -> Dict[str, Any]:
+    """Return placeholder prescription data when a record has no ZHE segment."""
     zhe = decode_zhe([])
     zhe["fehlt"] = True
     return zhe
 
 
 # ---------------------------------------------------------------------------
-# Positionen gruppieren
+# Grouping treatment items
 # ---------------------------------------------------------------------------
 
-def gruppiere_positionen(positions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """
-    Fasst Behandlungspositionen zu Leistungsgruppen zusammen (Segmenttyp +
-    Abrechnungscode/Tarifkennzeichen + Positionsnummer + Einzelbetrag).
+def group_positions(positions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Group treatment positions by segment type, billing/tariff code, item number, and unit price.
 
-    Je Gruppe: Anzahl Termine, Summe Menge, Summe Betrag, Summe Zuzahlung,
-    Behandlungszeitraum von–bis sowie die Einzeltermine unter 'termine'.
+    Aggregates appointment count, total quantity, total amount, total
+    co-payment, date span, and sorted individual appointments under ``termine``.
     """
-    gruppen: Dict[Tuple[str, ...], Dict[str, Any]] = {}
-    reihenfolge: List[Tuple[str, ...]] = []
+    groups: Dict[Tuple[str, ...], Dict[str, Any]] = {}
+    order: List[Tuple[str, ...]] = []
 
     for pos in positions:
         tag = str(pos.get("tag", ""))
         code = str(pos.get("code", ""))
         abr = str(pos.get("abr_code", ""))
-        tarif = str(pos.get("tarif_kz", ""))
+        tariff = str(pos.get("tarif_kz", ""))
         try:
-            einzel = round(float(pos.get("einzelbetrag", 0.0) or 0.0), 2)
+            unit_price = round(float(pos.get("einzelbetrag", 0.0) or 0.0), 2)
         except (TypeError, ValueError):
-            einzel = 0.0
+            unit_price = 0.0
 
-        key = (tag, abr, tarif, code, f"{einzel:.2f}")
-        if key not in gruppen:
-            reihenfolge.append(key)
-            info = codelisten.position_info(code, abr)
-            gruppen[key] = {
+        key = (tag, abr, tariff, code, f"{unit_price:.2f}")
+        if key not in groups:
+            order.append(key)
+            info = code_lists.position_info(code, abr)
+            groups[key] = {
                 "tag": tag,
                 "abr_code": abr,
-                "tarif_kz": tarif,
+                "tarif_kz": tariff,
                 "code": code,
-                "code_text": codelisten.describe_position(code, abr),
+                "code_text": code_lists.describe_position(code, abr),
                 "code_klartext": info.get("bezeichnung", ""),
-                # Herkunft und Rechtsgrundlage: 'codelisten' = eigene Pflege,
-                # 'hmp' = GKV-Heilmittelpreisstammdatei. grundlage unterscheidet
-                # Regelversorgung (§ 125) von Blankoversorgung (§ 125a) und ist
-                # damit eine Gegenprobe zur Verordnungsart im ZHE.
+                # Provenance & legal basis: 'codelisten' = manual override,
+                # 'hmp' = GKV master file. 'grundlage' distinguishes standard care
+                # (§ 125) from blank prescriptions (§ 125a) for cross-checking ZHE.
                 "code_quelle": info.get("quelle", ""),
                 "code_grundlage": info.get("grundlage", ""),
                 "code_bereich": info.get("bereich", ""),
-                "einzelbetrag": einzel,
+                "einzelbetrag": unit_price,
                 "termine": [],
                 "anzahl_termine": 0,
                 "menge_gesamt": 0.0,
@@ -366,41 +361,41 @@ def gruppiere_positionen(positions: List[Dict[str, Any]]) -> List[Dict[str, Any]
                 "datum_bis": "",
             }
 
-        g = gruppen[key]
+        grp = groups[key]
         try:
-            menge = float(pos.get("anzahl", 0.0) or 0.0)
+            qty = float(pos.get("anzahl", 0.0) or 0.0)
         except (TypeError, ValueError):
-            menge = 0.0
+            qty = 0.0
 
-        g["termine"].append(pos)
-        g["anzahl_termine"] += 1
-        g["menge_gesamt"] = round(g["menge_gesamt"] + menge, 2)
-        g["betrag_gesamt"] = round(g["betrag_gesamt"] + float(pos.get("gesamtbetrag", 0.0) or 0.0), 2)
-        g["zuzahlung_gesamt"] = round(
-            g["zuzahlung_gesamt"] + float(pos.get("zuzahlung_gesamt", pos.get("zuzahlung", 0.0)) or 0.0), 2
+        grp["termine"].append(pos)
+        grp["anzahl_termine"] += 1
+        grp["menge_gesamt"] = round(grp["menge_gesamt"] + qty, 2)
+        grp["betrag_gesamt"] = round(grp["betrag_gesamt"] + float(pos.get("gesamtbetrag", 0.0) or 0.0), 2)
+        grp["zuzahlung_gesamt"] = round(
+            grp["zuzahlung_gesamt"] + float(pos.get("zuzahlung_gesamt", pos.get("zuzahlung", 0.0)) or 0.0), 2
         )
 
-        datum = str(pos.get("datum", "") or "")
-        if datum:
-            if not g["datum_von"] or datum < g["datum_von"]:
-                g["datum_von"] = datum
-            if not g["datum_bis"] or datum > g["datum_bis"]:
-                g["datum_bis"] = datum
+        service_date = str(pos.get("datum", "") or "")
+        if service_date:
+            if not grp["datum_von"] or service_date < grp["datum_von"]:
+                grp["datum_von"] = service_date
+            if not grp["datum_bis"] or service_date > grp["datum_bis"]:
+                grp["datum_bis"] = service_date
 
-    ergebnis = []
-    for key in reihenfolge:
-        g = gruppen[key]
-        g["termine"].sort(key=lambda p: str(p.get("datum", "")))
-        g["zeitraum_text"] = zeitraum_text(g["datum_von"], g["datum_bis"])
-        ergebnis.append(g)
+    result = []
+    for key in order:
+        grp = groups[key]
+        grp["termine"].sort(key=lambda p: str(p.get("datum", "")))
+        grp["zeitraum_text"] = period_text(grp["datum_von"], grp["datum_bis"])
+        result.append(grp)
 
-    # Sortierung: nach erstem Behandlungsdatum, dann nach Positionsnummer
-    ergebnis.sort(key=lambda g: (g["datum_von"] or "99999999", g["code"]))
-    return ergebnis
+    # Sort by earliest treatment date, then item code
+    result.sort(key=lambda g: (g["datum_von"] or "99999999", g["code"]))
+    return result
 
 
-def grundlage_text(grundlage: str) -> str:
-    """'125' / '125a' -> anzeigefertiger Paragrafenhinweis."""
+def legal_basis_text(grundlage: str) -> str:
+    """Map ``'125'`` / ``'125a'`` to a display-ready statutory reference."""
     if grundlage == "125a":
         return "§ 125a (Blankoversorgung)"
     if grundlage == "125":
@@ -408,238 +403,227 @@ def grundlage_text(grundlage: str) -> str:
     return ""
 
 
-def grundlage_zusatz(bezeichnung: str, grundlage: str) -> str:
-    """
-    Paragrafenhinweis nur, wenn er etwas beiträgt.
+def legal_basis_suffix(bezeichnung: str, grundlage: str) -> str:
+    """Return a statutory reference suffix only if not already stated in *bezeichnung*.
 
-    Die Bezeichnungen der § 125a-Positionen tragen den Paragrafen schon im Text
-    ("... zum Vertrag nach § 125a SGB V"). Bei den § 125-Positionen fehlt er —
-    dort ist der Hinweis die einzige Stelle, an der Regel- von Blankoversorgung
-    zu unterscheiden ist.
+    Section 125a descriptions already include ``"§ 125a SGB V"``, whereas
+    Section 125 descriptions omit it and need the suffix to distinguish
+    standard care from blank prescriptions.
     """
     if not grundlage:
         return ""
-    # Leerzeichen vereinheitlichen: die Quelldatei setzt teils ein geschütztes
-    # Leerzeichen hinter das Paragrafenzeichen.
+    # Normalize spaces: source data sometimes uses non-breaking spaces after '§'
     text = " ".join((bezeichnung or "").replace("\u00a0", " ").split())
     if f"§ {grundlage}" in text or f"§{grundlage}" in text:
         return ""
-    return grundlage_text(grundlage)
+    return legal_basis_text(grundlage)
 
 
-def leistungserbringergruppe(abr_code: Any, tarif_kz: Any) -> Dict[str, str]:
-    """
-    Zerlegt die Leistungserbringergruppe in ihre Bestandteile und schlägt die
-    Klartexte nach.
+def provider_group(abr_code: Any, tarif_kz: Any) -> Dict[str, str]:
+    """Split a service provider group into components and resolve plain texts.
 
-    Aufbau nach Anlage 3 zu TP 5, Abschnitt 8.1.5 — insgesamt 7 Stellen:
-      1.-2. Stelle  Abrechnungscode          (z. B. 26 = Ergotherapeut)
-      3.-7. Stelle  Tarifkennzeichen, davon
-                    1.-2. Stelle  Tarifbereich  (z. B. 00 = bundeseinheitlich)
-                    3.-5. Stelle  Sondertarif
+    Layout per Annex 3 to TP 5, section 8.1.5 (7 characters total):
+      pos 1-2: billing code (e.g. ``26`` = occupational therapist)
+      pos 3-7: tariff indicator:
+               pos 1-2: tariff area (e.g. ``00`` = nationwide)
+               pos 3-5: special tariff (defined as ranges in Annex 3;
+                        ``code_lists.special_tariff_range()`` resolves ranges
+                        like ``501``, while ``codelisten.json`` takes priority)
 
-    Die 3.-5. Stelle (Sondertarif) ist in Anlage 3 nicht als Einzelschlüssel,
-    sondern in Bereichen definiert. codelisten.sondertarif_bereich() löst sie
-    auf, ein Wert wie '501' bekommt dadurch den Text der Anlage
-    ("Sondertarifvereinbarung zwischen Leistungserbringern und Kostenträgern")
-    statt gar keinen. Ein Eintrag in codelisten.json hat Vorrang.
-
-    Rückgabe (alle Werte anzeigefertig, leere Bestandteile bleiben ''):
-      abr_code, abr_text, tarif_kz, tarifbereich, tarifbereich_text,
-      sondertarif, sondertarif_text, text
+    Returns:
+        Dictionary with keys ``abr_code``, ``abr_text``, ``tarif_kz``,
+        ``tarifbereich``, ``tarifbereich_text``, ``sondertarif``,
+        ``sondertarif_text``, and ``text``.
     """
     abr = _as_text(abr_code)
-    tarif = _as_text(tarif_kz)
+    tariff = _as_text(tarif_kz)
 
-    bereich = tarif[:2] if len(tarif) >= 2 else ""
-    sonder = tarif[2:5] if len(tarif) >= 3 else ""
+    area = tariff[:2] if len(tariff) >= 2 else ""
+    special = tariff[2:5] if len(tariff) >= 3 else ""
 
-    abr_text = codelisten.lookup("abrechnungscode", abr)
-    bereich_text = codelisten.lookup("tarifbereich", bereich)
-    sonder_text = codelisten.lookup("sondertarif", sonder)
+    abr_text = code_lists.lookup("abrechnungscode", abr)
+    area_text = code_lists.lookup("tarifbereich", area)
+    special_text = code_lists.lookup("sondertarif", special)
 
-    teile = []
+    parts = []
     if abr:
-        teile.append(f"{abr} — {abr_text}" if abr_text else f"{abr} ({codelisten.KEIN_KLARTEXT})")
-    if bereich:
-        teile.append(
-            f"Tarifbereich {bereich} — {bereich_text}" if bereich_text
-            else f"Tarifbereich {bereich}"
+        parts.append(f"{abr} — {abr_text}" if abr_text else f"{abr} ({code_lists.NO_PLAIN_TEXT})")
+    if area:
+        parts.append(
+            f"Tarifbereich {area} — {area_text}" if area_text
+            else f"Tarifbereich {area}"
         )
-    if sonder:
-        teile.append(
-            f"Sondertarif {sonder} — {sonder_text}" if sonder_text
-            else f"Sondertarif {sonder}"
+    if special:
+        parts.append(
+            f"Sondertarif {special} — {special_text}" if special_text
+            else f"Sondertarif {special}"
         )
 
     return {
         "abr_code": abr,
         "abr_text": abr_text,
-        "tarif_kz": tarif,
-        "tarifbereich": bereich,
-        "tarifbereich_text": bereich_text,
-        "sondertarif": sonder,
-        "sondertarif_text": sonder_text,
-        "text": "   ·   ".join(teile),
+        "tarif_kz": tariff,
+        "tarifbereich": area,
+        "tarifbereich_text": area_text,
+        "sondertarif": special,
+        "sondertarif_text": special_text,
+        "text": "   ·   ".join(parts),
     }
 
 
-def zeitraum_text(von: str, bis: str) -> str:
-    v, b = fmt_datum(von), fmt_datum(bis)
-    if not v and not b:
+def period_text(von: str, bis: str) -> str:
+    """Format a start/end YYYYMMDD date pair into a compact German date span."""
+    start_str, end_str = format_date(von), format_date(bis)
+    if not start_str and not end_str:
         return "—"
-    if v == b or not b:
-        return v or b
-    return f"{v} – {b}"
+    if start_str == end_str or not end_str:
+        return start_str or end_str
+    return f"{start_str} – {end_str}"
 
 
-def behandlungsuebersicht(positions: List[Dict[str, Any]]) -> Dict[str, Any]:
-    """
-    Kennzahlen über alle Behandlungspositionen eines Belegs:
-    Anzahl Behandlungstage, Zeitraum, erste/letzte Behandlung.
-    """
-    daten = sorted({str(p.get("datum", "")) for p in positions if p.get("datum")})
+def treatment_summary(positions: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Compute treatment metrics across all items of a record."""
+    dates = sorted({str(p.get("datum", "")) for p in positions if p.get("datum")})
     return {
         "anzahl_positionen": len(positions),
-        "anzahl_behandlungstage": len(daten),
-        "erste_behandlung": daten[0] if daten else "",
-        "letzte_behandlung": daten[-1] if daten else "",
-        "zeitraum_text": zeitraum_text(daten[0], daten[-1]) if daten else "—",
+        "anzahl_behandlungstage": len(dates),
+        "erste_behandlung": dates[0] if dates else "",
+        "letzte_behandlung": dates[-1] if dates else "",
+        "zeitraum_text": period_text(dates[0], dates[-1]) if dates else "—",
     }
 
 
 # ---------------------------------------------------------------------------
-# Plausibilitätshinweise zur Verordnung (ergänzen die Validierung, ersetzen sie nicht)
+# Prescription plausibility hints (supplement validation, do not replace it)
 # ---------------------------------------------------------------------------
 
-def pruefe_verordnung(beleg: Dict[str, Any]) -> List[Dict[str, str]]:
+def check_prescription(beleg: Dict[str, Any]) -> List[Dict[str, str]]:
+    """Return support-oriented plausibility hints for a prescription record.
+
+    Each item is ``{'stufe': 'fehler'|'warnung'|'info', 'text': ...}``.
     """
-    Liefert Hinweise, die für die Hotline direkt am Verordnungsblatt sichtbar sein
-    sollen: fehlendes ZHE/DIA, Datumslogik, Zuzahlungs-Widersprüche, fehlende
-    individuelle Leitsymptomatik. Jeweils {'stufe': 'fehler'|'warnung'|'info', 'text': ...}.
-    """
-    hinweise: List[Dict[str, str]] = []
+    hints: List[Dict[str, str]] = []
     zhe: Dict[str, Any] = beleg.get("verordnung") or {}
     positions: List[Dict[str, Any]] = beleg.get("positions") or []
 
     if zhe.get("fehlt"):
-        hinweise.append({
+        hints.append({
             "stufe": "fehler",
             "text": tr(
                 "No ZHE segment in the record — there is no prescription data (physician, prescription date, diagnosis group)."
             ),
         })
-        return hinweise
+        return hints
 
-    # Verordnungsdatum vs. Behandlungsdaten
-    vo_datum = _to_date(zhe.get("verordnungsdatum"))
-    behandlungsdaten = sorted(
+    # Prescription date vs. treatment dates
+    rx_date = _to_date(zhe.get("verordnungsdatum"))
+    treatment_dates = sorted(
         d for d in (_to_date(p.get("datum")) for p in positions) if d is not None
     )
-    if vo_datum and behandlungsdaten:
-        if behandlungsdaten[0] < vo_datum:
-            hinweise.append({
+    if rx_date and treatment_dates:
+        if treatment_dates[0] < rx_date:
+            hints.append({
                 "stufe": "fehler",
                 "text": tr(
                     "First treatment ({v2:%d.%m.%Y}) is BEFORE the prescription date ({vo_datum:%d.%m.%Y})."
-                ).format(v2=behandlungsdaten[0], vo_datum=vo_datum),
+                ).format(v2=treatment_dates[0], vo_datum=rx_date),
             })
-        spanne = (behandlungsdaten[-1] - vo_datum).days
-        if spanne > 365:
-            hinweise.append({
+        span_days = (treatment_dates[-1] - rx_date).days
+        if span_days > 365:
+            hints.append({
                 "stufe": "warnung",
                 "text": tr(
                     "Last treatment is {spanne} days after the prescription date — check the validity of the prescription."
-                ).format(spanne=spanne),
+                ).format(spanne=span_days),
             })
-    if vo_datum and vo_datum > datetime.date.today():
-        hinweise.append({
+    if rx_date and rx_date > datetime.date.today():
+        hints.append({
             "stufe": "fehler",
-            "text": tr("Prescription date ({vo_datum:%d.%m.%Y}) is in the future.").format(vo_datum=vo_datum),
+            "text": tr("Prescription date ({vo_datum:%d.%m.%Y}) is in the future.").format(vo_datum=rx_date),
         })
 
-    # Pflichtfelder der Verordnung
-    for feld, bez in (
+    # Required prescription fields
+    for field_key, label in (
         ("bsnr", tr("Practice site number (BSNR)")),
         ("lanr", tr("Lifetime physician number (LANR)")),
         ("verordnungsdatum", tr("Prescription date")),
         ("diagnosegruppe", tr("Diagnosis group")),
         ("verordnungsart", tr("Prescription type")),
     ):
-        if not zhe.get(feld):
-            hinweise.append({"stufe": "fehler", "text": tr("{bez} missing in the ZHE segment.").format(bez=bez)})
+        if not zhe.get(field_key):
+            hints.append({"stufe": "fehler", "text": tr("{bez} missing in the ZHE segment.").format(bez=label)})
 
-    # Leitsymptomatik
+    # Leading symptoms
     ls = zhe.get("leitsymptomatik_decoded") or {}
     if not ls.get("raw"):
-        hinweise.append({"stufe": "warnung", "text": tr("Leading symptoms are not specified.")})
+        hints.append({"stufe": "warnung", "text": tr("Leading symptoms are not specified.")})
     elif not ls.get("valide"):
-        hinweise.append({"stufe": "fehler", "text": tr("Leading symptoms {raw} are invalid.").format(raw=ls.get('raw'))})
+        hints.append({"stufe": "fehler", "text": tr("Leading symptoms {raw} are invalid.").format(raw=ls.get('raw'))})
     elif (ls.get("individuell") or ls.get("raw") == "0000") and not zhe.get("ind_leitsymptomatik"):
-        hinweise.append({
+        hints.append({
             "stufe": "warnung",
             "text": tr("Patient-specific leading symptoms are set, but the free text is missing."),
         })
 
-    # Diagnosen
+    # Diagnoses
     if not beleg.get("diagnosen"):
-        hinweise.append({
+        hints.append({
             "stufe": "fehler",
             "text": tr("No DIA segment — at least one diagnosis is required for remedies."),
         })
 
-    # Zuzahlung vs. Zuzahlungskennzeichen
+    # Co-payment vs. co-payment indicator
     zkz = str(zhe.get("zuzahlungskennzeichen", ""))
     try:
-        zuz_summe = float(beleg.get("total_zuzahlung", 0.0) or 0.0)
+        copay_total = float(beleg.get("total_zuzahlung", 0.0) or 0.0)
     except (TypeError, ValueError):
-        zuz_summe = 0.0
-    if zkz == "1" and zuz_summe > 0:
-        hinweise.append({
+        copay_total = 0.0
+    if zkz == "1" and copay_total > 0:
+        hints.append({
             "stufe": "fehler",
             "text": tr(
                 "Co-payment indicator 1 (exempt), but {v2} co-payment is calculated."
-            ).format(v2=fmt_betrag(zuz_summe)),
+            ).format(v2=format_amount(copay_total)),
         })
-    if zkz == "3" and zuz_summe <= 0:
-        hinweise.append({
+    if zkz == "3" and copay_total <= 0:
+        hints.append({
             "stufe": "warnung",
             "text": tr(
                 "Co-payment indicator 3 (co-payment required), but no co-payment is shown."
             ),
         })
 
-    # Hausbesuch verordnet, aber keine Hausbesuchsposition erkennbar
+    # Home visit prescribed without a recognizable home-visit item
     if str(zhe.get("hausbesuch", "")) == "1" and not any(
         p.get("tag") in ("ENF", "EHB") for p in positions
     ):
-        hinweise.append({
+        hints.append({
             "stufe": "info",
             "text": tr(
                 "A home visit is prescribed. Whether a matching home-visit item was billed must be checked via the item number."
             ),
         })
 
-    return hinweise
+    return hints
 
 
 # ---------------------------------------------------------------------------
-# Kompakte Textausgabe (Ticket / Bericht)
+# Compact text output (ticket / report)
 # ---------------------------------------------------------------------------
 
-def verordnung_textzeilen(beleg: Dict[str, Any]) -> List[str]:
-    """Mehrzeilige Klartext-Zusammenfassung der Verordnung für Tickets und Berichte."""
+def prescription_text_lines(beleg: Dict[str, Any]) -> List[str]:
+    """Return a multi-line plain-text summary of a prescription for tickets and reports."""
     zhe = beleg.get("verordnung") or {}
     if zhe.get("fehlt"):
         return [tr("Prescription: no prescription data (ZHE segment missing)")]
 
-    diagnosen = beleg.get("diagnosen") or []
+    diagnoses = beleg.get("diagnosen") or []
     dia_text = "; ".join(
-        d["code"] + (f" ({d['text']})" if d.get("text") else "") for d in diagnosen
+        d["code"] + (f" ({d['text']})" if d.get("text") else "") for d in diagnoses
     ) or "—"
 
-    uebersicht = beleg.get("behandlung") or {}
-    leg = leistungserbringergruppe(
+    summary = beleg.get("behandlung") or {}
+    provider = provider_group(
         beleg.get("abrechnungscode"),
         next((str(g.get("tarif_kz") or "")
               for g in (beleg.get("positionsgruppen") or []) if g.get("tarif_kz")), ""),
@@ -663,43 +647,42 @@ def verordnung_textzeilen(beleg: Dict[str, Any]) -> List[str]:
         tr("Co-payment status: {zuzahlungskennzeichen_text}").format(zuzahlungskennzeichen_text=zhe.get('zuzahlungskennzeichen_text', '—')),
         tr(
             "Treatment period:   {zeitraum_text} ({anzahl_behandlungstage} treatment days)"
-        ).format(zeitraum_text=uebersicht.get('zeitraum_text', '—'), anzahl_behandlungstage=uebersicht.get('anzahl_behandlungstage', 0)),
+        ).format(zeitraum_text=summary.get('zeitraum_text', '—'), anzahl_behandlungstage=summary.get('anzahl_behandlungstage', 0)),
     ]
 
-    if leg["text"]:
-        lines.append(tr("Service group:      {text}").format(text=leg['text']))
+    if provider["text"]:
+        lines.append(tr("Service group:      {text}").format(text=provider['text']))
 
-    # Kostenträger im Klartext samt Datenannahmestelle — in der Hotline ist die
-    # Frage "wohin muss die Datei" so häufig wie "was bedeutet dieser Code".
-    for schluessel, beschriftung in (("kostentraeger_ik", tr("Payer")),
-                                     ("krankenkasse_ik", tr("Health insurer")),
-                                     ("leistungserbringer_ik", tr("IK service prov."))):
-        ik = str(beleg.get(schluessel) or "").strip()
+    # Payer plain text including data receiving office — hotline inquiries
+    # ask "where should the file go?" as often as "what does this code mean?".
+    for key, label in (("kostentraeger_ik", tr("Payer")),
+                       ("krankenkasse_ik", tr("Health insurer")),
+                       ("leistungserbringer_ik", tr("IK service prov."))):
+        ik = str(beleg.get(key) or "").strip()
         if not ik:
             continue
-        if schluessel == "krankenkasse_ik" and ik == str(beleg.get("kostentraeger_ik") or ""):
-            continue  # steht in den meisten Dateien identisch im FKT
-        lines.append(f"{beschriftung + ':':20} {codelisten.describe_ik(ik)}")
-        stelle = codelisten.annahmestelle(ik, "dfu")
-        # Nur nennen, wenn die Annahmestelle eine andere Stelle ist — viele
-        # Kassen nehmen selbst an, dann ist die Zeile reine Wiederholung.
-        if stelle.get("ik") and stelle["ik"] != ik:
-            lines.append(tr("  Receiving office:  {v2}").format(v2=codelisten.describe_ik(stelle['ik'])))
+        if key == "krankenkasse_ik" and ik == str(beleg.get("kostentraeger_ik") or ""):
+            continue  # Identical to kostentraeger_ik in most FKT segments
+        lines.append(f"{label + ':':20} {code_lists.describe_ik(ik)}")
+        office = code_lists.receiving_office(ik, "dfu")
+        # Mention receiving office only when distinct from the insurer itself
+        if office.get("ik") and office["ik"] != ik:
+            lines.append(tr("  Receiving office:  {v2}").format(v2=code_lists.describe_ik(office['ik'])))
 
-    # Verordnungsbedarf je Diagnose (Anlage 2 / Anlage 3 der Heilmittel-Richtlinie)
-    for d in diagnosen:
-        code = str(d.get("code") or "")
-        zeilen = codelisten.verordnungsbedarf_zeilen(code)
-        if not zeilen:
+    # Prescription requirement per diagnosis (Annex 2 / Annex 3 of Heilmittel-Richtlinie)
+    for diag in diagnoses:
+        code = str(diag.get("code") or "")
+        req_lines = code_lists.prescription_requirement_lines(code)
+        if not req_lines:
             continue
-        lines.append(tr("Prescription need:  {code}: {v2}").format(code=code, v2=zeilen[0]))
-        for zeile in zeilen[1:]:
-            lines.append(f"                       {zeile}")
+        lines.append(tr("Prescription need:  {code}: {v2}").format(code=code, v2=req_lines[0]))
+        for line in req_lines[1:]:
+            lines.append(f"                       {line}")
 
     if beleg.get("genehmigung"):
         for skz in beleg["genehmigung"]:
             lines.append(
-                tr("Approval:           {kennzeichen} of {v2} (type {v3})").format(kennzeichen=skz.get('kennzeichen', '—'), v2=fmt_datum(skz.get('datum')), v3=skz.get('art') or '—')
+                tr("Approval:           {kennzeichen} of {v2} (type {v3})").format(kennzeichen=skz.get('kennzeichen', '—'), v2=format_date(skz.get('datum')), v3=skz.get('art') or '—')
             )
     if beleg.get("ursprungsrechnung"):
         for uri in beleg["ursprungsrechnung"]:

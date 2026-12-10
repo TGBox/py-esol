@@ -50,45 +50,45 @@ class TestStructureRules:
     
     def test_encoding_rule_valid_iso_encoding(self, tokenizer):
         rule = encoding_rule.EncodingRule()
-        # Ein gültiges EDIFACT-Segment mit UNOC-Syntaxbezeichner
+        # A valid EDIFACT segment with UNOC syntax identifier
         content = "UNB+UNOC:3+123456789'UNH+00001+SLGA:21:0:0'UNT+2+00001'UNZ+1+123456789'"
         
         ctx = make_context(content, tokenizer)
         errors = rule.validate(ctx)
         
-        # Stellt sicher, dass kein Encoding-Fehler (Code 1.1.1) geworfen wird
-        assert_no_error_code(errors, '1.1.1', 'Gültiger ISO-8859-1 / UNOC-String darf keinen Fehler werfen')
+        # Ensure no encoding error (code 1.1.1) is raised
+        assert_no_error_code(errors, '1.1.1', 'Valid ISO-8859-1 / UNOC string must not raise an error')
 
     def test_encoding_rule_invalid_syntax_identifier(self, tokenizer):
         rule = encoding_rule.EncodingRule()
-        # UTF-8 Multi-Byte Sequenzen übergeben
+        # Pass UTF-8 multi-byte sequences
         content = "UNB+UNOC:3'NAD+Testäöü'".encode("utf-8")
         
         ctx = make_context(content, tokenizer)
         errors = rule.validate(ctx)
         
-        assert_error_code(errors, '1.1.1', 'UTF-8 Multibyte-Sequenzen müssen fehlschlagen')
+        assert_error_code(errors, '1.1.1', 'UTF-8 multi-byte sequences must fail')
 
     def test_message_count_rule_mismatch(self, tokenizer):
         rule = msg_count_rule.MessageCountRule()
-        # UNZ gibt 2 Nachrichten an, aber es ist nur 1 UNH/UNT-Block vorhanden
+        # UNZ states 2 messages, but only 1 UNH/UNT block is present
         ctx = make_context("UNB+UNOC:3'UNH+00001+SLGA:21:0:0'UNT+2+00001'UNZ+2+00001'", tokenizer)
         errors = rule.validate(ctx)
         assert_error_code(errors, '1.1.6', 'Mismatched message count in UNZ should fail')
 
     def test_reference_number_rule_mismatch(self, tokenizer):
         rule = reference_number_rule.ReferenceNumberRule()
-        # UNB Ref ist 12345, UNZ Ref ist 99999
+        # UNB ref is 12345, UNZ ref is 99999
         ctx = make_context("UNB+UNOC:3+123+456+20260323:1040+12345'UNH+00001+SLGA:21:0:0'UNT+2+00001'UNZ+1+99999'", tokenizer)
         errors = rule.validate(ctx)
         assert_error_code(errors, '1.1.7', 'Mismatched reference numbers should fail')
 
-    def test_single_rechnungsart_rule_mixed(self, tokenizer):
-        rule = single_invoice_kind_rule.SingleRechnungsartRule()
-        # Mischen von Rechnungsart 1 und 2 in einer Datei
+    def test_single_invoice_kind_rule_mixed(self, tokenizer):
+        rule = single_invoice_kind_rule.SingleInvoiceKindRule()
+        # Mixing invoice kinds 1 and 2 in a single file
         ctx = make_context("UNB+UNOC:3'UNH+00001+SLGA:21:0:0'REC+51:0+20260122+1'UNT+3+00001'UNH+00002+SLLA:21:0:0'REC+51:0+20260122+2'UNT+3+00002'UNZ+2+00001'", tokenizer)
         errors = rule.validate(ctx)
-        assert_error_code(errors, '1.1.11', 'Mixed Rechnungsart values should fail')
+        assert_error_code(errors, '1.1.11', 'Mixed invoice kind values should fail')
 
     def test_version_rule_invalid_version(self, tokenizer):
         rule = version_rule.VersionRule()

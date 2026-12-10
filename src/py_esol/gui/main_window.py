@@ -12,15 +12,15 @@ from typing import Any, Dict, List, Optional
 
 from py_esol import i18n, theme as theme_manager
 from py_esol.cli.dispatcher import build_gui_argv, build_subcommand_argv
-from py_esol.core import anonymizer as anonymisierung
-from py_esol.core.correction import parse_esol_belege_summary, read_esol_file_text
-from py_esol.core.order_record import finde_auftragssatz
+from py_esol.core import anonymizer
+from py_esol.core.correction import parse_esol_records_summary, read_esol_file_text
+from py_esol.core.order_record import find_order_file
 from py_esol.core.support import generate_html_report, generate_ticket_summary
-from py_esol.gui.anonymization_dialog import frage_anonymisierung
-from py_esol.gui.cover_sheet_dialog import BegleitzettelDialog
+from py_esol.gui.anonymization_dialog import ask_anonymization
+from py_esol.gui.cover_sheet_dialog import CoverSheetDialog
 from py_esol.gui.muster13_preview import Muster13PreviewFrame
 from py_esol.gui.recipe_tree import RecipeTreeFrame
-from py_esol.gui.record_dashboard import BelegDashboardFrame
+from py_esol.gui.record_dashboard import RecordDashboardFrame
 from py_esol.i18n import tr
 
 
@@ -49,11 +49,11 @@ class EsolValidatorGUI(tk.Tk):
         self._apply_theme()
 
     def _setup_ui(self):
-        # Frame oben: Dateiauswahl & Einstellungen
+        # Top frame: file selection & settings
         top_frame = ttk.LabelFrame(self, text=tr(" Input & options "), padding=10)
         top_frame.pack(fill="x", padx=10, pady=10)
 
-        # 1. Zeile: Dateiauswahl
+        # Row 1: File selection
         ttk.Label(top_frame, text=tr("Path / file(s):")).grid(
             row=0, column=0, sticky="w", pady=5
         )
@@ -73,7 +73,7 @@ class EsolValidatorGUI(tk.Tk):
         )
         btn_dir.grid(row=0, column=4, padx=2, pady=5)
 
-        # 2. Zeile: Ausgabeordner (Optional)
+        # Row 2: Output folder (optional)
         ttk.Label(top_frame, text=tr("Output folder (opt.):")).grid(
             row=1, column=0, sticky="w", pady=5
         )
@@ -89,16 +89,16 @@ class EsolValidatorGUI(tk.Tk):
         )
         btn_out_dir.grid(row=1, column=3, columnspan=2, sticky="ew", padx=2, pady=5)
 
-        # 3. Zeile: Optionen & Ansichtssteuerung (Vollbild / Theme)
+        # Row 3: Options & view controls (fullscreen / theme)
         ttk.Label(top_frame, text=tr("Max. check level:")).grid(
             row=2, column=0, sticky="w", pady=5
         )
 
-        self.stufe_var = tk.IntVar(value=4)
-        stufe_spin = ttk.Spinbox(
-            top_frame, from_=1, to=4, textvariable=self.stufe_var, width=5
+        self.level_var = tk.IntVar(value=4)
+        level_spin = ttk.Spinbox(
+            top_frame, from_=1, to=4, textvariable=self.level_var, width=5
         )
-        stufe_spin.grid(row=2, column=1, sticky="w", padx=5, pady=5)
+        level_spin.grid(row=2, column=1, sticky="w", padx=5, pady=5)
 
         self.warnings_var = tk.BooleanVar(value=True)
         chk_warnings = ttk.Checkbutton(
@@ -119,22 +119,22 @@ class EsolValidatorGUI(tk.Tk):
         )
         self.btn_theme.pack(side="left", padx=2)
 
-        # Sprachumschaltung: der Button nennt immer die ANDERE Sprache, damit
-        # ihn auch findet, wer die aktuelle Sprache nicht liest.
-        andere = "en" if i18n.get_language() == "de" else "de"
+        # Language switch: always display the OTHER language so users who do not
+        # understand the active language can still find the toggle.
+        other_lang = "en" if i18n.get_language() == "de" else "de"
         self.btn_lang = ttk.Button(
-            view_btn_box, text=f"🌐 {i18n.LANGUAGE_NAMES[andere]}", command=self._toggle_language
+            view_btn_box, text=f"🌐 {i18n.LANGUAGE_NAMES[other_lang]}", command=self._toggle_language
         )
         self.btn_lang.pack(side="left", padx=2)
 
-        # Grid-Weight für Anpassung bei Fenstergrößenänderung
+        # Grid weight for responsive window resizing
         top_frame.columnconfigure(1, weight=1)
 
-        # 4. Zeile: Strukturierte Aktions-Buttons
+        # Row 4: Action button groups
         btn_frame = ttk.Frame(top_frame)
         btn_frame.grid(row=3, column=0, columnspan=5, sticky="ew", pady=10)
 
-        # Gruppe 1: Validierung (Primary Action)
+        # Group 1: Validation (Primary Action)
         self.btn_run = ttk.Button(
             btn_frame, text=tr("▶ Validate"), style="Accent.TButton", command=self._start_validation
         )
@@ -143,7 +143,7 @@ class EsolValidatorGUI(tk.Tk):
         sep1 = ttk.Separator(btn_frame, orient="vertical")
         sep1.pack(side="left", fill="y", padx=6, pady=2)
 
-        # Gruppe 2: Dateikonvertierung & Bereinigung
+        # Group 2: File conversion & cleanup
         self.btn_convert = ttk.Button(
             btn_frame, text=tr("🔄 UTF-8 ➔ ISO"), command=self._start_conversion
         )
@@ -155,32 +155,32 @@ class EsolValidatorGUI(tk.Tk):
         self.btn_auf.pack(side="left", fill="x", expand=True, padx=2)
 
         self.btn_ehe = ttk.Button(
-            btn_frame, text=tr("🧩 Merge EHE items"), command=self._start_ehe_zusammenfassen
+            btn_frame, text=tr("🧩 Merge EHE items"), command=self._start_merge_ehe
         )
         self.btn_ehe.pack(side="left", fill="x", expand=True, padx=2)
 
         sep2 = ttk.Separator(btn_frame, orient="vertical")
         sep2.pack(side="left", fill="y", padx=6, pady=2)
 
-        # Gruppe 3: Korrekturabrechnung & Belege
+        # Group 3: Correction billing & cover sheets
         self.btn_correction = ttk.Button(
             btn_frame, text=tr("🛠️ Correction / co-payment"), command=self._start_correction_dialog
         )
         self.btn_correction.pack(side="left", fill="x", expand=True, padx=2)
 
         self.btn_begleitzettel = ttk.Button(
-            btn_frame, text=tr("📄 Cover sheet PDF"), command=self._start_begleitzettel_dialog
+            btn_frame, text=tr("📄 Cover sheet PDF"), command=self._start_cover_sheet_dialog
         )
         self.btn_begleitzettel.pack(side="left", fill="x", expand=True, padx=2)
 
-        # Progressbar (optional/visuell)
+        # Progress bar (indeterminate)
         self.progress = ttk.Progressbar(top_frame, mode="indeterminate")
 
         # Main Tabbed Notebook Container
         self.main_notebook = ttk.Notebook(self)
         self.main_notebook.pack(fill="both", expand=True, padx=10, pady=(0, 5))
 
-        # Tab 1: Validierungs-Log & Ausgabe
+        # Tab 1: Validation log & output
         self.tab_log = ttk.Frame(self.main_notebook, padding=5)
         self.main_notebook.add(self.tab_log, text=tr(" 📋 Validation & log "))
 
@@ -189,14 +189,14 @@ class EsolValidatorGUI(tk.Tk):
         )
         self.log_text.pack(fill="both", expand=True)
 
-        # Tab 2: Beleg-Dashboard & Rezept-Baum (Master-Detail Split)
+        # Tab 2: Record dashboard & prescription tree (Master-Detail Split)
         self.tab_dashboard = ttk.Frame(self.main_notebook, padding=5)
         self.main_notebook.add(self.tab_dashboard, text=tr(" 📊 Record dashboard & prescription tree "))
 
         dash_paned = ttk.PanedWindow(self.tab_dashboard, orient="vertical")
         dash_paned.pack(fill="both", expand=True)
 
-        self.dashboard_view = BelegDashboardFrame(
+        self.dashboard_view = RecordDashboardFrame(
             dash_paned,
             on_select_beleg_cb=self._on_dashboard_beleg_selected,
             on_open_editor_cb=self._open_editor_for_beleg,
@@ -206,7 +206,7 @@ class EsolValidatorGUI(tk.Tk):
         self.recipe_tree_view = RecipeTreeFrame(dash_paned)
         dash_paned.add(self.recipe_tree_view, weight=2)
 
-        # Tab 3: Virtuelles Verordnungsblatt (Muster 13/18)
+        # Tab 3: Virtual prescription form (Muster 13/18)
         self.tab_muster13 = ttk.Frame(self.main_notebook, padding=5)
         self.main_notebook.add(self.tab_muster13, text=tr(" 📜 Virtual prescription form (Muster 13/18) "))
 
@@ -228,7 +228,7 @@ class EsolValidatorGUI(tk.Tk):
         btn_html.pack(side="left", padx=3)
 
         btn_anonym = ttk.Button(
-            footer_frame, text=tr("🕶 Anonymous copy of the file"), command=self._export_anonyme_datei
+            footer_frame, text=tr("🕶 Anonymous copy of the file"), command=self._export_anonymous_file
         )
         btn_anonym.pack(side="left", padx=3)
 
@@ -262,10 +262,10 @@ class EsolValidatorGUI(tk.Tk):
             self._toggle_fullscreen()
 
     def _toggle_language(self):
-        """Sprache wechseln, speichern und auf Wunsch neu starten."""
-        neu = "en" if i18n.get_language() == "de" else "de"
-        i18n.set_language(neu)
-        # Zweisprachig, weil die Oberfläche noch in der alten Sprache läuft.
+        """Switch language, persist selection, and restart on confirmation."""
+        new_lang = "en" if i18n.get_language() == "de" else "de"
+        i18n.set_language(new_lang)
+        # Bilingual prompt because the UI is still running in the previous language.
         if messagebox.askyesno(
             "Sprache / Language",
             "Die Sprache wird nach einem Neustart aktiv. Jetzt neu starten?\n\n"
@@ -316,12 +316,12 @@ class EsolValidatorGUI(tk.Tk):
             filetypes=[(tr("All files"), "*.*")]
         )
         if files:
-            # Pfade durch Semikolon getrennt eintragen
+            # Join selected paths with semicolons
             self.path_entry.delete(0, tk.END)
             self.path_entry.insert(0, "; ".join(files))
             self.path_entry.xview_moveto(1.0)
             self.path_entry.icursor(tk.END)
-            # Automatisch das Verzeichnis der ersten Quelldatei als Ausgabeordner eintragen (falls nicht selbst gewählt)
+            # Automatically set output folder to the first file's directory (if not chosen manually)
             if not self.user_selected_out_dir or not self.out_dir_entry.get().strip():
                 source_dir = os.path.dirname(files[0])
                 if source_dir:
@@ -337,7 +337,7 @@ class EsolValidatorGUI(tk.Tk):
             self.path_entry.insert(0, directory)
             self.path_entry.xview_moveto(1.0)
             self.path_entry.icursor(tk.END)
-            # Automatisch den Quellordner als Ausgabeordner eintragen (falls nicht selbst gewählt)
+            # Automatically set output folder to the selected source folder (if not chosen manually)
             if not self.user_selected_out_dir or not self.out_dir_entry.get().strip():
                 self.out_dir_entry.delete(0, tk.END)
                 self.out_dir_entry.insert(0, directory)
@@ -382,7 +382,7 @@ class EsolValidatorGUI(tk.Tk):
         self.progress.start(10)
         self._clear_log()
 
-        # In separatem Thread ausführen, damit GUI reagiert
+        # Run in background thread to keep the GUI responsive
         threading.Thread(target=self._run_process, args=(raw_path,), daemon=True).start()
 
     def _start_conversion(self):
@@ -413,7 +413,7 @@ class EsolValidatorGUI(tk.Tk):
 
         threading.Thread(target=self._run_generate_auf_process, args=(raw_path,), daemon=True).start()
 
-    def _start_ehe_zusammenfassen(self):
+    def _start_merge_ehe(self):
         raw_path = self.path_entry.get().strip()
 
         if not raw_path:
@@ -428,12 +428,12 @@ class EsolValidatorGUI(tk.Tk):
         threading.Thread(target=self._run_ehe_process, args=(raw_path,), daemon=True).start()
 
     def _run_ehe_process(self, path_input: str):
+        """Merge identical EHE items on the same date (Rule 1.4.1) and re-validate.
+
+        The original file remains untouched; the cleaned copy is written to the
+        output directory or the "bereinigt" subdirectory.
         """
-        Fasst gleiche EHE-Positionen am gleichen Tag zusammen (Regel 1.4.1) und
-        validiert jede bereinigte Datei gleich danach. Das Original bleibt immer
-        unverändert; die Kopie landet im Ausgabeordner bzw. unter "bereinigt".
-        """
-        from py_esol.core.ehe_merger import zielpfad
+        from py_esol.core.ehe_merger import target_path
 
         try:
             paths = [p.strip() for p in path_input.split(";") if p.strip()]
@@ -441,7 +441,7 @@ class EsolValidatorGUI(tk.Tk):
             for path in paths:
                 if os.path.isdir(path):
                     for root, dirs, names in os.walk(path):
-                        # bereits bereinigte Kopien nicht erneut verarbeiten
+                        # Skip already cleaned copies
                         dirs[:] = [d for d in dirs if d != "bereinigt"]
                         for name in names:
                             if not name.endswith((".txt", ".auf")) and not name.startswith("."):
@@ -468,12 +468,11 @@ class EsolValidatorGUI(tk.Tk):
                 start = time.time()
                 self._execute_cmd(cmd)
 
-                # Nur nachvalidieren, wenn in diesem Lauf wirklich geschrieben wurde -
-                # nicht eine ältere Kopie aus einem früheren Lauf.
-                ziel = zielpfad(Path(file_path), Path(out_dir) if out_dir else None)
-                if ziel.is_file() and ziel.stat().st_mtime >= start - 1:
+                # Only re-validate if this run actually wrote a fresh file, not an older copy.
+                target = target_path(Path(file_path), Path(out_dir) if out_dir else None)
+                if target.is_file() and target.stat().st_mtime >= start - 1:
                     self._append_log(tr("\nRe-validation of the cleaned file:\n"), tag="HEADER")
-                    val_args = [str(ziel), f"--stufe={self.stufe_var.get()}"]
+                    val_args = [str(target), f"--level={self.level_var.get()}"]
                     if self.warnings_var.get():
                         val_args.append("--warnings")
                     self._execute_cmd(build_subcommand_argv("validate", *val_args))
@@ -518,7 +517,7 @@ class EsolValidatorGUI(tk.Tk):
             self._append_log(tr("=== Correction file generated: {name} ===\n").format(name=os.path.basename(generated_path)), tag="HEADER")
             self._append_log(tr("Path: {generated_path}\n\n").format(generated_path=generated_path), tag="OK")
             # Automatically validate generated file
-            val_args = [generated_path, f"--stufe={self.stufe_var.get()}"]
+            val_args = [generated_path, f"--level={self.level_var.get()}"]
             if self.warnings_var.get():
                 val_args.append("--warnings")
             self._append_log(tr("=== Validation of the generated file ===\n"), tag="HEADER")
@@ -533,7 +532,7 @@ class EsolValidatorGUI(tk.Tk):
             on_complete_callback=on_generated,
         )
 
-    def _start_begleitzettel_dialog(self):
+    def _start_cover_sheet_dialog(self):
         raw_path = self.path_entry.get().strip()
         first_file = None
         if raw_path:
@@ -551,7 +550,7 @@ class EsolValidatorGUI(tk.Tk):
                         if first_file:
                             break
 
-        BegleitzettelDialog(self, esol_file_path=first_file)
+        CoverSheetDialog(self, esol_file_path=first_file)
 
     def _run_process(self, path_input: str):
         try:
@@ -567,10 +566,10 @@ class EsolValidatorGUI(tk.Tk):
                                 files_to_validate.append(os.path.join(root, file))
                 elif os.path.isfile(path):
                     if path.lower().endswith(".auf"):
-                        # Auftragssatz gewählt: die Nutzdatendatei daneben prüfen
-                        nutzdatei = path[:-4]
-                        if os.path.isfile(nutzdatei) and nutzdatei not in files_to_validate:
-                            files_to_validate.append(nutzdatei)
+                        # AUF order file selected: validate the accompanying payload file
+                        payload_file = path[:-4]
+                        if os.path.isfile(payload_file) and payload_file not in files_to_validate:
+                            files_to_validate.append(payload_file)
                     elif not path.endswith(".txt"):
                         files_to_validate.append(path)
 
@@ -581,7 +580,7 @@ class EsolValidatorGUI(tk.Tk):
             self._append_log(tr("Starting validation of {n_files_to_validate} file(s)...\n\n").format(n_files_to_validate=len(files_to_validate)), tag="HEADER")
 
             for file_path in files_to_validate:
-                val_args = [file_path, f"--stufe={self.stufe_var.get()}"]
+                val_args = [file_path, f"--level={self.level_var.get()}"]
                 if self.warnings_var.get():
                     val_args.append("--warnings")
                 cmd = build_subcommand_argv("validate", *val_args)
@@ -589,9 +588,9 @@ class EsolValidatorGUI(tk.Tk):
                 self._append_log(tr("=== File: {name} ===\n").format(name=os.path.basename(file_path)), tag="HEADER")
                 self._execute_cmd(cmd)
 
-                # Liegt der Auftragssatz daneben, gleich mitprüfen: Fehler darin
-                # führen zur Abweisung, bevor der Inhalt angesehen wird.
-                if finde_auftragssatz(Path(file_path)):
+                # If an accompanying .auf order record exists, validate it as well:
+                # errors there cause rejection before payload inspection.
+                if find_order_file(Path(file_path)):
                     self._append_log(tr("\n--- Order record and delivery route ---\n"), tag="HEADER")
                     self._execute_cmd(build_subcommand_argv("check-auf", file_path))
                 self._append_log("\n" + "-" * 60 + "\n\n")
@@ -709,10 +708,10 @@ class EsolValidatorGUI(tk.Tk):
             self.after(0, self._finish_process)
 
     def _execute_cmd(self, cmd: list[str]):
-        # PYTHONIOENCODING erzwingt UTF-8 für die Standard-Streams (stdout/stderr) der GUI
+        # PYTHONIOENCODING enforces UTF-8 on child stdout/stderr for the GUI
         env = os.environ.copy()
         env["PYTHONIOENCODING"] = "utf-8"
-        # Werkzeuge in derselben Sprache laufen lassen wie die GUI
+        # Run CLI tools in the same language as the GUI
         env["PYESOL_LANG"] = i18n.get_language()
 
         proc = subprocess.Popen(
@@ -772,36 +771,27 @@ class EsolValidatorGUI(tk.Tk):
                 on_complete_callback=on_done,
             )
 
-    def _anonymisierte_daten(self, titel: str, zweck: str, gruppen=None):
+    def _anonymized_data(self, title: str, purpose: str, groups=None):
+        """Prompt for anonymization scope and return report data.
+
+        Returns (records, errors, header_lines), or None if cancelled.
+
+        ``groups`` bypasses the dialog for tests and callers that already know
+        the desired field groups. Error messages are anonymized too because rules
+        quote raw field values in their text.
         """
-        Fragt den Umfang der Anonymisierung ab und liefert die Daten für den
-        Bericht zurück: (Belege, Fehlerliste, Kopfzeilen).
-
-        Rückgabe None heißt: abgebrochen, es wird nichts exportiert.
-
-        'gruppen' übergeht den Dialog. Gedacht für Tests und für Aufrufe, die
-        den Umfang schon kennen — ohne diese Naht wäre der Export nur noch mit
-        Mausklick auslösbar und damit nicht mehr automatisiert prüfbar.
-
-        Die Fehlerliste muss mit durch — mehrere Prüfregeln zitieren den Wert
-        im Meldungstext, etwa `Versichertennummer "E430685837" hat ungültiges
-        Format`. Sonst stünde der Klartext trotz Anonymisierung im Bericht.
-        """
-        if gruppen is None:
-            gruppen = frage_anonymisierung(self, titel, zweck)
-        if gruppen is None:
+        if groups is None:
+            groups = ask_anonymization(self, title, purpose)
+        if groups is None:
             return None
 
-        anon = anonymisierung.Anonymisierer(gruppen=gruppen)
-        belege = anon.belege(self.last_belege_summary)
-        fehler = anon.texte(self.last_validation_errors)
-        return belege, fehler, anon.bericht()
+        anon = anonymizer.Anonymizer(gruppen=groups)
+        records = anon.belege(self.last_belege_summary)
+        errors = anon.texte(self.last_validation_errors)
+        return records, errors, anon.bericht()
 
-    def _export_anonyme_datei(self):
-        """
-        Schreibt eine anonymisierte Kopie der geprüften ESOL-Datei — für den
-        Fall, dass eine Kundendatei an Kollegen oder den Hersteller gehen soll.
-        """
+    def _export_anonymous_file(self):
+        """Write an anonymized copy of the checked ESOL file for sharing."""
         if not self.last_processed_file or not os.path.isfile(self.last_processed_file):
             messagebox.showwarning(
                 tr("No file"),
@@ -811,16 +801,16 @@ class EsolValidatorGUI(tk.Tk):
             )
             return
 
-        gruppen = frage_anonymisierung(
+        groups = ask_anonymization(
             self,
             tr("Anonymous copy of the ESOL file"),
             tr(
                 "The copy keeps structure, counters and totals and can be checked just like the original. What should be replaced?"
             ),
         )
-        if gruppen is None:
+        if groups is None:
             return
-        if not gruppen:
+        if not groups:
             messagebox.showinfo(
                 tr("Nothing to do"),
                 tr(
@@ -829,44 +819,41 @@ class EsolValidatorGUI(tk.Tk):
             )
             return
 
-        from py_esol.core.anonymizer import anonymisiere_datei
+        from py_esol.core.anonymizer import anonymize_file
 
-        quelle = Path(self.last_processed_file)
+        source = Path(self.last_processed_file)
         out_dir = self.out_dir_entry.get().strip()
-        ziel_dir = Path(out_dir) if out_dir and os.path.isdir(out_dir) else quelle.parent
-        ziel = ziel_dir / f"{quelle.name}_anonym"
+        target_dir = Path(out_dir) if out_dir and os.path.isdir(out_dir) else source.parent
+        target = target_dir / f"{source.name}_anonym"
 
         try:
-            ziel, anon = anonymisiere_datei(
-                quelle, ziel, gruppen, begleitdatei=True
+            target, anon = anonymize_file(
+                source, target, groups, begleitdatei=True
             )
         except Exception as e:
             messagebox.showerror(tr("Error"), tr("The anonymous copy could not be created:\n{e}").format(e=e))
             return
 
-        # Die Kopie gegenprüfen: wird sie durch die Ersetzung ungültig, ist der
-        # Ersatzwert schuld — das soll hier auffallen und nicht beim Empfänger.
+        # Re-validate the copy to ensure replacements did not introduce errors.
         from py_esol.core.validator import EsolValidator
 
         validator = EsolValidator()
         validator.register_default_rules()
-        vorher = validator.validate_string(read_esol_file_text(quelle))
-        nachher = validator.validate_string(ziel.read_text(encoding="iso-8859-1"))
-        neue = {str(e) for e in nachher.get_errors()} - {str(e) for e in vorher.get_errors()}
+        before = validator.validate_string(read_esol_file_text(source))
+        after = validator.validate_string(target.read_text(encoding="iso-8859-1"))
+        new_errors = {str(e) for e in after.get_errors()} - {str(e) for e in before.get_errors()}
 
-        text = tr("Anonymous copy created:\n\n{ziel}\n\n{liste}").format(ziel=ziel, liste="\n".join(anon.bericht()))
-        if neue:
-            # Kann zwei Ursachen haben: ein unpassender Ersatzwert, oder ein
-            # vorher VERDECKTER Fehler. Die Prüfung bricht nach einer Stufe ab —
-            # verschwindet mit dem ersetzten Namen ein Syntaxfehler der Stufe 2,
-            # läuft Stufe 3 erstmals durch und meldet, was dahinter lag.
-            stufe12 = [e for e in vorher.get_errors()
-                       if str(e).startswith(("ERROR [1.1", "ERROR [1.2"))]
-            text += (tr("\n\nThe copy shows errors that the original did not show:\n{liste}").format(liste="\n".join(sorted(neue)[:5])))
+        text = tr("Anonymous copy created:\n\n{ziel}\n\n{liste}").format(ziel=target, liste="\n".join(anon.bericht()))
+        if new_errors:
+            # Either a replacement value is invalid, or fixing a level 1/2
+            # syntax error unmasked a level 3 error that had been skipped.
+            level12_errors = [e for e in before.get_errors()
+                              if str(e).startswith(("ERROR [1.1", "ERROR [1.2"))]
+            text += (tr("\n\nThe copy shows errors that the original did not show:\n{liste}").format(liste="\n".join(sorted(new_errors)[:5])))
             text += (tr(
                 "\n\nThe original had errors at level 1/2 — the check stopped there. The messages were therefore probably present before, just hidden."
             )
-                     if stufe12 else
+                     if level12_errors else
                      tr(
                          "\n\nThe original was error-free at level 1/2 — more likely a replacement value is to blame. Check the copy before passing it on."
                      ))
@@ -876,52 +863,52 @@ class EsolValidatorGUI(tk.Tk):
             messagebox.showinfo(tr("Anonymous copy"), text)
 
     def _copy_ticket_summary(self, gruppen=None):
-        daten = self._anonymisierte_daten(
+        data = self._anonymized_data(
             tr("Copy support report"),
             tr(
                 "The report goes to the clipboard and from there usually into the ticket system. What should be replaced?"
             ),
             gruppen,
         )
-        if daten is None:
+        if data is None:
             return
-        belege, fehler, kopf = daten
+        records, errors, header_lines = data
 
         file_name = os.path.basename(self.last_processed_file) if self.last_processed_file else tr("ESOL file")
         ticket_text = generate_ticket_summary(
             file_name=file_name,
-            validation_errors=fehler,
-            belege_summary=belege,
+            validation_errors=errors,
+            belege_summary=records,
         )
-        # Der Kopf sagt, was ersetzt wurde — ohne diese Angabe weiß der
-        # Empfänger nicht, ob ein fehlender Name Absicht oder Datenfehler ist.
-        ticket_text = "\n".join(kopf) + "\n\n" + ticket_text
+        # Prepend the anonymization header so recipients can distinguish
+        # anonymized placeholders from missing data.
+        ticket_text = "\n".join(header_lines) + "\n\n" + ticket_text
 
         self.clipboard_clear()
         self.clipboard_append(ticket_text)
         messagebox.showinfo(
             tr("Support report"),
-            tr("The support report was copied to the clipboard.\n\n{liste}").format(liste="\n".join(kopf)),
+            tr("The support report was copied to the clipboard.\n\n{liste}").format(liste="\n".join(header_lines)),
         )
 
     def _export_html_report(self, gruppen=None):
-        daten = self._anonymisierte_daten(
+        data = self._anonymized_data(
             tr("Export HTML check report"),
             tr(
                 "The report is saved as a file and passed on. What should be replaced?"
             ),
             gruppen,
         )
-        if daten is None:
+        if data is None:
             return
-        belege, fehler, kopf = daten
+        records, errors, header_lines = data
 
         file_name = os.path.basename(self.last_processed_file) if self.last_processed_file else tr("ESOL file")
         html_content = generate_html_report(
             file_name=file_name,
-            validation_errors=fehler,
-            belege_summary=belege,
-            anonymisierung_kopf=kopf,
+            validation_errors=errors,
+            belege_summary=records,
+            anonymisierung_kopf=header_lines,
         )
 
         out_dir = self.out_dir_entry.get().strip()
@@ -947,7 +934,7 @@ class EsolValidatorGUI(tk.Tk):
 
         try:
             raw_content = read_esol_file_text(Path(file_path))
-            belege = parse_esol_belege_summary(raw_content)
+            belege = parse_esol_records_summary(raw_content)
 
             self.last_processed_file = file_path
             self.last_belege_summary = belege

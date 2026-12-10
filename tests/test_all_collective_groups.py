@@ -4,7 +4,7 @@ from py_esol.parser.segment_tokenizer import SegmentTokenizer
 from tests.helpers import make_context, assert_no_error_code, assert_error_code
 
 
-class TestAllSammelgruppen:
+class TestAllCollectiveGroups:
 
     @pytest.fixture
     def validator(self):
@@ -12,7 +12,7 @@ class TestAllSammelgruppen:
         v.register_default_rules()
         return v
 
-    def test_sammelgruppe_a_hilfsmittel_valid(self, validator):
+    def test_collective_group_a_medical_aids_valid(self, validator):
         file_content = "\n".join([
             "UNB+UNOC:3+123456789+661430035+20260323:1040+00118+A+SL030179S03+2'",
             "UNH+00001+SLGA:21:0:0'",
@@ -38,7 +38,7 @@ class TestAllSammelgruppen:
         result = validator.validate_string(file_content)
         assert result.is_valid(), f"Expected valid result, got errors: {result.get_errors()}"
 
-    def test_sammelgruppe_c_hkp_valid(self, validator):
+    def test_collective_group_c_home_nursing_valid(self, validator):
         file_content = "\n".join([
             "UNB+UNOC:3+123456789+661430035+20260323:1040+00118+C+SL030179S03+2'",
             "UNH+00001+SLGA:21:0:0'",
@@ -63,7 +63,7 @@ class TestAllSammelgruppen:
         result = validator.validate_string(file_content)
         assert result.is_valid(), f"Expected valid result, got errors: {result.get_errors()}"
 
-    def test_sammelgruppe_e_krankentransport_valid(self, validator):
+    def test_collective_group_e_patient_transport_valid(self, validator):
         file_content = "\n".join([
             "UNB+UNOC:3+123456789+661430035+20260323:1040+00118+E+SL030179S03+2'",
             "UNH+00001+SLGA:21:0:0'",
@@ -88,7 +88,7 @@ class TestAllSammelgruppen:
         result = validator.validate_string(file_content)
         assert result.is_valid(), f"Expected valid result, got errors: {result.get_errors()}"
 
-    def test_sammelgruppe_f_hebammen_valid(self, validator):
+    def test_collective_group_f_midwives_valid(self, validator):
         file_content = "\n".join([
             "UNB+UNOC:3+123456789+661430035+20260323:1040+00118+F+SL030179S03+2'",
             "UNH+00001+SLGA:21:0:0'",
@@ -114,8 +114,8 @@ class TestAllSammelgruppen:
         result = validator.validate_string(file_content)
         assert result.is_valid(), f"Expected valid result, got errors: {result.get_errors()}"
 
-    def test_sammelgruppe_o_sapv_v21_zzl(self, validator):
-        """Tests SAPV with V21 3x LANR and 3x Beschäftigtennummer in ZZL."""
+    def test_collective_group_o_sapv_v21_zzl(self, validator):
+        """Tests SAPV with V21 3x LANR and 3x employee number in ZZL."""
         file_content = "\n".join([
             "UNB+UNOC:3+123456789+661430035+20260323:1040+00118+O+SL030179S03+2'",
             "UNH+00001+SLGA:21:0:0'",
@@ -141,8 +141,8 @@ class TestAllSammelgruppen:
         result = validator.validate_string(file_content)
         assert result.is_valid(), f"Expected valid result, got errors: {result.get_errors()}"
 
-    def test_vk10_wiederaufnahme_valid(self, validator):
-        """Tests VKZ 10 (Wiederaufnahme bei Blankoverordnung)."""
+    def test_vk10_readmission_valid(self, validator):
+        """Tests VKZ 10 (readmission on blank prescription)."""
         file_content = "\n".join([
             "UNB+UNOC:3+123456789+661430035+20260323:1040+00118+B+SL030179S03+2'",
             "UNH+00001+SLGA:21:0:0'",

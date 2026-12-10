@@ -13,7 +13,7 @@ class MessageCountRule(RuleInterface):
     1.1.9: UNT.Anzahl Einheiten must equal actual segment count between UNH and UNT (inclusive).
     """
 
-    def get_stufe(self) -> int:
+    def get_level(self) -> int:
         return 1
 
     def validate(self, context) -> List:

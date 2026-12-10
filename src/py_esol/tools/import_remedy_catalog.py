@@ -1,37 +1,34 @@
 #!/usr/bin/env python3
-"""
-Import der Positionsverzeichnisse nach data/heilmittelkatalog.json.
+"""Import item directories into data/heilmittelkatalog.json.
 
-Diese Datei ist die dritte und letzte Fallback-Ebene für den Klartext zu einer
-Abrechnungspositionsnummer. Die Reihenfolge beim Nachschlagen ist:
+This file serves as the third and final fallback level for plain-text
+descriptions of billing item numbers. Lookup order:
 
-  1. data/codelisten.json        eigene Pflege, hat immer Vorrang
-  2. data/heilmittelpreise.json  GKV-Heilmittelpreisstammdatei (§ 125 / § 125a)
-  3. data/heilmittelkatalog.json diese Datei — deckt ab, was in der
-                                 GKV-Stammdatei nicht steht: Kurort- und
-                                 Bäderleistungen, BG/UV-Positionen,
-                                 Heilpraktiker-Gebührenverzeichnis
+  1. data/codelisten.json        manually maintained overrides (highest priority)
+  2. data/heilmittelpreise.json  GKV remedy price master file (§ 125 / § 125a)
+  3. data/heilmittelkatalog.json this file — covers what is missing from the
+                                 GKV master file: spa/bath services, BG/UV
+                                 items, and alternative practitioner fee schedules
 
-    python tools/import_heilmittelkatalog.py
+    python -m py_esol.tools.import_remedy_catalog
 
-Ohne Argumente werden die Dateien in quellen/ genommen:
+Without arguments, files in sources/ are used:
 
-  codes.csv            X-Codes des Heilmittelkatalogs mit Leistungstext (~680)
-  heilmittelpreise.csv X-Codes mit Bezeichnung und Kapitel 1..5
-  codesgroups.csv      zweistellige Leistungsgruppen ("12 = Manuelle Therapie")
-  bgleistungen.csv     Positionen der UV-Träger (Physio/Ergo)
-  bgleistungen_alt.csv älterer Stand derselben Liste, füllt Lücken
-  heilmittelleistungen_heilpraktiker.csv  Gebührenverzeichnis für Heilpraktiker
+  codes.csv            X-codes of the remedy catalog with service text (~680)
+  heilmittelpreise.csv X-codes with description and chapters 1..5
+  codesgroups.csv      two-digit service groups ("12 = Manuelle Therapie")
+  bgleistungen.csv     UV carrier items (Physio/Ergo)
+  bgleistungen_alt.csv older snapshot of the same list, fills gaps
+  heilmittelleistungen_heilpraktiker.csv  fee schedule for alternative practitioners
 
-PREISE WERDEN BEWUSST NICHT ÜBERNOMMEN. Genauso wie bei der
-GKV-Heilmittelpreisstammdatei gilt: in einem Werkzeug, das Abrechnungsdateien
-prüft, würde ein Listenpreis neben einem abgerechneten Betrag zwangsläufig als
-Soll-Ist-Vergleich gelesen. Maßgeblich sind die Vergütungsvereinbarungen, nicht
-diese Listen. Die Preisspalten werden deshalb eingelesen und verworfen.
+PRICES ARE INTENTIONALLY NOT IMPORTED. As with the GKV remedy price master
+file, in a billing inspection tool a list price next to a billed amount would
+inevitably be misread as a target-vs-actual comparison. Only fee agreements are
+authoritative, not these lists; price columns are therefore discarded.
 
-heilmittelleistungen_physio.csv wird NICHT eingelesen: dort ist die
-'code'-Spalte identisch mit der Bezeichnung ("KG;KG;24.08;Physiotherapie"), es
-gibt also keine Positionsnummer, die sich nachschlagen ließe.
+heilmittelleistungen_physio.csv is NOT read: its 'code' column matches the
+description ("KG;KG;24.08;Physiotherapie"), so there is no item number to look
+up.
 """
 
 from __future__ import annotations
@@ -42,16 +39,16 @@ import json
 import sys
 from collections import Counter
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any, Dict, Iterable, List
 from py_esol.i18n import add_lang_argument, tr
 from py_esol.paths import PROJECT_ROOT, get_sources_dir
 
 STANDARD_QUELLEN = get_sources_dir()
 STANDARD_ZIEL = PROJECT_ROOT / "data" / "heilmittelkatalog.json"
 
-# Kapitel 1..5 aus heilmittelpreise.csv. Dieselbe Gliederung wie im
-# Heilmittelkatalog der KBV (dort römisch I..V).
-_KAPITEL_BEREICH = {
+# Chapters 1..5 from heilmittelpreise.csv. Same structure as in the KBV
+# remedy catalog (Roman I..V there).
+_CHAPTER_AREA = {
     "1": "Maßnahmen der Physiotherapie",
     "2": "Maßnahmen der Podologischen Therapie",
     "3": "Maßnahmen der Stimm-, Sprech-, Sprach- und Schlucktherapie",
@@ -60,182 +57,175 @@ _KAPITEL_BEREICH = {
 }
 
 
-def normalisiere(text: Any) -> str:
-    """Sonderleerzeichen glätten, Gedankenstriche ersetzen, Rand trimmen."""
+def normalize_text(text: Any) -> str:
+    """Normalize special spaces, replace dashes, and trim whitespace."""
     if text is None:
         return ""
     text = str(text)
-    for zeichen, ersatz in ((" ", " "), (" ", " "), (" ", " "),
-                            ("–", "-"), ("—", "-")):
-        text = text.replace(zeichen, ersatz)
+    for char, replacement in ((" ", " "), (" ", " "), (" ", " "),
+                              ("–", "-"), ("—", "-")):
+        text = text.replace(char, replacement)
     return " ".join(text.split())
 
 
-def _lese_csv(pfad: Path) -> Iterable[Dict[str, str]]:
-    """
-    Liest eine semikolongetrennte CSV mit Kopfzeile. Die Quelldateien sind
-    teils UTF-8, teils ISO-8859-15 — deshalb wird beides versucht.
-    """
-    for kodierung in ("utf-8-sig", "utf-8", "iso-8859-15"):
+def _read_csv(path: Path) -> Iterable[Dict[str, str]]:
+    """Read a semicolon-delimited CSV with header row across common encodings."""
+    for encoding_name in ("utf-8-sig", "utf-8", "iso-8859-15"):
         try:
-            with pfad.open("r", encoding=kodierung, newline="") as fh:
-                zeilen = list(csv.DictReader(fh, delimiter=";"))
-            return zeilen
+            with path.open("r", encoding=encoding_name, newline="") as fh:
+                rows = list(csv.DictReader(fh, delimiter=";"))
+            return rows
         except UnicodeDecodeError:
             continue
-    raise ValueError(tr("{name}: character encoding not recognised").format(name=pfad.name))
+    raise ValueError(tr("{name}: character encoding not recognised").format(name=path.name))
 
 
-def _setze(ziel: Dict[str, Dict[str, str]], code: str, eintrag: Dict[str, str],
-           doppelt: List[str]) -> None:
-    """
-    Legt einen Eintrag ab. Ein bereits vorhandener Klartext wird nicht
-    überschrieben — die zuerst gelesene Quelle gewinnt —, aber leere Felder
-    werden ergänzt.
-    """
-    code = normalisiere(code)
-    if not code or not eintrag.get("bezeichnung"):
+def _store_entry(target: Dict[str, Dict[str, str]], code: str, entry: Dict[str, str],
+                 duplicates: List[str]) -> None:
+    """Store an entry without overwriting an existing description (first source wins)."""
+    code = normalize_text(code)
+    if not code or not entry.get("bezeichnung"):
         return
-    vorhanden = ziel.get(code)
-    if vorhanden is None:
-        ziel[code] = {k: v for k, v in eintrag.items() if v}
+    existing = target.get(code)
+    if existing is None:
+        target[code] = {k: v for k, v in entry.items() if v}
         return
-    if vorhanden.get("bezeichnung") != eintrag["bezeichnung"]:
-        doppelt.append(code)
-    for schluessel, wert in eintrag.items():
-        if wert and not vorhanden.get(schluessel):
-            vorhanden[schluessel] = wert
+    if existing.get("bezeichnung") != entry["bezeichnung"]:
+        duplicates.append(code)
+    for key, value in entry.items():
+        if value and not existing.get(key):
+            existing[key] = value
 
 
 def lade_heilmittelpreise_csv(pfad: Path, ziel: Dict[str, Dict[str, str]],
                               doppelt: List[str]) -> int:
-    """
-    kapitel;hmcode;preis;bezeichnung
+    """Load ``heilmittelpreise.csv`` (columns: ``kapitel;hmcode;preis;bezeichnung``).
 
-    Wird vor codes.csv gelesen: die Bezeichnungen sind ausformuliert
-    ("Krankengymnastik: Einzelbehandlung"), während codes.csv oft nur den
-    Zusatz zur Leistungsgruppe nennt ("bei motorischen Störungen"). Die
-    Preisspalte wird verworfen.
+    Read before ``codes.csv`` because descriptions are fully spelled out
+    ("Krankengymnastik: Einzelbehandlung") whereas ``codes.csv`` often only
+    lists the suffix ("bei motorischen Störungen"). Prices are discarded.
     """
-    anzahl = 0
-    for zeile in _lese_csv(pfad):
-        code = normalisiere(zeile.get("hmcode"))
-        bezeichnung = normalisiere(zeile.get("bezeichnung"))
-        if not code or not bezeichnung:
+    count = 0
+    for row in _read_csv(pfad):
+        code = normalize_text(row.get("hmcode"))
+        description = normalize_text(row.get("bezeichnung"))
+        if not code or not description:
             continue
-        kapitel = normalisiere(zeile.get("kapitel"))
-        _setze(ziel, code, {
-            "bezeichnung": bezeichnung,
-            "bereich": _KAPITEL_BEREICH.get(kapitel, ""),
-            "kapitel": kapitel,
+        chapter = normalize_text(row.get("kapitel"))
+        _store_entry(ziel, code, {
+            "bezeichnung": description,
+            "bereich": _CHAPTER_AREA.get(chapter, ""),
+            "kapitel": chapter,
             "quelle": "heilmittelpreise",
         }, doppelt)
-        anzahl += 1
-    return anzahl
+        count += 1
+    return count
 
 
 def lade_codes_csv(pfad: Path, ziel: Dict[str, Dict[str, str]],
                    doppelt: List[str]) -> int:
-    """
-    code;hmcode;leistung
+    """Load ``codes.csv`` (columns: ``code;hmcode;leistung``).
 
-    Der Leistungstext ist häufig nur der Zusatz zur Leistungsgruppe. Die
-    Gruppe steckt in den Stellen 2-3 des X-Codes (X4102 -> Gruppe 41) und wird
-    beim Nachschlagen aus 'leistungsgruppen' davorgesetzt.
+    The service text is often only the suffix to the service group. The group
+    code is in digits 2-3 of the X-code (X4102 -> group 41) and is prepended
+    from ``leistungsgruppen`` during lookup.
     """
-    anzahl = 0
-    for zeile in _lese_csv(pfad):
-        code = normalisiere(zeile.get("hmcode") or zeile.get("code"))
-        bezeichnung = normalisiere(zeile.get("leistung"))
-        if not code or not bezeichnung or bezeichnung.upper() == "UNBESETZT":
+    count = 0
+    for row in _read_csv(pfad):
+        code = normalize_text(row.get("hmcode") or row.get("code"))
+        description = normalize_text(row.get("leistung"))
+        if not code or not description or description.upper() == "UNBESETZT":
             continue
-        _setze(ziel, code, {
-            "bezeichnung": bezeichnung,
+        _store_entry(ziel, code, {
+            "bezeichnung": description,
             "gruppe": code[1:3] if len(code) >= 3 else "",
             "quelle": "heilmittelkatalog",
         }, doppelt)
-        anzahl += 1
-    return anzahl
+        count += 1
+    return count
 
 
 def lade_bgleistungen(pfad: Path, ziel: Dict[str, Dict[str, str]],
                       doppelt: List[str]) -> int:
-    """
-    bezeichnung;code;einzelpreis;gruppe;hmcode
+    """Load UV carrier item CSV (columns: ``bezeichnung;code;einzelpreis;gruppe;hmcode``).
 
-    Eigener Nummernkreis der Unfallversicherungsträger (8401, 9401, 11.1.).
-    'gruppe' ist hier bereits ein Klartext ("BG-Leistung Physio"), 'hmcode'
-    eine Gruppennummer aus einer anderen Zählung und deshalb ungenutzt.
-    Die Preisspalte wird verworfen.
+    Uses the UV carriers' own numbering scheme (8401, 9401, 11.1.). ``gruppe``
+    is already plain text ("BG-Leistung Physio"); ``hmcode`` belongs to a
+    different numbering scheme and is unused. Prices are discarded.
     """
-    anzahl = 0
-    for zeile in _lese_csv(pfad):
-        code = normalisiere(zeile.get("code"))
-        bezeichnung = normalisiere(zeile.get("bezeichnung"))
-        if not code or not bezeichnung:
+    count = 0
+    for row in _read_csv(pfad):
+        code = normalize_text(row.get("code"))
+        description = normalize_text(row.get("bezeichnung"))
+        if not code or not description:
             continue
-        _setze(ziel, code, {
-            "bezeichnung": bezeichnung,
-            "bereich": normalisiere(zeile.get("gruppe")),
+        _store_entry(ziel, code, {
+            "bezeichnung": description,
+            "bereich": normalize_text(row.get("gruppe")),
             "quelle": "bg",
         }, doppelt)
-        anzahl += 1
-    return anzahl
+        count += 1
+    return count
 
 
 def lade_heilpraktiker(pfad: Path, ziel: Dict[str, Dict[str, str]],
                        doppelt: List[str]) -> int:
-    """
-    code;bezeichnung;einzelpreis;gruppe
+    """Load alternative practitioner CSV (columns: ``code;bezeichnung;einzelpreis;gruppe``).
 
-    Gebührenverzeichnis für Heilpraktiker. Die Preisspalte wird verworfen.
+    Prices are discarded.
     """
-    anzahl = 0
-    for zeile in _lese_csv(pfad):
-        code = normalisiere(zeile.get("code"))
-        bezeichnung = normalisiere(zeile.get("bezeichnung"))
-        if not code or not bezeichnung:
+    count = 0
+    for row in _read_csv(pfad):
+        code = normalize_text(row.get("code"))
+        description = normalize_text(row.get("bezeichnung"))
+        if not code or not description:
             continue
-        _setze(ziel, code, {
-            "bezeichnung": bezeichnung,
-            "bereich": normalisiere(zeile.get("gruppe")),
+        _store_entry(ziel, code, {
+            "bezeichnung": description,
+            "bereich": normalize_text(row.get("gruppe")),
             "quelle": "heilpraktiker",
         }, doppelt)
-        anzahl += 1
-    return anzahl
+        count += 1
+    return count
 
 
 def lade_leistungsgruppen(pfad: Path) -> Dict[str, str]:
-    """
-    id;group
+    """Load two-digit service groups from ``codesgroups.csv`` (``id;group``).
 
-    Zweistellige Leistungsgruppen des Heilmittelkatalogs. Die Quelldatei hat
-    Zeilenumbrüche mitten in den Bezeichnungen ("Nagelspangenbehand lung") —
-    die werden hier nicht repariert, weil sich nicht sicher entscheiden lässt,
-    wo ein Leerzeichen hingehört und wo nicht.
-
-    Die letzte Zeile der Quelldatei ist "99;44" — ein offensichtlicher
-    Datenfehler (die 99 ist schon mit "Hausbesuch/Wegegeld" belegt). Rein
-    numerische Bezeichnungen werden deshalb verworfen.
+    The source file contains mid-word line breaks ("Nagelspangenbehand lung")
+    which are left as-is since space placement cannot be reliably inferred.
+    The last line ("99;44") is a data error (99 is already assigned to
+    "Hausbesuch/Wegegeld"), so purely numeric descriptions are discarded.
     """
-    gruppen: Dict[str, str] = {}
-    for zeile in _lese_csv(pfad):
-        code = normalisiere(zeile.get("id"))
-        bezeichnung = normalisiere(zeile.get("group"))
-        if not code or not bezeichnung or bezeichnung.isdigit():
+    groups: Dict[str, str] = {}
+    for row in _read_csv(pfad):
+        code = normalize_text(row.get("id"))
+        description = normalize_text(row.get("group"))
+        if not code or not description or description.isdigit():
             continue
-        gruppen.setdefault(code, bezeichnung)
-    return gruppen
+        groups.setdefault(code, description)
+    return groups
 
 
-def baue_katalog(quellen: Path) -> Dict[str, Any]:
-    positionen: Dict[str, Dict[str, str]] = {}
-    doppelt: List[str] = []
-    gelesen: Dict[str, int] = {}
-    fehlend: List[str] = []
-    leistungsgruppen: Dict[str, str] = {}
+def build_catalog(quellen: Path) -> Dict[str, Any]:
+    """Build the fallback remedy catalog structure from CSV files in *quellen*.
 
-    reihenfolge = [
+    Args:
+        quellen: Directory containing the source CSV files.
+
+    Returns:
+        Structured dictionary ready to be serialized as JSON.
+
+    Raises:
+        ValueError: If no item positions could be loaded.
+    """
+    positions: Dict[str, Dict[str, str]] = {}
+    duplicates: List[str] = []
+    read_counts: Dict[str, int] = {}
+    missing_files: List[str] = []
+    service_groups: Dict[str, str] = {}
+
+    order = [
         ("heilmittelpreise.csv", lade_heilmittelpreise_csv),
         ("codes.csv", lade_codes_csv),
         ("bgleistungen.csv", lade_bgleistungen),
@@ -243,26 +233,26 @@ def baue_katalog(quellen: Path) -> Dict[str, Any]:
         ("heilmittelleistungen_heilpraktiker.csv", lade_heilpraktiker),
     ]
 
-    for dateiname, leser in reihenfolge:
-        pfad = quellen / dateiname
-        if not pfad.is_file():
-            fehlend.append(dateiname)
+    for filename, reader in order:
+        path = quellen / filename
+        if not path.is_file():
+            missing_files.append(filename)
             continue
-        gelesen[dateiname] = leser(pfad, positionen, doppelt)
+        read_counts[filename] = reader(path, positions, duplicates)
 
-    gruppen_pfad = quellen / "codesgroups.csv"
-    if gruppen_pfad.is_file():
-        leistungsgruppen = lade_leistungsgruppen(gruppen_pfad)
-        gelesen["codesgroups.csv"] = len(leistungsgruppen)
+    groups_path = quellen / "codesgroups.csv"
+    if groups_path.is_file():
+        service_groups = lade_leistungsgruppen(groups_path)
+        read_counts["codesgroups.csv"] = len(service_groups)
     else:
-        fehlend.append("codesgroups.csv")
+        missing_files.append("codesgroups.csv")
 
-    if not positionen:
+    if not positions:
         raise ValueError(
-            tr("No item directories found in {quellen}. Expected: {liste}").format(quellen=quellen, liste=", ".join(name for name, _ in reihenfolge))
+            tr("No item directories found in {quellen}. Expected: {liste}").format(quellen=quellen, liste=", ".join(name for name, _ in order))
         )
 
-    quellen_zaehler = Counter(p.get("quelle", "") for p in positionen.values())
+    source_counts = Counter(p.get("quelle", "") for p in positions.values())
 
     return {
         "_hinweis": [
@@ -287,19 +277,20 @@ def baue_katalog(quellen: Path) -> Dict[str, Any]:
             "Quelldatei, in der einige Wörter durch Zeilenumbrüche getrennt sind.",
         ],
         "_quelle": {
-            "gelesen": gelesen,
-            "fehlende_dateien": fehlend,
-            "anzahl_positionen": len(positionen),
-            "nach_quelle": dict(sorted(quellen_zaehler.items())),
-            "anzahl_leistungsgruppen": len(leistungsgruppen),
+            "gelesen": read_counts,
+            "fehlende_dateien": missing_files,
+            "anzahl_positionen": len(positions),
+            "nach_quelle": dict(sorted(source_counts.items())),
+            "anzahl_leistungsgruppen": len(service_groups),
         },
-        "positionen": dict(sorted(positionen.items())),
-        "leistungsgruppen": dict(sorted(leistungsgruppen.items())),
-        "_abweichende_bezeichnungen": sorted(set(doppelt)),
+        "positionen": dict(sorted(positions.items())),
+        "leistungsgruppen": dict(sorted(service_groups.items())),
+        "_abweichende_bezeichnungen": sorted(set(duplicates)),
     }
 
 
 def main() -> None:
+    """CLI entrypoint for importing fallback remedy catalog CSVs into JSON."""
     if sys.stdout and hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
@@ -307,36 +298,36 @@ def main() -> None:
         description=tr("Generates data/heilmittelkatalog.json from the item directories."),
     )
     add_lang_argument(parser)
-    parser.add_argument("--quellen", "-q", default=str(STANDARD_QUELLEN),
+    parser.add_argument("--sources", "-s", default=str(STANDARD_QUELLEN),
                         help=tr("Directory with the source files (default: {name}/)").format(name=STANDARD_QUELLEN.name))
     parser.add_argument("--out", "-o", default=str(STANDARD_ZIEL), help=tr("Target file"))
     args = parser.parse_args()
 
     try:
-        daten = baue_katalog(Path(args.quellen))
+        data = build_catalog(Path(args.sources))
     except ValueError as e:
         print(tr("Error: {e}").format(e=e), file=sys.stderr)
         sys.exit(1)
 
-    ziel = Path(args.out)
-    ziel.parent.mkdir(parents=True, exist_ok=True)
-    ziel.write_text(json.dumps(daten, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    target_path = Path(args.out)
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    target_path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
-    q = daten["_quelle"]
+    meta = data["_quelle"]
     print(tr("Item directories read:"))
-    for name, anzahl in q["gelesen"].items():
-        print(f"  {anzahl:6}  {name}")
-    if q["fehlende_dateien"]:
-        print(tr("  not found: {liste}").format(liste=', '.join(q['fehlende_dateien'])))
-    print(tr("\n  {anzahl_positionen} item numbers in total").format(anzahl_positionen=q['anzahl_positionen']))
-    for quelle, anzahl in q["nach_quelle"].items():
-        print(f"    {anzahl:6}  {quelle}")
-    print(tr("  {anzahl_leistungsgruppen} service groups").format(anzahl_leistungsgruppen=q['anzahl_leistungsgruppen']))
-    if daten["_abweichende_bezeichnungen"]:
-        codes = daten["_abweichende_bezeichnungen"]
+    for name, count in meta["gelesen"].items():
+        print(f"  {count:6}  {name}")
+    if meta["fehlende_dateien"]:
+        print(tr("  not found: {liste}").format(liste=', '.join(meta['fehlende_dateien'])))
+    print(tr("\n  {anzahl_positionen} item numbers in total").format(anzahl_positionen=meta['anzahl_positionen']))
+    for source, count in meta["nach_quelle"].items():
+        print(f"    {count:6}  {source}")
+    print(tr("  {anzahl_leistungsgruppen} service groups").format(anzahl_leistungsgruppen=meta['anzahl_leistungsgruppen']))
+    if data["_abweichende_bezeichnungen"]:
+        codes = data["_abweichende_bezeichnungen"]
         print(tr("\n  {n_codes} codes with differing descriptions between the sources").format(n_codes=len(codes)))
         print(tr("    (first one read wins): {liste}{v2}").format(liste=', '.join(codes[:12]), v2=" ..." if len(codes) > 12 else ""))
-    print(tr("\nWritten: {ziel}").format(ziel=ziel))
+    print(tr("\nWritten: {ziel}").format(ziel=target_path))
 
 
 if __name__ == "__main__":
