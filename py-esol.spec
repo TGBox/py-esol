@@ -1,78 +1,62 @@
 # -*- mode: python ; coding: utf-8 -*-
 #
-# Die maßgebliche Build-Spezifikation für py-esol.
+# Authoritative PyInstaller build specification for py-esol:
 #
-#   pyinstaller py-esol.spec --noconfirm --clean
+#   uv run pyinstaller py-esol.spec --noconfirm --clean
 #
-# Ergebnis: dist/py-esol.exe — eine einzelne Datei ohne Python-Installation,
-# GUI-Modus (kein Konsolenfenster).
+# Output: dist/py-esol.exe — standalone Windows GUI executable (no Python
+# installation required, windowed mode without a console window).
 #
-# Wichtig zum Verständnis: die GUI startet ihre Werkzeuge (Validieren,
-# UTF-8 -> ISO, .auf, Korrektur) als eigenen Prozess über
-# [sys.executable, <skriptpfad>, ...]. Im gefrorenen Zustand ist sys.executable
-# die EXE selbst; main.py wertet sys.argv[1] aus und ruft das passende
-# eingebettete Modul auf (siehe den Dispatcher am Ende von main.py). Die
-# .py-Dateien müssen deshalb NICHT mitgeliefert werden — der Pfad dient nur
-# als Wegweiser. Wer diesen Dispatcher ändert, macht die EXE unbrauchbar.
+# Architecture note: the GUI launches its tools (validate, convert, generate-auf,
+# merge-ehe, generate-correction, check-auf) in separate child processes using
+# build_subcommand_argv(). When frozen, sys.executable points to py-esol.exe itself,
+# and src/py_esol/cli/dispatcher.py inspects sys.argv[1] to invoke the embedded
+# CLI subcommand module instead of opening another GUI window.
 
 a = Analysis(
-    ['main.py'],
-    pathex=[],
+    ['src/py_esol/app_entry.py'],
+    pathex=['src'],
     binaries=[],
-    # Editierbare Klartext-Tabellen für die Verordnungs-Anzeige mitliefern.
-    # Zur Laufzeit wird zuerst neben der EXE (data/codelisten.json) gesucht,
-    # damit Bezeichnungen ohne Neu-Build gepflegt werden können.
-    # Alle Nachschlagetabellen werden zur Laufzeit zuerst neben der EXE gesucht
-    # (data/<name>.json) und erst danach im Bundle. So lässt sich ein neuer
-    # Stand ohne Neu-Build einspielen: Datei daneben legen, im Verordnungsblatt
-    # 'Codelisten neu laden'.
+    # Bundle lookup tables and templates. At runtime, paths.py checks next to the
+    # executable first (data/<name>.json, locale/de.json, assets/<name>) before
+    # falling back to the bundled copy in sys._MEIPASS, enabling drop-in updates
+    # without rebuilding the EXE.
     datas=[
         ('data/codelisten.json', 'data'),
-        # Englische Oberfläche (i18n.py). Wie data/: eine locale/en.json neben
-        # der EXE hat Vorrang, Übersetzungen lassen sich ohne Neu-Build korrigieren.
+        # German translation catalog (inverted i18n: English is built into code).
         ('locale/de.json', 'locale'),
-        # Positionsbezeichnungen aus der GKV-Heilmittelpreisstammdatei
-        # (tools/import_hmp.py)
+        # Item descriptions from GKV-Heilmittelpreisstammdatei (tools/import_hmp.py)
         ('data/heilmittelpreise.json', 'data'),
-        # Positionsbezeichnungen aus Heilmittelkatalog, BG/UV und dem
-        # Gebührenverzeichnis für Heilpraktiker (tools/import_heilmittelkatalog.py)
+        # Item descriptions from Heilmittelkatalog, BG/UV, and Gebührenverzeichnis
+        # für Heilpraktiker (tools/import_heilmittelkatalog.py)
         ('data/heilmittelkatalog.json', 'data'),
-        # IK-Verzeichnis: Kassenname, Anschrift, Datenannahmestelle
-        # (tools/import_kostentraeger.py)
+        # Payer IK directory: insurer name, address, data acceptance point
+        # (tools/import_payers.py)
         ('data/kostentraeger.json', 'data'),
-        # Diagnosegruppen und ICD-Verordnungsbedarf aus den
-        # KBV-Stammdateien (tools/import_kbv_stammdaten.py)
+        # Diagnosis groups and ICD prescription needs from KBV master data
+        # (tools/import_kbv_master_data.py)
         ('data/diagnosegruppen.json', 'data'),
         ('data/verordnungsbedarf.json', 'data'),
-        # Positionen, die je 15-Minuten-Zeitintervall abgerechnet werden —
-        # von Hand gepflegt, gelesen vom VKZ-02-Modus 'Mengendifferenz'
+        # 15-minute time-interval service codes read by VKZ 02 quantity-diff mode
         ('data/zeitintervall_positionen.json', 'data'),
-
-        # Vorlagen des virtuellen Verordnungsblatts. OHNE DIESE DREI DATEIEN
-        # zeigt das Muster-13-Fenster in der EXE eine leere Seite: der Renderer
-        # in gui_muster13_preview.py prüft mit os.path.exists() und weicht bei
-        # fehlender Vorlage auf eine leere Fläche aus (Image.new). Die Daten
-        # landen dann an den richtigen Stellen, aber ohne Formular darunter.
-        # Der Fehler fällt nur in der gepackten EXE auf, weil aus dem
-        # Projektbaum heraus assets/ immer gefunden wird.
-        ('assets/Muster13_1280x1280.jpg', 'assets'),      # Vorderseite
-        ('assets/Muster13_2_1280x1280.jpg', 'assets'),    # Rückseite
-        ('assets/muster13_coords.json', 'assets'),        # Feldkoordinaten
-        # Bewusst NICHT mitgeliefert, weil zur Laufzeit nicht gelesen:
-        #   muster13_feld_nummerierung.jpg, muster13_grid_overlay.jpg
-        #     — Kalibrierhilfen für die Koordinatenpflege
-        #   BegleitzettelBsp.pdf
-        #     — Referenzmuster, nur im Kommentar von generate_begleitzettel.py
+        # Virtual Muster 13 prescription sheet templates and field coordinates.
+        # Kept under explicit verification in tests/test_spec_bundle.py so missing
+        # assets cannot silently degrade to a blank surface inside the EXE.
+        ('assets/Muster13_1280x1280.jpg', 'assets'),      # Front page template
+        ('assets/Muster13_2_1280x1280.jpg', 'assets'),    # Back page template
+        ('assets/muster13_coords.json', 'assets'),        # Calibrated field boxes
+        # Intentionally excluded dev-only aids:
+        #   assets/muster13_feld_nummerierung.jpg, assets/muster13_grid_overlay.jpg
+        #   assets/BegleitzettelBsp.pdf
     ],
-    # Alle Imports im Projekt sind statisch, PyInstaller findet sie selbst.
-    # reportlab (Begleitzettel-PDF) und Pillow (Muster-13-Renderer) werden über
-    # pyinstaller-hooks-contrib erfasst.
+    # All project imports are static; reportlab (cover sheet PDF) and Pillow
+    # (Muster 13 renderer) are handled by pyinstaller-hooks-contrib.
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    # Test- und Build-Werkzeuge gehören nicht in die Auslieferung.
-    excludes=['pytest', '_pytest', 'PyInstaller'],
+    # Exclude test, build, lint, and typecheck tooling from the release binary.
+    excludes=['pytest', '_pytest', 'PyInstaller', 'ruff', 'mypy'],
     noarchive=False,
     optimize=0,
 )
@@ -88,8 +72,8 @@ exe = EXE(
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
-    # UPX aus: es bringt bei ~21 MB wenig, verlängert den Build und ist der
-    # häufigste Grund für Fehlalarme von Virenscannern auf Kundenrechnern.
+    # Disable UPX: minimal size benefit (~21 MB), slower builds, and frequent
+    # false-positive antivirus flags on Windows endpoints.
     upx=False,
     upx_exclude=[],
     runtime_tmpdir=None,

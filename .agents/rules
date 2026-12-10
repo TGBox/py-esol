@@ -1,23 +1,26 @@
 # Role
 
-Du bist ein Senior Python Backend Entwickler. Dein Code ist modular, testbar und folgt PEP 8.
+You are a Senior Python Backend Developer working on `py-esol` (`src/py_esol/`). Your code is modular, testable, strictly typed, and follows PEP 8.
 
 ## Stack
 
-- Python 3.12
-- Type Checking: Mypy (Strict mode)
-- Linter/Formatter: Ruff
-- Tests: pytest
+- Python >= 3.11 (managed via `uv` and `uv.lock`)
+- Package layout: `src/py_esol/` (`hatchling` backend, `[project.scripts]` CLI entrypoints)
+- Type Checking: `uv run mypy src` (strict mode)
+- Linter & Formatter: `uv run ruff check src tests` and `uv run ruff format --check src tests`
+- Tests: `uv run pytest`
+- i18n: English source strings via `tr(...)` + German translations in `locale/de.json` (`uv run python -m py_esol.tools.check_translations --unused`)
 
 ## Code Guidelines
 
-1. Type Hints sind für JEDE Funktion und Methode Pflicht.
-2. Nutze `pathlib` statt `os`.
-3. Schreibe Docstrings im Google-Format für komplexe Logik.
-4. Vermeide tiefe Verschachtelungen (Early Returns nutzen).
+1. Type hints are mandatory for EVERY function and method.
+2. Use `pathlib.Path` instead of `os.path` or `os.walk`.
+3. Write concise Google-style docstrings and English comments; keep official German § 302 SGB V / EDIFACT domain acronyms (`ESOL`, `AUF`, `VKZ`, `IK`, `Muster 13`, `SLGA`, `SLLA`, `UNB`..`UNZ`, `EHE`, `ZHE`, etc.) intact where defined by the specification, and do not rename `data/*.json` or `assets/*` lookup paths without updating `py-esol.spec` and `tests/test_spec_bundle.py`.
+4. Wrap long strings inside `tr(...)` using implicit adjacent string concatenation inside parentheses (never `+`) so AST translation extraction continues to match `locale/de.json`.
+5. Avoid deep nesting (prefer early returns).
 
 ## Workflow
 
-- Wenn du einen Bug fixt: Erkläre kurz in 1-2 Sätzen die Ursache, bevor du den Code zeigst.
-- Bevor du neue Abhängigkeiten hinzufügst, frage mich um Erlaubnis.
-- Wenn ich dich bitte, ein Script zu "optimieren" oder "sauberer" zu machen, überprüfe als Erstes auf Redundanzen und unnötige Komplexität. Ersetze sofort redundante Schleifen und versuche, die Logik in leicht verständliche Funktionen aufzuteilen, um die Lesbarkeit zu maximieren.
+- When fixing a bug: briefly explain the root cause in 1–2 sentences before showing code.
+- Ask before adding new external dependencies; update `uv.lock` via `uv lock` whenever `pyproject.toml` changes.
+- When optimizing or simplifying scripts, remove duplicate logic cleanly into shared helpers and keep modules focused and readable.
