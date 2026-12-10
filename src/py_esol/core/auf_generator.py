@@ -115,7 +115,9 @@ def create_order_record(
     record = "".join(buf)
     if len(record) != 348:
         raise ValueError(
-            tr("Order record has {n_record} instead of 348 characters.").format(n_record=len(record))
+            tr("Order record has {n_record} instead of 348 characters.").format(
+                n_record=len(record)
+            )
         )
     return record
 

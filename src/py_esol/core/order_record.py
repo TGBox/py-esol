@@ -246,9 +246,7 @@ def _read_payload_info(path: Path) -> _PayloadInfo:
 # ---------------------------------------------------------------------------
 
 
-def data_receiving_office(
-    payer_ik: str, max_steps: int = 4
-) -> tuple[dict[str, str], list[str]]:
+def data_receiving_office(payer_ik: str, max_steps: int = 4) -> tuple[dict[str, str], list[str]]:
     """Resolve the DFÜ data receiving office for a payer IK.
 
     Many health-insurer IKs have no direct receiving office in the payer file
@@ -398,7 +396,11 @@ def _check_size(report: OrderReport, payload: _PayloadInfo, payload_path: Path) 
             tr(
                 "File size does not match: order record {target_payload} (unencrypted) / "
                 "{target_transferred} (transferred) bytes, file {ist} bytes."
-            ).format(target_payload=expected_payload, target_transferred=expected_transferred, ist=actual_size),
+            ).format(
+                target_payload=expected_payload,
+                target_transferred=expected_transferred,
+                ist=actual_size,
+            ),
         )
         _note_if_payload_newer(report, payload_path)
 

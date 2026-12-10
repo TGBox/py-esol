@@ -320,7 +320,9 @@ def main() -> None:
     for area, count in source_meta["heilmittelbereiche"].items():
         print(f"    {count:4}  {area}")
     print(
-        tr("  Validity dates: {listing}").format(listing=", ".join(source_meta["gueltigkeitsstaende"]))
+        tr("  Validity dates: {listing}").format(
+            listing=", ".join(source_meta["gueltigkeitsstaende"])
+        )
     )
     if data["_uebersprungen"]:
         print(

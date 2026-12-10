@@ -320,9 +320,7 @@ def generate_html_report(
             f'<td class="num">{gross}</td><td class="num">{copay}</td></tr>'
             f'<tr class="sub"><td></td><td colspan="8">'
             + html.escape(
-                tr("Treatment: {period} ({days} treatment days)").format(
-                    period=period, days=days
-                )
+                tr("Treatment: {period} ({days} treatment days)").format(period=period, days=days)
             )
             + "</td></tr>"
             f"{context_html}"
@@ -678,7 +676,9 @@ def _zhe_node(ids: _IdGen, tag: str, fields: list[Any], raw: str) -> dict[str, A
             if z["verordnungsdatum"]
             else "",
             z["arzt_text"] if z["arzt_text"] != "—" else "",
-            tr("Prescription type {prescription_type}").format(prescription_type=z["verordnungsart"])
+            tr("Prescription type {prescription_type}").format(
+                prescription_type=z["verordnungsart"]
+            )
             if z["verordnungsart"]
             else "",
             tr("Diagnosis group {diagnosis_group}").format(diagnosis_group=z["diagnosegruppe"])
@@ -737,8 +737,7 @@ def _services_node(
     provider = prescription.provider_group(code, tariff_kz)
 
     detail = tr(
-        "{period_text} | {count_treatment_days} treatment days "
-        "| {count_positions} individual items"
+        "{period_text} | {count_treatment_days} treatment days | {count_positions} individual items"
     ).format(
         period_text=summary["zeitraum_text"],
         count_treatment_days=summary["anzahl_behandlungstage"],
@@ -969,7 +968,9 @@ def parse_esol_tree_nodes(raw_content: str) -> list[dict[str, Any]]:
                 " | ".join(
                     p
                     for p in [
-                        tr("Record no.: {record_nr}").format(record_nr=record_nr) if record_nr else "",
+                        tr("Record no.: {record_nr}").format(record_nr=record_nr)
+                        if record_nr
+                        else "",
                         tr("Insurance no.: {ins_nr}").format(ins_nr=ins_nr) if ins_nr else "",
                         tr("Status: {status}").format(status=status) if status else "",
                     ]

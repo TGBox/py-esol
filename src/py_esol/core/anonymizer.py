@@ -180,9 +180,7 @@ class Anonymizer:
                 result.append(next(digits_iter, "0"))
             elif ch.isalpha():
                 # Keep leading/alphabetic positions alphabetic (KVNR format)
-                result.append(
-                    _letters(number)[0] if ch.isupper() else _letters(number)[0].lower()
-                )
+                result.append(_letters(number)[0] if ch.isupper() else _letters(number)[0].lower())
             else:
                 result.append(ch)
         return "".join(result)
@@ -502,9 +500,7 @@ class Anonymizer:
             lines.append(f"  {FIELD_GROUPS[name]['label']}: {FIELD_GROUPS[name]['felder']}")
         for category, table in sorted(self._mapping.items()):
             lines.append(
-                tr("  {n_table}× {category} replaced").format(
-                    n_table=len(table), category=category
-                )
+                tr("  {n_table}× {category} replaced").format(n_table=len(table), category=category)
             )
         if "versicherter" in self.groups:
             lines.append(tr("  Date of birth shortened to the year of birth"))

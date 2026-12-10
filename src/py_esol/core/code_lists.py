@@ -993,7 +993,9 @@ def prescription_requirement_lines(code: Any) -> list[str]:
             )
         if entry.get("geltungsbereich_kv"):
             lines.append(
-                tr("Only in KV region {listing}").format(listing=", ".join(entry["geltungsbereich_kv"]))
+                tr("Only in KV region {listing}").format(
+                    listing=", ".join(entry["geltungsbereich_kv"])
+                )
             )
 
     version = _source_info(_rx_need_src).get("gueltig", "")

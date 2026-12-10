@@ -147,7 +147,8 @@ class EheContentRule(RuleInterface):
                                     "1.3.8.8",
                                     tr(
                                         'EHE (block {block_idx}): Tariff area "{area}" from '
-                                        'tariff code "{tariff_code}" is not yet assigned according to '
+                                        'tariff code "{tariff_code}" is not yet assigned '
+                                        "according to "
                                         "Annex 3 section 8.1.5.2 (assigned are 00-25, 50-75 "
                                         "and 90-99)."
                                     ).format(
@@ -270,7 +271,8 @@ class EheContentRule(RuleInterface):
                                 "1.3.8.7",
                                 tr(
                                     'INV block {block_idx}: Billing item number "{pos_nr}" '
-                                    'appears {count}x on date "{date_value}". Identical items on the '
+                                    'appears {count}x on date "{date_value}". Identical items on '
+                                    "the "
                                     "same day should be merged in one EHE (via the quantity)."
                                 ).format(
                                     block_idx=block_idx,

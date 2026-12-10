@@ -163,7 +163,8 @@ class UriContentRule(RuleInterface):
                     3,
                     "1.3.6.5",
                     tr(
-                        'URI (block {block_idx}): Record number "{record_no}" exceeds 10 characters.'
+                        'URI (block {block_idx}): Record number "{record_no}" exceeds 10 '
+                        "characters."
                     ).format(block_idx=block_idx, record_no=record_nr),
                     "URI",
                     seg_index,

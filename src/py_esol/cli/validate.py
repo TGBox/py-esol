@@ -32,7 +32,9 @@ def output_text(file_path: str, result: ValidationResult, max_level: int) -> Non
                 parts.append(
                     tr("{n_level_warnings} warnings").format(n_level_warnings=len(level_warnings))
                 )
-            print(tr("Check level {level}: {listing}").format(level=level, listing=", ".join(parts)))
+            print(
+                tr("Check level {level}: {listing}").format(level=level, listing=", ".join(parts))
+            )
 
         # Stop reporting if Level 1 or 2 failed
         if result.has_level_errors(level) and level <= 2:

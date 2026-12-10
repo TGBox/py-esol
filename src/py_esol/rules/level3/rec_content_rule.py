@@ -94,7 +94,8 @@ class RecContentRule(RuleInterface):
                                 3,
                                 "1.3.4.4",
                                 tr(
-                                    'REC: Invoice date "{date_value}" is not a valid date (YYYYMMDD).'
+                                    'REC: Invoice date "{date_value}" is not a valid date '
+                                    "(YYYYMMDD)."
                                 ).format(date_value=invoice_date),
                                 "REC",
                                 seg_index,

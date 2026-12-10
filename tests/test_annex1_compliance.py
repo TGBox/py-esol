@@ -10,13 +10,13 @@ each test modifies exactly one location so only the diff appears in the test
 
 import pytest
 from tests.annex_base import (
-    basis_lines,
+    assemble,
+    base_lines,
     codes,
     real_files,
     replaced,
-    mit_segment,
+    with_segment,
     without,
-    assemble,
 )
 
 from py_esol.core.correction import read_esol_file_text
@@ -26,7 +26,7 @@ from py_esol.schema.schema import SchemaFactory
 
 def test_base_file_is_error_free():
     """Without this guarantee, no other test in this file is meaningful."""
-    assert codes(assemble(basis_lines())) == set()
+    assert codes(assemble(base_lines())) == set()
 
 
 # --- Level 1 and level 2 findings must not disappear ------------------------
@@ -88,7 +88,7 @@ def test_missing_nam_is_detected():
 
 def test_zhe_cannot_appear_twice_in_block():
     lines = []
-    for line in basis_lines():
+    for line in base_lines():
         lines.append(line)
         if line.startswith("ZHE"):
             lines.append(line)
@@ -101,7 +101,7 @@ def test_slga_requires_at_least_two_ges():
     per insured status (Annex 1, 5.5.2).
     """
     lines, seen = [], False
-    for line in basis_lines():
+    for line in base_lines():
         if line.startswith("GES"):
             if not seen:
                 seen = True
@@ -112,7 +112,7 @@ def test_slga_requires_at_least_two_ges():
 
 
 def test_bes_and_gzf_are_mutually_exclusive():
-    assert "1.2.1.6" in codes(mit_segment("BES", "GZF+10,00+10,00+0,00'"))
+    assert "1.2.1.6" in codes(with_segment("BES", "GZF+10,00+10,00+0,00'"))
 
 
 # --- Rule 1.2.2.8: Excess fields --------------------------------------------
@@ -227,10 +227,10 @@ def test_evo_id_minimum_length():
     This is the only minimum length specification in the entire annex; the
     schema previously did not support min length and accepted any length up to 256.
     """
-    assert "1.2.2.6" not in codes(mit_segment("NAD", f"EVO+{'A' * 22}'"))
-    assert "1.2.2.6" in codes(mit_segment("NAD", f"EVO+{'A' * 21}'"))
-    assert "1.2.2.6" not in codes(mit_segment("NAD", f"EVO+{'A' * 256}'"))
-    assert "1.2.2.6" in codes(mit_segment("NAD", f"EVO+{'A' * 257}'"))
+    assert "1.2.2.6" not in codes(with_segment("NAD", f"EVO+{'A' * 22}'"))
+    assert "1.2.2.6" in codes(with_segment("NAD", f"EVO+{'A' * 21}'"))
+    assert "1.2.2.6" not in codes(with_segment("NAD", f"EVO+{'A' * 256}'"))
+    assert "1.2.2.6" in codes(with_segment("NAD", f"EVO+{'A' * 257}'"))
 
 
 # --- Cross-check on real files ----------------------------------------------

@@ -205,7 +205,9 @@ class RecordDashboardFrame(ttk.Frame):
         self.info_box.tag_config("OK", foreground=colors["log_ok"])
         self.info_box.tag_config("HEADER", foreground=colors.get("log_header", "#0066cc"))
 
-    def load_data(self, records_summary: list[dict[str, Any]], validation_errors: list[str]) -> None:
+    def load_data(
+        self, records_summary: list[dict[str, Any]], validation_errors: list[str]
+    ) -> None:
         """Load record summary data and validation errors into the dashboard."""
         self.records_list = records_summary
         self.validation_errors = validation_errors
@@ -376,9 +378,14 @@ class RecordDashboardFrame(ttk.Frame):
                 self.info_box.insert(
                     tk.END,
                     tr(
-                        "• {p_code}: {p_bez}\n   Quantity: {p_quantity} × {p_single} € = {p_ges} €\n"
+                        "• {p_code}: {p_bez}\n   Quantity: {p_quantity} × {p_single} € = {p_ges} "
+                        "€\n"
                     ).format(
-                        p_code=p_code, p_bez=p_desc, p_quantity=p_qty, p_single=p_unit, p_ges=p_total
+                        p_code=p_code,
+                        p_bez=p_desc,
+                        p_quantity=p_qty,
+                        p_single=p_unit,
+                        p_ges=p_total,
                     ),
                 )
             self.info_box.insert(tk.END, "\n")

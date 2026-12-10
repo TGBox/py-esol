@@ -13,13 +13,13 @@ incorporated — in both cases it should be caught.
 
 import pytest
 from tests.annex_base import (
-    basis_lines,
+    assemble,
+    base_lines,
     codes,
     real_files,
     replaced,
-    mit_segment,
-    warnungen,
-    assemble,
+    warning_codes,
+    with_segment,
 )
 
 from py_esol.core import code_lists
@@ -28,7 +28,7 @@ from py_esol.rules.level3.content_helper import ContentHelper
 
 
 def test_base_file_is_error_free():
-    assert codes(assemble(basis_lines())) == set()
+    assert codes(assemble(base_lines())) == set()
 
 
 # --- 8.1.3 Co-payment -------------------------------------------------------
@@ -94,7 +94,7 @@ def test_treatment_start_only_raises_warning():
     should be flagged — hence a warning rather than an error.
     """
     text = replaced("+EN1+04+++++1", "+EN1+04++++20250101+1")
-    assert "1.3.9.15" in warnungen(text)
+    assert "1.3.9.15" in warning_codes(text)
     assert codes(text) == set()
 
 
@@ -152,11 +152,11 @@ def test_approval_type():
     For remedies, only B2 is assigned. B1 is listed as unassigned in the annex,
     and the first character must match the file's service area.
     """
-    assert codes(mit_segment("DIA", "SKZ+GEN-4711+20260101+B2'")) == set()
-    assert "1.3.14.3" in codes(mit_segment("DIA", "SKZ+GEN-4711+20260101+B1'"))
-    assert "1.3.14.3" in codes(mit_segment("DIA", "SKZ+GEN-4711+20260101+XX'"))
-    assert "1.3.14.4" in codes(mit_segment("DIA", "SKZ+GEN-4711+20260101+A2'"))
-    assert "1.3.14.2" in codes(mit_segment("DIA", "SKZ+GEN-4711+20261332+B2'"))
+    assert codes(with_segment("DIA", "SKZ+GEN-4711+20260101+B2'")) == set()
+    assert "1.3.14.3" in codes(with_segment("DIA", "SKZ+GEN-4711+20260101+B1'"))
+    assert "1.3.14.3" in codes(with_segment("DIA", "SKZ+GEN-4711+20260101+XX'"))
+    assert "1.3.14.4" in codes(with_segment("DIA", "SKZ+GEN-4711+20260101+A2'"))
+    assert "1.3.14.2" in codes(with_segment("DIA", "SKZ+GEN-4711+20261332+B2'"))
 
 
 # --- 8.1.18 Voucher transmission info ---------------------------------------
