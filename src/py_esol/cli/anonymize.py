@@ -38,8 +38,8 @@ def main() -> None:
         "--groups",
         nargs="+",
         choices=sorted(anonymizer.FIELD_GROUPS),
-        help=tr("Which field groups are replaced (default: {liste})").format(
-            liste=", ".join(sorted(anonymizer.default_groups()))
+        help=tr("Which field groups are replaced (default: {listing})").format(
+            listing=", ".join(sorted(anonymizer.default_groups()))
         ),
     )
     parser.add_argument("--all", action="store_true", help=tr("Replace all field groups"))
@@ -52,7 +52,7 @@ def main() -> None:
 
     source_path = Path(args.input_file)
     if not source_path.is_file():
-        print(tr("Error: File not found: {quelle}").format(quelle=source_path), file=sys.stderr)
+        print(tr("Error: File not found: {source}").format(source=source_path), file=sys.stderr)
         sys.exit(2)
 
     if args.all:
@@ -71,7 +71,7 @@ def main() -> None:
     )
     after = _validate(target_path.read_text(encoding="iso-8859-1"))
 
-    print(tr("Anonymised copy: {ziel}").format(ziel=target_path))
+    print(tr("Anonymised copy: {target}").format(target=target_path))
     for line in anon.report():
         print(f"  {line}")
 

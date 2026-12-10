@@ -74,8 +74,8 @@ class FktContentRule(RuleInterface):
                     3,
                     "1.3.2.2",
                     tr(
-                        'SLGA.FKT: Collective invoice, if given, must be "J", found: "{sammelr}".'
-                    ).format(sammelr=collective_flag),
+                        'SLGA.FKT: Collective invoice, if given, must be "J", found: "{batch_inv}".'
+                    ).format(batch_inv=collective_flag),
                     "FKT",
                     seg_index,
                 )
@@ -128,9 +128,9 @@ class FktContentRule(RuleInterface):
                         3,
                         "1.3.2.4",
                         tr(
-                            'SLGA.FKT: IK sender "{ik_absender}" does not match '
-                            'UNB sender "{unb_absender}".'
-                        ).format(ik_absender=ik_sender, unb_absender=unb_sender),
+                            'SLGA.FKT: IK sender "{ik_sender}" does not match '
+                            'UNB sender "{unb_sender}".'
+                        ).format(ik_sender=ik_sender, unb_sender=unb_sender),
                         "FKT",
                         seg_index,
                     )
@@ -205,8 +205,8 @@ class FktContentRule(RuleInterface):
                     "1.3.3.2",
                     tr(
                         'SLLA.FKT: IK service provider "{ik_le}" does not match '
-                        'SLGA.FKT.IK invoicing party "{ikRechnungssteller}".'
-                    ).format(ik_le=ik_le, ikRechnungssteller=slga["ikRechnungssteller"]),
+                        'SLGA.FKT.IK invoicing party "{ikBiller}".'
+                    ).format(ik_le=ik_le, ikBiller=slga["ikRechnungssteller"]),
                     "FKT",
                     seg_index,
                 )
@@ -220,8 +220,8 @@ class FktContentRule(RuleInterface):
                     "1.3.3.3",
                     tr(
                         'SLLA.FKT: IK payer "{ik_kt}" does not match '
-                        'SLGA.FKT.IK payer "{ikKostentraeger}".'
-                    ).format(ik_kt=ik_kt, ikKostentraeger=slga["ikKostentraeger"]),
+                        'SLGA.FKT.IK payer "{ikPayer}".'
+                    ).format(ik_kt=ik_kt, ikPayer=slga["ikKostentraeger"]),
                     "FKT",
                     seg_index,
                 )
@@ -235,8 +235,8 @@ class FktContentRule(RuleInterface):
                     "1.3.3.4",
                     tr(
                         'SLLA.FKT: IK health insurer "{ik_kk}" does not match '
-                        'SLGA.FKT.IK health insurer "{ikKrankenkasse}".'
-                    ).format(ik_kk=ik_kk, ikKrankenkasse=slga["ikKrankenkasse"]),
+                        'SLGA.FKT.IK health insurer "{ikInsurer}".'
+                    ).format(ik_kk=ik_kk, ikInsurer=slga["ikKrankenkasse"]),
                     "FKT",
                     seg_index,
                 )

@@ -63,9 +63,9 @@ class VersionRule(RuleInterface):
                         "1.1.13",
                         tr(
                             "UNH segment at position {index}: Invalid message identifier "
-                            '"{msg_id_str}". Permitted: {liste}.'
+                            '"{msg_id_str}". Permitted: {listing}.'
                         ).format(
-                            index=index, msg_id_str=msg_id_str, liste=", ".join(all_valid_types)
+                            index=index, msg_id_str=msg_id_str, listing=", ".join(all_valid_types)
                         ),
                         "UNH",
                         index,

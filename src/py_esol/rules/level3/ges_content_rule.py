@@ -69,9 +69,9 @@ class GesContentRule(RuleInterface):
                             "1.3.13.8",
                             tr(
                                 'GES: Total status "{status}" is not a key value according to '
-                                "Annex 3 section 8.1.6. Permitted: {liste}."
+                                "Annex 3 section 8.1.6. Permitted: {listing}."
                             ).format(
-                                status=status, liste=", ".join(sorted(self.VALID_SUMMARY_STATUS))
+                                status=status, listing=", ".join(sorted(self.VALID_SUMMARY_STATUS))
                             ),
                             "GES",
                             ges_item["index"],

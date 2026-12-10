@@ -106,14 +106,14 @@ class EheContentRule(RuleInterface):
                                 "1.3.8.7",
                                 tr(
                                     'EHE (block {block_idx}): Billing code "{abr_code}" does not '
-                                    "belong to service area '{leistungsbereich}' of the UNB "
+                                    "belong to service area '{service_sector}' of the UNB "
                                     "segment. Permitted according to Annex 3 section 8.1.14: "
-                                    "{liste}."
+                                    "{listing}."
                                 ).format(
                                     block_idx=block_idx,
                                     abr_code=billing_code,
-                                    leistungsbereich=service_area,
-                                    liste=", ".join(sorted(allowed_codes)),
+                                    service_sector=service_area,
+                                    listing=", ".join(sorted(allowed_codes)),
                                 ),
                                 "EHE",
                                 seg_index,
@@ -127,9 +127,9 @@ class EheContentRule(RuleInterface):
                                     3,
                                     "1.3.8.1",
                                     tr(
-                                        'EHE (block {block_idx}): Tariff code "{tarif_kz}" '
+                                        'EHE (block {block_idx}): Tariff code "{tariff_code}" '
                                         "must have 5 digits."
-                                    ).format(block_idx=block_idx, tarif_kz=tariff_code),
+                                    ).format(block_idx=block_idx, tariff_code=tariff_code),
                                     "EHE",
                                     seg_index,
                                 )
@@ -146,12 +146,12 @@ class EheContentRule(RuleInterface):
                                     3,
                                     "1.3.8.8",
                                     tr(
-                                        'EHE (block {block_idx}): Tariff area "{bereich}" from '
-                                        'tariff code "{tarif_kz}" is not yet assigned according to '
+                                        'EHE (block {block_idx}): Tariff area "{area}" from '
+                                        'tariff code "{tariff_code}" is not yet assigned according to '
                                         "Annex 3 section 8.1.5.2 (assigned are 00-25, 50-75 "
                                         "and 90-99)."
                                     ).format(
-                                        block_idx=block_idx, bereich=area, tarif_kz=tariff_code
+                                        block_idx=block_idx, area=area, tariff_code=tariff_code
                                     ),
                                     "EHE",
                                     seg_index,
@@ -165,9 +165,9 @@ class EheContentRule(RuleInterface):
                                     3,
                                     "1.3.8.1",
                                     tr(
-                                        'EHE (block {block_idx}): Tariff code "{tarif_kz}" '
+                                        'EHE (block {block_idx}): Tariff code "{tariff_code}" '
                                         "— special tariff letters must be upper case."
-                                    ).format(block_idx=block_idx, tarif_kz=tariff_code),
+                                    ).format(block_idx=block_idx, tariff_code=tariff_code),
                                     "EHE",
                                     seg_index,
                                 )
@@ -232,9 +232,9 @@ class EheContentRule(RuleInterface):
                                     3,
                                     "1.3.8.5",
                                     tr(
-                                        'EHE (block {block_idx}): Date of service "{datum_le}" '
+                                        'EHE (block {block_idx}): Date of service "{date_le}" '
                                         "is not a valid date."
-                                    ).format(block_idx=block_idx, datum_le=service_date),
+                                    ).format(block_idx=block_idx, date_le=service_date),
                                     "EHE",
                                     seg_index,
                                 )
@@ -245,12 +245,12 @@ class EheContentRule(RuleInterface):
                                     3,
                                     "1.3.8.5",
                                     tr(
-                                        'EHE (block {block_idx}): Date of service "{datum_le}" '
-                                        'is after the invoice date "{rechnungs_datum}".'
+                                        'EHE (block {block_idx}): Date of service "{date_le}" '
+                                        'is after the invoice date "{invoice_date}".'
                                     ).format(
                                         block_idx=block_idx,
-                                        datum_le=service_date,
-                                        rechnungs_datum=invoice_date,
+                                        date_le=service_date,
+                                        invoice_date=invoice_date,
                                     ),
                                     "EHE",
                                     seg_index,
@@ -270,13 +270,13 @@ class EheContentRule(RuleInterface):
                                 "1.3.8.7",
                                 tr(
                                     'INV block {block_idx}: Billing item number "{pos_nr}" '
-                                    'appears {count}x on date "{datum}". Identical items on the '
+                                    'appears {count}x on date "{date_value}". Identical items on the '
                                     "same day should be merged in one EHE (via the quantity)."
                                 ).format(
                                     block_idx=block_idx,
                                     pos_nr=item_nr,
                                     count=count,
-                                    datum=service_date_str,
+                                    date_value=service_date_str,
                                 ),
                                 "EHE",
                                 None,

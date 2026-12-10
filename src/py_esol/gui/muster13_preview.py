@@ -515,19 +515,19 @@ class Muster13PreviewFrame(ttk.Frame):
         net = round(gross - total_copay, 2)
 
         self.lbl_gross.config(
-            text=tr("Gross: {brutto:.2f} €").format(brutto=gross).replace(".", ",")
+            text=tr("Gross: {gross:.2f} €").format(gross=gross).replace(".", ",")
         )
         self.lbl_pct_copay.config(text=f"10%: {pct_copay:.2f} €".replace(".", ","))
         self.lbl_flat_copay.config(
-            text=tr("€10 flat fee: {pausch_zuz:.2f} €")
-            .format(pausch_zuz=flat_copay)
+            text=tr("€10 flat fee: {flat_copay:.2f} €")
+            .format(flat_copay=flat_copay)
             .replace(".", ",")
         )
         self.lbl_total_zuz.config(
             text=tr("Co-payment: {tot_zuz:.2f} €").format(tot_zuz=total_copay).replace(".", ",")
         )
         self.lbl_net.config(
-            text=tr("Insurer share: {netto:.2f} €").format(netto=net).replace(".", ",")
+            text=tr("Insurer share: {net:.2f} €").format(net=net).replace(".", ",")
         )
 
         # Error banner if errors apply to this record
@@ -1649,9 +1649,9 @@ class Muster13PreviewFrame(ttk.Frame):
             messagebox.showinfo(
                 tr("Export successful"),
                 tr(
-                    "The prescription for record no. {belegnr} was exported successfully:\n"
+                    "The prescription for record no. {record_nr} was exported successfully:\n"
                     "{target_path}"
-                ).format(belegnr=record_nr, target_path=target_path),
+                ).format(record_nr=record_nr, target_path=target_path),
             )
             return target_path
         except Exception as err:

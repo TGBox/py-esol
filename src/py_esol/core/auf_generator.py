@@ -53,10 +53,10 @@ def create_order_record(
     if not re.fullmatch(r"[A-Z]{4}[0-9]{4}", short_name):
         raise ValueError(
             tr(
-                "File name '{kurzel}' does not fit the order record: exactly 8 characters "
+                "File name '{abbrev}' does not fit the order record: exactly 8 characters "
                 "of procedure code and transfer number are expected, e.g. ESOL0156. "
                 "Please rename the file accordingly."
-            ).format(kurzel=short_name)
+            ).format(abbrev=short_name)
         )
     clean_timestamp = str(timestamp).replace(":", "").strip()
     if len(clean_timestamp) == 12:
@@ -68,8 +68,8 @@ def create_order_record(
     logical_name_str = str(logical_name).strip()
     if len(logical_name_str) > 11:
         raise ValueError(
-            tr("Logical file name '{logischer_name_str}' is longer than 11 characters.").format(
-                logischer_name_str=logical_name_str
+            tr("Logical file name '{logical_name_str}' is longer than 11 characters.").format(
+                logical_name_str=logical_name_str
             )
         )
     logical_name_str = logical_name_str.ljust(11)
@@ -115,7 +115,7 @@ def create_order_record(
     record = "".join(buf)
     if len(record) != 348:
         raise ValueError(
-            tr("Order record has {n_satz} instead of 348 characters.").format(n_satz=len(record))
+            tr("Order record has {n_record} instead of 348 characters.").format(n_record=len(record))
         )
     return record
 

@@ -23,16 +23,16 @@ def output_text(file_path: str, result: ValidationResult, max_level: int) -> Non
         level_warnings = [e for e in level_findings if e.is_warning()]
 
         if not level_findings:
-            print(tr("Check level {stufe}: OK").format(stufe=level))
+            print(tr("Check level {level}: OK").format(level=level))
         else:
             parts = []
             if level_errors:
-                parts.append(tr("{n_stufe_errors} errors").format(n_stufe_errors=len(level_errors)))
+                parts.append(tr("{n_level_errors} errors").format(n_level_errors=len(level_errors)))
             if level_warnings:
                 parts.append(
-                    tr("{n_stufe_warnings} warnings").format(n_stufe_warnings=len(level_warnings))
+                    tr("{n_level_warnings} warnings").format(n_level_warnings=len(level_warnings))
                 )
-            print(tr("Check level {stufe}: {liste}").format(stufe=level, liste=", ".join(parts)))
+            print(tr("Check level {level}: {listing}").format(level=level, listing=", ".join(parts)))
 
         # Stop reporting if Level 1 or 2 failed
         if result.has_level_errors(level) and level <= 2:

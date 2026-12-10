@@ -310,8 +310,8 @@ def build_table(sources: Path) -> dict[str, Any]:
 
     if not carriers:
         raise ValueError(
-            tr("None of the payer sources found. Expected in {quellen}: {liste}").format(
-                quellen=sources, liste=", ".join(name for name, _ in order)
+            tr("None of the payer sources found. Expected in {sources}: {listing}").format(
+                sources=sources, listing=", ".join(name for name, _ in order)
             )
         )
 
@@ -379,16 +379,16 @@ def main() -> None:
     for name, count in meta["gelesen"].items():
         print(f"  {count:6}  {name}")
     if meta["fehlende_dateien"]:
-        print(tr("  not found: {liste}").format(liste=", ".join(meta["fehlende_dateien"])))
-    print(tr("\n  {anzahl_ik} institution codes in total").format(anzahl_ik=meta["anzahl_ik"]))
+        print(tr("  not found: {listing}").format(listing=", ".join(meta["fehlende_dateien"])))
+    print(tr("\n  {count_ik} institution codes in total").format(count_ik=meta["anzahl_ik"]))
     for carrier_type, count in meta["arten"].items():
         print(f"    {count:6}  {carrier_type}")
     print(
-        tr("    {mit_annahmestelle:6}  of which with data receiving office").format(
-            mit_annahmestelle=meta["mit_annahmestelle"]
+        tr("    {with_receiving_office:6}  of which with data receiving office").format(
+            with_receiving_office=meta["mit_annahmestelle"]
         )
     )
-    print(tr("\nWritten: {ziel}").format(ziel=target_path))
+    print(tr("\nWritten: {target}").format(target=target_path))
 
 
 if __name__ == "__main__":

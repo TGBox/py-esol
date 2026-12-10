@@ -69,8 +69,8 @@ class UnbContentRule(RuleInterface):
                     ValidationError.error(
                         3,
                         "1.3.1.2",
-                        tr('UNB: Sender IK "{absender_ik}" is not a valid 9-digit IK.').format(
-                            absender_ik=sender_ik
+                        tr('UNB: Sender IK "{sender_ik}" is not a valid 9-digit IK.').format(
+                            sender_ik=sender_ik
                         ),
                         "UNB",
                         seg_index,
@@ -81,8 +81,8 @@ class UnbContentRule(RuleInterface):
                     ValidationError.warning(
                         3,
                         "1.3.1.2",
-                        tr('UNB: Sender IK "{absender_ik}" has an invalid check digit.').format(
-                            absender_ik=sender_ik
+                        tr('UNB: Sender IK "{sender_ik}" has an invalid check digit.').format(
+                            sender_ik=sender_ik
                         ),
                         "UNB",
                         seg_index,
@@ -99,8 +99,8 @@ class UnbContentRule(RuleInterface):
                     ValidationError.error(
                         3,
                         "1.3.1.3",
-                        tr('UNB: Recipient IK "{empfaenger_ik}" is not a valid 9-digit IK.').format(
-                            empfaenger_ik=recipient_ik
+                        tr('UNB: Recipient IK "{recipient_ik}" is not a valid 9-digit IK.').format(
+                            recipient_ik=recipient_ik
                         ),
                         "UNB",
                         seg_index,
@@ -112,8 +112,8 @@ class UnbContentRule(RuleInterface):
                         3,
                         "1.3.1.3",
                         tr(
-                            'UNB: Recipient IK "{empfaenger_ik}" has an invalid check digit.'
-                        ).format(empfaenger_ik=recipient_ik),
+                            'UNB: Recipient IK "{recipient_ik}" has an invalid check digit.'
+                        ).format(recipient_ik=recipient_ik),
                         "UNB",
                         seg_index,
                     )
@@ -128,8 +128,8 @@ class UnbContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.1.4",
-                    tr('UNB: Creation date "{datum}" is not a valid date (YYYYMMDD).').format(
-                        datum=creation_date
+                    tr('UNB: Creation date "{date_value}" is not a valid date (YYYYMMDD).').format(
+                        date_value=creation_date
                     ),
                     "UNB",
                     seg_index,
@@ -141,8 +141,8 @@ class UnbContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.1.4",
-                    tr('UNB: Creation time "{uhrzeit}" is not a valid time (HHMM).').format(
-                        uhrzeit=creation_time
+                    tr('UNB: Creation time "{time}" is not a valid time (HHMM).').format(
+                        time=creation_time
                     ),
                     "UNB",
                     seg_index,
@@ -245,9 +245,9 @@ class UnbContentRule(RuleInterface):
                                 3,
                                 "1.3.1.2",
                                 tr(
-                                    'UNB: Sender IK "{unb_absender}" does not match '
-                                    'SLGA.FKT.IK sender "{fkt_absender}".'
-                                ).format(unb_absender=unb_sender, fkt_absender=fkt_sender),
+                                    'UNB: Sender IK "{unb_sender}" does not match '
+                                    'SLGA.FKT.IK sender "{fkt_sender}".'
+                                ).format(unb_sender=unb_sender, fkt_sender=fkt_sender),
                                 "UNB",
                                 seg_index,
                             )

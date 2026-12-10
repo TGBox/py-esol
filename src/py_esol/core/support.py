@@ -156,12 +156,12 @@ def generate_ticket_summary(
         "==================================================",
         tr("Created on:         {now_str}").format(now_str=now_str),
         tr("Source file:        {file_name}").format(file_name=file_name),
-        tr("Number of records:  {total_belege}").format(total_belege=total_records),
-        tr("Gross grand total:  {total_brutto:.2f} €")
-        .format(total_brutto=total_gross)
+        tr("Number of records:  {total_records}").format(total_records=total_records),
+        tr("Gross grand total:  {total_gross:.2f} €")
+        .format(total_gross=total_gross)
         .replace(".", ","),
-        tr("Total co-payment:   {total_zuzahlung:.2f} €")
-        .format(total_zuzahlung=total_copay)
+        tr("Total co-payment:   {total_copayment:.2f} €")
+        .format(total_copayment=total_copay)
         .replace(".", ","),
         tr("Status:             {v2}").format(
             v2="⚠️ FEHLERHAFT" if validation_errors else "✅ GÜLTIG"
@@ -194,8 +194,8 @@ def generate_ticket_summary(
             copay = f"{rec.get('total_zuzahlung', 0.0):.2f} €".replace(".", ",")
             lines.append(
                 tr(
-                    "\n- Record no. {b_nr} | Patient: {name} | Gross: {brutto} | Co-payment: {zuz}"
-                ).format(b_nr=rec_nr, name=name, brutto=gross, zuz=copay)
+                    "\n- Record no. {b_nr} | Patient: {name} | Gross: {gross} | Co-payment: {zuz}"
+                ).format(b_nr=rec_nr, name=name, gross=gross, zuz=copay)
             )
             for line in prescription.prescription_text_lines(rec):
                 lines.append(f"    {line}")
@@ -320,8 +320,8 @@ def generate_html_report(
             f'<td class="num">{gross}</td><td class="num">{copay}</td></tr>'
             f'<tr class="sub"><td></td><td colspan="8">'
             + html.escape(
-                tr("Treatment: {zeitraum} ({tage} treatment days)").format(
-                    zeitraum=period, tage=days
+                tr("Treatment: {period} ({days} treatment days)").format(
+                    period=period, days=days
                 )
             )
             + "</td></tr>"
@@ -581,7 +581,7 @@ def _segment_summary(tag: str, fields: list[Any], msg_type: str = "") -> str:
     if tag == "NAD":
         name = ", ".join(p for p in [g(0), g(1)] if p)
         dob = format_date_german(g(2))
-        return " | ".join(p for p in [name, tr("b. {geb}").format(geb=dob) if dob else ""] if p)
+        return " | ".join(p for p in [name, tr("b. {birth}").format(birth=dob) if dob else ""] if p)
     if tag == "DIA":
         code, text = g(0), g(1)
         summary = f"{code}  —  {text}" if text else code
@@ -672,16 +672,16 @@ def _zhe_node(ids: _IdGen, tag: str, fields: list[Any], raw: str) -> dict[str, A
     summary = " | ".join(
         p
         for p in [
-            tr("Prescription of {verordnungsdatum_text}").format(
-                verordnungsdatum_text=z["verordnungsdatum_text"]
+            tr("Prescription of {prescription_date_text}").format(
+                prescription_date_text=z["verordnungsdatum_text"]
             )
             if z["verordnungsdatum"]
             else "",
             z["arzt_text"] if z["arzt_text"] != "—" else "",
-            tr("Prescription type {verordnungsart}").format(verordnungsart=z["verordnungsart"])
+            tr("Prescription type {prescription_type}").format(prescription_type=z["verordnungsart"])
             if z["verordnungsart"]
             else "",
-            tr("Diagnosis group {diagnosegruppe}").format(diagnosegruppe=z["diagnosegruppe"])
+            tr("Diagnosis group {diagnosis_group}").format(diagnosis_group=z["diagnosegruppe"])
             if z["diagnosegruppe"]
             else "",
         ]
@@ -737,12 +737,12 @@ def _services_node(
     provider = prescription.provider_group(code, tariff_kz)
 
     detail = tr(
-        "{zeitraum_text} | {anzahl_behandlungstage} treatment days "
-        "| {anzahl_positionen} individual items"
+        "{period_text} | {count_treatment_days} treatment days "
+        "| {count_positions} individual items"
     ).format(
-        zeitraum_text=summary["zeitraum_text"],
-        anzahl_behandlungstage=summary["anzahl_behandlungstage"],
-        anzahl_positionen=summary["anzahl_positionen"],
+        period_text=summary["zeitraum_text"],
+        count_treatment_days=summary["anzahl_behandlungstage"],
+        count_positions=summary["anzahl_positionen"],
     )
     if provider["text"]:
         detail += tr(" | Service provider group: {text}").format(text=provider["text"])
@@ -750,8 +750,8 @@ def _services_node(
     root = _node(
         ids,
         "LEISTUNGEN",
-        tr("Services / course of treatment ({n_gruppen} service types)").format(
-            n_gruppen=len(groups)
+        tr("Services / course of treatment ({n_groups} service types)").format(
+            n_groups=len(groups)
         ),
         detail,
         prefix="l",
@@ -766,10 +766,10 @@ def _services_node(
             f"{grp['tag']} {grp['code']} — {plain_text}"
             + (f"  [{legal_basis}]" if legal_basis else ""),
             tr(
-                "{anzahl_termine}× | {zeitraum_text} | unit {v2} | total {v3} | co-payment {v4}"
+                "{count_appointments}× | {period_text} | unit {v2} | total {v3} | co-payment {v4}"
             ).format(
-                anzahl_termine=grp["anzahl_termine"],
-                zeitraum_text=grp["zeitraum_text"],
+                count_appointments=grp["anzahl_termine"],
+                period_text=grp["zeitraum_text"],
                 v2=prescription.format_amount(grp["einzelbetrag"]),
                 v3=prescription.format_amount(grp["betrag_gesamt"]),
                 v4=prescription.format_amount(grp["zuzahlung_gesamt"]),
@@ -844,7 +844,7 @@ def parse_esol_tree_nodes(raw_content: str) -> list[dict[str, Any]]:
             dia_root = _node(
                 ids,
                 "DIA",
-                tr("Diagnoses ({n_diagnosen})").format(n_diagnosen=len(inv_state["diagnosen"])),
+                tr("Diagnoses ({n_diagnoses})").format(n_diagnoses=len(inv_state["diagnosen"])),
                 " ; ".join(d["details"] for d in inv_state["diagnosen"]),
                 prefix="d",
             )
@@ -870,27 +870,27 @@ def parse_esol_tree_nodes(raw_content: str) -> list[dict[str, Any]]:
         if z:
             if z.get("verordnungsdatum"):
                 extra.append(
-                    tr("Prescription of {verordnungsdatum_text}").format(
-                        verordnungsdatum_text=z["verordnungsdatum_text"]
+                    tr("Prescription of {prescription_date_text}").format(
+                        prescription_date_text=z["verordnungsdatum_text"]
                     )
                 )
             if z.get("diagnosegruppe"):
                 extra.append(
-                    tr("Diagnosis group {diagnosegruppe}").format(
-                        diagnosegruppe=z["diagnosegruppe"]
+                    tr("Diagnosis group {diagnosis_group}").format(
+                        diagnosis_group=z["diagnosegruppe"]
                     )
                 )
             if z.get("verordnungsart"):
                 extra.append(
-                    tr("Prescription type {verordnungsart}").format(
-                        verordnungsart=z["verordnungsart"]
+                    tr("Prescription type {prescription_type}").format(
+                        prescription_type=z["verordnungsart"]
                     )
                 )
         if inv_state.get("positions"):
             tr_summary = prescription.treatment_summary(inv_state["positions"])
             extra.append(
-                tr("{anzahl_behandlungstage} treatment days").format(
-                    anzahl_behandlungstage=tr_summary["anzahl_behandlungstage"]
+                tr("{count_treatment_days} treatment days").format(
+                    count_treatment_days=tr_summary["anzahl_behandlungstage"]
                 )
             )
         if extra:
@@ -969,8 +969,8 @@ def parse_esol_tree_nodes(raw_content: str) -> list[dict[str, Any]]:
                 " | ".join(
                     p
                     for p in [
-                        tr("Record no.: {belegnr}").format(belegnr=record_nr) if record_nr else "",
-                        tr("Insurance no.: {versnr}").format(versnr=ins_nr) if ins_nr else "",
+                        tr("Record no.: {record_nr}").format(record_nr=record_nr) if record_nr else "",
+                        tr("Insurance no.: {ins_nr}").format(ins_nr=ins_nr) if ins_nr else "",
                         tr("Status: {status}").format(status=status) if status else "",
                     ]
                     if p

@@ -104,9 +104,9 @@ class UriContentRule(RuleInterface):
                         3,
                         "1.3.6.3",
                         tr(
-                            'URI (block {block_idx}): Collective invoice number "{sammel_nr}" '
+                            'URI (block {block_idx}): Collective invoice number "{batch_nr}" '
                             "exceeds 14 characters."
-                        ).format(block_idx=block_idx, sammel_nr=collective_nr),
+                        ).format(block_idx=block_idx, batch_nr=collective_nr),
                         "URI",
                         seg_index,
                     )
@@ -117,9 +117,9 @@ class UriContentRule(RuleInterface):
                         3,
                         "1.3.6.3",
                         tr(
-                            'URI (block {block_idx}): Collective invoice number "{sammel_nr}" '
+                            'URI (block {block_idx}): Collective invoice number "{batch_nr}" '
                             "has an invalid format."
-                        ).format(block_idx=block_idx, sammel_nr=collective_nr),
+                        ).format(block_idx=block_idx, batch_nr=collective_nr),
                         "URI",
                         seg_index,
                     )
@@ -131,9 +131,9 @@ class UriContentRule(RuleInterface):
                     3,
                     "1.3.6.3",
                     tr(
-                        'URI (block {block_idx}): Single invoice number "{einzel_nr}" '
+                        'URI (block {block_idx}): Single invoice number "{single_nr}" '
                         "exceeds 6 characters."
-                    ).format(block_idx=block_idx, einzel_nr=single_nr),
+                    ).format(block_idx=block_idx, single_nr=single_nr),
                     "URI",
                     seg_index,
                 )
@@ -147,9 +147,9 @@ class UriContentRule(RuleInterface):
                     3,
                     "1.3.6.4",
                     tr(
-                        'URI (block {block_idx}): Invoice date "{datum}" '
+                        'URI (block {block_idx}): Invoice date "{date_value}" '
                         "is not a valid date (YYYYMMDD)."
-                    ).format(block_idx=block_idx, datum=invoice_date),
+                    ).format(block_idx=block_idx, date_value=invoice_date),
                     "URI",
                     seg_index,
                 )
@@ -163,8 +163,8 @@ class UriContentRule(RuleInterface):
                     3,
                     "1.3.6.5",
                     tr(
-                        'URI (block {block_idx}): Record number "{beleg_nr}" exceeds 10 characters.'
-                    ).format(block_idx=block_idx, beleg_nr=record_nr),
+                        'URI (block {block_idx}): Record number "{record_no}" exceeds 10 characters.'
+                    ).format(block_idx=block_idx, record_no=record_nr),
                     "URI",
                     seg_index,
                 )

@@ -110,22 +110,22 @@ def main() -> None:
                 selected_records = [b["belegnr"] for b in report if not b["ausgelassen"]]
                 print(
                     tr(
-                        "Quantity difference {mengendifferenz:g} per appointment "
-                        "for {n_belege} record(s)."
-                    ).format(mengendifferenz=args.quantity_diff, n_belege=len(selected_records))
+                        "Quantity difference {quantity_diff:g} per appointment "
+                        "for {n_records} record(s)."
+                    ).format(quantity_diff=args.quantity_diff, n_records=len(selected_records))
                 )
                 for entry in skipped:
                     print(
                         tr(
-                            "  Record {belegnr}: no time-interval item — not included in the file"
-                        ).format(belegnr=entry["belegnr"])
+                            "  Record {record_nr}: no time-interval item — not included in the file"
+                        ).format(record_nr=entry["belegnr"])
                     )
                 for entry in report:
                     if entry["freitext"] and not entry["ausgelassen"]:
                         print(
                             tr(
-                                "  Record {belegnr}: contains TXT/MWS — please check manually"
-                            ).format(belegnr=entry["belegnr"])
+                                "  Record {record_nr}: contains TXT/MWS — please check manually"
+                            ).format(record_nr=entry["belegnr"])
                         )
                 print()
                 if not selected_records:
@@ -135,10 +135,10 @@ def main() -> None:
                 if unchanged:
                     print(
                         tr(
-                            "WARNING: {n_unveraendert} record(s) are taken over "
+                            "WARNING: {n_unchanged} record(s) are taken over "
                             "unchanged and thus claim already billed items again "
                             "(Annex 1, 7.4.1). Use --quantity-diff for missing quantities."
-                        ).format(n_unveraendert=len(unchanged))
+                        ).format(n_unchanged=len(unchanged))
                     )
                     print()
 
@@ -151,13 +151,13 @@ def main() -> None:
             if excluded:
                 print(
                     tr(
-                        "{n_ausgeschlossen} record(s) not claimable and therefore not in the file:"
-                    ).format(n_ausgeschlossen=len(excluded))
+                        "{n_excluded} record(s) not claimable and therefore not in the file:"
+                    ).format(n_excluded=len(excluded))
                 )
                 for entry in excluded:
                     print(
-                        tr("  Record {belegnr}: {grund}").format(
-                            belegnr=entry["belegnr"], grund=entry["grund"]
+                        tr("  Record {record_nr}: {reason}").format(
+                            record_nr=entry["belegnr"], reason=entry["grund"]
                         )
                     )
                 print()

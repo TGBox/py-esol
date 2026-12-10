@@ -31,8 +31,8 @@ class SingleInvoiceKindRule(RuleInterface):
                 context.create_validation_error(
                     1,
                     "1.1.11",
-                    tr("Mixed invoice types in one file are not allowed: {rechnungsarten}").format(
-                        rechnungsarten=invoice_kinds
+                    tr("Mixed invoice types in one file are not allowed: {invoice_kinds}").format(
+                        invoice_kinds=invoice_kinds
                     ),
                     "REC",
                 )

@@ -117,8 +117,8 @@ class Anonymizer:
         unknown = set(groups or ()) - set(FIELD_GROUPS)
         if unknown:
             raise ValueError(
-                tr("Unknown field group(s): {liste}. Permitted: {liste2}").format(
-                    liste=", ".join(sorted(unknown)), liste2=", ".join(sorted(FIELD_GROUPS))
+                tr("Unknown field group(s): {listing}. Permitted: {listing2}").format(
+                    listing=", ".join(sorted(unknown)), listing2=", ".join(sorted(FIELD_GROUPS))
                 )
             )
         self.groups: set[str] = set(groups) if groups is not None else default_groups()
@@ -502,8 +502,8 @@ class Anonymizer:
             lines.append(f"  {FIELD_GROUPS[name]['label']}: {FIELD_GROUPS[name]['felder']}")
         for category, table in sorted(self._mapping.items()):
             lines.append(
-                tr("  {n_tabelle}× {kategorie} replaced").format(
-                    n_tabelle=len(table), kategorie=category
+                tr("  {n_table}× {category} replaced").format(
+                    n_table=len(table), category=category
                 )
             )
         if "versicherter" in self.groups:
@@ -565,7 +565,7 @@ def esol_header_lines(anonymizer: Anonymizer, source_file: str = "") -> str:
         "=" * 48,
     ]
     if source_file:
-        lines.append(tr("Source file: {quelldatei}").format(quelldatei=source_file))
+        lines.append(tr("Source file: {source_file}").format(source_file=source_file))
     lines.append(
         tr("Generated on: {v2}").format(v2=datetime.datetime.now().strftime("%d.%m.%Y %H:%M"))
     )

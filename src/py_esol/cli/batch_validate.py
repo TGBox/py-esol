@@ -70,7 +70,7 @@ def main() -> None:
         tr("ESOL batch validation report"),
         tr("Created: {v2}").format(v2=datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
         tr("Directory: {dir_path}").format(dir_path=dir_path),
-        tr("Check level: {stufe}").format(stufe=args.level),
+        tr("Check level: {level}").format(level=args.level),
         "=" * 70,
         "",
     ]
