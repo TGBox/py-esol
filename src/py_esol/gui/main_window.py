@@ -17,9 +17,11 @@ from py_esol.core.order_record import find_order_file
 from py_esol.core.support import generate_html_report, generate_ticket_summary
 from py_esol.gui.anonymization_dialog import ask_anonymization
 from py_esol.gui.cover_sheet_dialog import CoverSheetDialog
+from py_esol.gui.help_dialog import HelpDialog
 from py_esol.gui.muster13_preview import Muster13PreviewFrame
 from py_esol.gui.recipe_tree import RecipeTreeFrame
 from py_esol.gui.record_dashboard import RecordDashboardFrame
+from py_esol.gui.tutorial_dialog import TutorialDialog, should_show_first_run_tutorial
 from py_esol.i18n import tr
 
 
@@ -55,13 +57,20 @@ class EsolValidatorGUI(tk.Tk):
 
         self.is_fullscreen: bool = False
         self._saved_geometry: str = "1100x820"
+        self._startup_lang: str = i18n.get_language()
+        self._tutorial_dialog: TutorialDialog | None = None
+        self._help_dialog: HelpDialog | None = None
 
-        # Keyboard shortcuts for fullscreen mode (User rule: fullscreen as well as windowed mode)
+        # Keyboard shortcuts for fullscreen mode and help
+        self.bind("<F1>", lambda _e: self._open_help())
         self.bind("<F11>", lambda e: self._toggle_fullscreen())
         self.bind("<Escape>", lambda e: self._exit_fullscreen())
 
         self._setup_ui()
         self._apply_theme()
+
+        if should_show_first_run_tutorial():
+            self.after(250, self._maybe_show_first_run_tutorial)
 
     def _setup_ui(self) -> None:
         # Top frame: file selection & settings
@@ -109,6 +118,12 @@ class EsolValidatorGUI(tk.Tk):
 
         view_btn_box = ttk.Frame(top_frame)
         view_btn_box.grid(row=2, column=3, columnspan=2, sticky="e", padx=2, pady=5)
+
+        self.btn_tutorial = ttk.Button(view_btn_box, text=tr("▶ Tour"), command=self._open_tutorial)
+        self.btn_tutorial.pack(side="left", padx=2)
+
+        self.btn_help = ttk.Button(view_btn_box, text=tr("? Help (F1)"), command=self._open_help)
+        self.btn_help.pack(side="left", padx=2)
 
         self.btn_fullscreen = ttk.Button(
             view_btn_box, text=tr("⛶ Full screen (F11)"), command=self._toggle_fullscreen
@@ -281,6 +296,46 @@ class EsolValidatorGUI(tk.Tk):
     def _restart_app(self) -> None:
         subprocess.Popen(build_gui_argv(), close_fds=True)
         self.destroy()
+
+    def _maybe_show_first_run_tutorial(self) -> None:
+        if should_show_first_run_tutorial():
+            self._open_tutorial()
+
+    def _open_tutorial(self) -> None:
+        if self._tutorial_dialog is not None and self._tutorial_dialog.winfo_exists():
+            self._tutorial_dialog.lift()
+            self._tutorial_dialog.focus_set()
+            return
+        self._tutorial_dialog = TutorialDialog(
+            self,
+            on_open_help=self._open_help,
+            on_language_changed=self._on_dialog_language_changed,
+        )
+
+    def _open_help(self, topic_id: str | None = None) -> None:
+        if self._help_dialog is not None and self._help_dialog.winfo_exists():
+            if topic_id is not None:
+                self._help_dialog.select_topic(topic_id)
+            self._help_dialog.lift()
+            self._help_dialog.focus_set()
+            return
+        self._help_dialog = HelpDialog(
+            self,
+            on_open_tutorial=self._open_tutorial,
+            on_language_changed=self._on_dialog_language_changed,
+            initial_topic_id=topic_id,
+        )
+
+    def _on_dialog_language_changed(self) -> None:
+        current = i18n.get_language()
+        other_lang = "en" if current == "de" else "de"
+        self.btn_lang.config(text=f"🌐 {i18n.LANGUAGE_NAMES[other_lang]}")
+        if current != self._startup_lang and messagebox.askyesno(
+            "Sprache / Language",
+            "Die Sprache wird nach einem Neustart im Hauptfenster aktiv. Jetzt neu starten?\n\n"
+            "The new language takes effect in the main window after a restart. Restart now?",
+        ):
+            self._restart_app()
 
     def _toggle_theme(self) -> None:
         current = theme_manager.get_current_theme()

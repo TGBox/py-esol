@@ -23,6 +23,7 @@ If you are unfamiliar with German healthcare billing terms (`ESOL`, `AUF`, `VKZ`
   - Merges identical `EHE` positions on the same treatment date (`merge-ehe`) and converts UTF-8 drafts into ISO-8859-1 (`convert`).
 - **Desktop GUI & Visual Prescription Workbench**:
   - Tkinter desktop app supporting **Windowed** and **Fullscreen** modes (`F11` to toggle, `Escape` to exit).
+  - Interactive **First-Run Quick Tour** (automatically shown on first startup and reopenable via **Tour**) plus a searchable **Help & Reference** manual (`F1`) in both English and German.
   - Visualizes **Muster 13** prescription sheets (front & back rendered on form templates with error highlights), an interactive recipe/segment tree, record KPI dashboard, and PDF **Begleitzettel** cover sheet generation (`reportlab`).
   - **English and German UI (`en` / `de`)**: German by default (the tool's end users are German billing support staff); switch on the fly in the GUI (`EN` / `DE`, remembered in `~/.pyesol_config.json`) or via `--lang en|de` / `PYESOL_LANG`.
 - **Privacy-Safe Anonymization**:

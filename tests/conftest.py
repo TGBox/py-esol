@@ -88,10 +88,11 @@ def pytest_configure(config):
 
 @pytest.fixture(autouse=True)
 def default_test_language(monkeypatch):
-    """Ensure deterministic English output during tests (the app default is German)."""
+    """Ensure deterministic English output and suppress first-run tutorial in tests."""
     from py_esol import i18n
 
     monkeypatch.setenv("PYESOL_LANG", "en")
+    monkeypatch.setenv("PYESOL_SKIP_TUTORIAL", "1")
     old = i18n._language
     i18n._language = None
     yield

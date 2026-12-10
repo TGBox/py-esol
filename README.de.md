@@ -21,6 +21,7 @@
   - Zusammenführen identischer `EHE`-Positionen pro Tag (`merge-ehe`) und Umwandlung von UTF-8 nach ISO-8859-1 (`convert`).
 - **Grafische Oberfläche (Tkinter)**:
   - Unterstützt **Fenstermodus** und **Vollbildmodus** (`F11` umschalten, `Escape` beenden).
+  - Interaktive **Kurzeinführung (Tutorial)** beim ersten Start (jederzeit über **Tour** erneut aufrufbar) sowie ein durchsuchbares **Hilfe- & Referenzmenü (`F1`)** auf Deutsch und Englisch.
   - Visuelles **Muster-13-Verordnungsblatt** (Vorder- und Rückseite mit Fehlermarkierungen), Verordnungsbaum, Beleg-KPI-Dashboard, **Begleitzettel**-PDF-Erzeugung (`reportlab`) und eingebaute Sprachumschaltung (**DE / EN**).
 - **Datenschutzgerechte Anonymisierung**:
   - Pseudonymisierung von Versicherten-, Arzt-, Praxis-, Diagnose- und Belegdaten in Ticket-Kurzberichten, HTML-Prüfberichten und kopierten ESOL-Dateien.
