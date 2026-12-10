@@ -1,0 +1,16 @@
+# Normalize line endings in the repository (LF) and let Git convert on checkout.
+* text=auto
+
+# ESOL payloads must use CRLF segment line breaks on every OS (macOS/Linux too),
+# otherwise the fixtures and examples differ from real billing files.
+*.esol text eol=crlf
+tests/fixtures/valid_esol_smoke text eol=crlf
+
+# Windows batch scripts need CRLF.
+*.cmd text eol=crlf
+
+# Binary assets.
+*.jpg binary
+*.png binary
+*.pdf binary
+*.ico binary
