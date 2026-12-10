@@ -325,7 +325,7 @@ def build_table(quellen: Path) -> dict[str, Any]:
             "Eigene Korrekturen gehören nach data/codelisten.json unter 'kostentraeger';",
             "die haben Vorrang.",
             "",
-            "Erzeugt mit: python tools/import_kostentraeger.py",
+            "Erzeugt mit: python -m py_esol.tools.import_payers",
             "",
             "Telefon- und Faxnummern werden bewusst nicht übernommen: sie veralten",
             "schnell, und eine falsch weitergegebene Nummer ist schlimmer als keine.",

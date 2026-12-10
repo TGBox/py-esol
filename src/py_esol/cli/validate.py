@@ -6,6 +6,7 @@ import json
 import sys
 from pathlib import Path
 
+from py_esol.cli.legacy import translate_legacy_args
 from py_esol.core.result import ValidationResult
 from py_esol.core.validator import EsolValidator
 from py_esol.i18n import add_lang_argument, tr
@@ -71,6 +72,8 @@ def output_json(file_path: str, result: ValidationResult, max_level: int) -> Non
     errors = [
         {
             "level": finding.level,
+            # Deprecated alias of "level" kept for consumers of the v1.1.0 JSON format.
+            "stufe": finding.level,
             "code": finding.code,
             "severity": finding.severity,
             "segment": finding.segment,
@@ -80,10 +83,12 @@ def output_json(file_path: str, result: ValidationResult, max_level: int) -> Non
         for finding in result.get_all()
     ]
 
-    summary = {
-        f"level{level}": "fail" if result.has_level_errors(level) else "pass"
-        for level in range(1, max_level + 1)
-    }
+    summary: dict[str, str] = {}
+    for level in range(1, max_level + 1):
+        status = "fail" if result.has_level_errors(level) else "pass"
+        summary[f"level{level}"] = status
+        # Deprecated alias of "levelN" kept for consumers of the v1.1.0 JSON format.
+        summary[f"stufe{level}"] = status
 
     output_data = {
         "file": file_path,
@@ -139,7 +144,7 @@ def main() -> None:
         help=tr("Only output the error count and exit code."),
     )
 
-    args = parser.parse_args()
+    args = parser.parse_args(translate_legacy_args(sys.argv[1:]))
 
     if not args.file:
         parser.print_help()

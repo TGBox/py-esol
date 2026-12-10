@@ -5,6 +5,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from py_esol.cli.legacy import translate_legacy_args
 from py_esol.core.encoding_converter import collect_files, convert_file
 from py_esol.i18n import add_lang_argument, tr
 
@@ -50,7 +51,7 @@ def main() -> None:
         help=tr("Source encoding (default: utf-8)"),
     )
 
-    args = parser.parse_args()
+    args = parser.parse_args(translate_legacy_args(sys.argv[1:]))
 
     input_paths: list[Path] = []
 

@@ -25,16 +25,16 @@ a = Analysis(
         ('data/codelisten.json', 'data'),
         # German translation catalog (inverted i18n: English is built into code).
         ('locale/de.json', 'locale'),
-        # Item descriptions from GKV-Heilmittelpreisstammdatei (tools/import_hmp.py)
+        # Item descriptions from GKV-Heilmittelpreisstammdatei (python -m py_esol.tools.import_hmp)
         ('data/heilmittelpreise.json', 'data'),
         # Item descriptions from Heilmittelkatalog, BG/UV, and Gebührenverzeichnis
-        # für Heilpraktiker (tools/import_heilmittelkatalog.py)
+        # für Heilpraktiker (python -m py_esol.tools.import_remedy_catalog)
         ('data/heilmittelkatalog.json', 'data'),
         # Payer IK directory: insurer name, address, data acceptance point
-        # (tools/import_payers.py)
+        # (python -m py_esol.tools.import_payers)
         ('data/kostentraeger.json', 'data'),
         # Diagnosis groups and ICD prescription needs from KBV master data
-        # (tools/import_kbv_master_data.py)
+        # (python -m py_esol.tools.import_kbv_master_data)
         ('data/diagnosegruppen.json', 'data'),
         ('data/verordnungsbedarf.json', 'data'),
         # 15-minute time-interval service codes read by VKZ 02 quantity-diff mode

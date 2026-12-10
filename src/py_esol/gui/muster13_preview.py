@@ -361,7 +361,9 @@ class Muster13PreviewFrame(ttk.Frame):
         if code_lists.hmp_source_path():
             parts.append(code_lists.hmp_description())
         else:
-            parts.append(tr("No remedy price descriptions (run tools/import_hmp.py)"))
+            parts.append(
+                tr("No remedy price descriptions (run python -m py_esol.tools.import_hmp)")
+            )
 
         self.lbl_codelisten.config(text="   ·   ".join(parts))
 

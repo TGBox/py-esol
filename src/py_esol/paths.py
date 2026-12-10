@@ -7,6 +7,8 @@ from pathlib import Path
 
 # src/py_esol/paths.py -> parents[2] is the repository root
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+# Installed package directory; holds data/, locale/, assets/ in a wheel install.
+PACKAGE_DIR = Path(__file__).resolve().parent
 
 
 def get_resource_dirs(subdir: str) -> list[Path]:
@@ -15,7 +17,9 @@ def get_resource_dirs(subdir: str) -> list[Path]:
     Precedence:
       1. Next to the frozen executable (allows drop-in updates without rebuild).
       2. Inside the PyInstaller temporary bundle directory (``sys._MEIPASS``).
-      3. In the repository root (development / editable install).
+      3. Inside the installed package (regular wheel install, see
+         ``[tool.hatch.build.targets.wheel.force-include]`` in pyproject.toml).
+      4. In the repository root (development / editable install).
     """
     dirs: list[Path] = []
     if getattr(sys, "frozen", False):
@@ -23,6 +27,9 @@ def get_resource_dirs(subdir: str) -> list[Path]:
     meipass = getattr(sys, "_MEIPASS", None)
     if meipass:
         dirs.append(Path(meipass) / subdir)
+    package_dir = PACKAGE_DIR / subdir
+    if package_dir.is_dir():
+        dirs.append(package_dir)
     dirs.append(PROJECT_ROOT / subdir)
     return dirs
 

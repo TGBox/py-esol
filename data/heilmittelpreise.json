@@ -4,7 +4,7 @@
     "NICHT von Hand bearbeiten — beim nächsten Import wird die Datei überschrieben.",
     "Eigene Bezeichnungen gehören nach data/codelisten.json; die haben Vorrang.",
     "",
-    "Erzeugt mit: python tools/import_hmp.py <HMP-XML>",
+    "Erzeugt mit: python -m py_esol.tools.import_hmp <HMP-XML>",
     "",
     "Höchstpreise sind bewusst NICHT enthalten: die Quelle ist laut ihrem",
     "Haftungsausschluss nicht zu Abrechnungszwecken bestimmt.",

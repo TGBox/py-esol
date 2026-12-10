@@ -88,7 +88,7 @@ def pytest_configure(config):
 
 @pytest.fixture(autouse=True)
 def default_test_language(monkeypatch):
-    """Ensure deterministic English output during tests regardless of OS locale."""
+    """Ensure deterministic English output during tests (the app default is German)."""
     from py_esol import i18n
 
     monkeypatch.setenv("PYESOL_LANG", "en")

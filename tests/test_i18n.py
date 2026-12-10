@@ -1,4 +1,4 @@
-"""Tests for language switching (i18n.py), OS locale detection, and locale/de.json completeness."""
+"""Tests for language switching (i18n.py), the German default, and locale/de.json completeness."""
 
 import json
 import os
@@ -31,25 +31,14 @@ def language_env(monkeypatch, tmp_path):
     i18n._language = old
 
 
-def test_default_follows_os_locale(language_env, monkeypatch):
-    monkeypatch.setattr(i18n, "_detect_system_language", lambda: "en")
-    assert i18n.get_language() == "en"
-    assert i18n.tr("Cancel") == "Cancel"
-
-    i18n._language = None
-    monkeypatch.setattr(i18n, "_detect_system_language", lambda: "de")
+def test_default_is_german_when_nothing_configured(language_env):
     assert i18n.get_language() == "de"
     assert i18n.tr("Cancel") == "Abbrechen"
 
 
-def test_detect_system_language_env_vars(language_env, monkeypatch):
-    for var in ("LC_ALL", "LC_MESSAGES", "LANG"):
-        monkeypatch.delenv(var, raising=False)
-    monkeypatch.setenv("LANG", "de_DE.UTF-8")
-    assert i18n._detect_system_language() == "de"
-
-    monkeypatch.setenv("LC_ALL", "en_US.UTF-8")
-    assert i18n._detect_system_language() == "en"
+def test_source_language_returns_text_unchanged(language_env):
+    i18n.set_language("en", persist=False)
+    assert i18n.tr("Cancel") == "Cancel"
 
 
 def test_german_lookup_from_catalog(language_env):
@@ -75,8 +64,7 @@ def test_set_language_persists_and_preserves_other_settings(language_env):
     assert i18n.get_language() == "de"
 
 
-def test_precedence_argv_over_env_over_config_over_os(language_env, monkeypatch):
-    monkeypatch.setattr(i18n, "_detect_system_language", lambda: "en")
+def test_precedence_argv_over_env_over_config(language_env, monkeypatch):
     i18n.CONFIG_FILE.write_text(json.dumps({"language": "de"}), encoding="utf-8")
     monkeypatch.setenv("PYESOL_LANG", "en")
     assert i18n.get_language() == "en"
@@ -85,10 +73,14 @@ def test_precedence_argv_over_env_over_config_over_os(language_env, monkeypatch)
     assert i18n.get_language() == "de"
 
 
-def test_unknown_language_falls_back_to_os_locale(language_env, monkeypatch):
-    monkeypatch.setattr(i18n, "_detect_system_language", lambda: "en")
-    monkeypatch.setenv("PYESOL_LANG", "fr")
+def test_config_file_language_is_used(language_env):
+    i18n.CONFIG_FILE.write_text(json.dumps({"language": "en"}), encoding="utf-8")
     assert i18n.get_language() == "en"
+
+
+def test_unknown_language_falls_back_to_german(language_env, monkeypatch):
+    monkeypatch.setenv("PYESOL_LANG", "fr")
+    assert i18n.get_language() == "de"
 
 
 def test_all_code_strings_translated_and_no_orphans():

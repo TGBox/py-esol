@@ -44,7 +44,7 @@ def fresh_sources():
 )
 def test_data_file_is_valid_json(name):
     path = DATA / name
-    assert path.is_file(), f"{name} missing — run the matching importer in tools/"
+    assert path.is_file(), f"{name} missing — run the matching importer in py_esol.tools"
     data = json.loads(path.read_text(encoding="utf-8"))
     assert isinstance(data, dict) and data
 

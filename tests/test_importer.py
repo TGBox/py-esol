@@ -1,5 +1,5 @@
 """
-Tests for the importers in tools/.
+Tests for the importers in src/py_esol/tools/.
 
 Uses tiny hand-crafted source files: the tests pin down the conversion rules,
 not the contents of the real master data (that is covered by
