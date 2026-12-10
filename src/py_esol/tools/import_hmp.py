@@ -89,20 +89,19 @@ def parse_hmp(xml_pfad: Path) -> Dict[str, Any]:
     try:
         baum = ET.parse(xml_pfad)
     except ET.ParseError as e:
-        raise ValueError(tr("{name} ist keine gültige XML-Datei: {e}").format(name=xml_pfad.name, e=e)) from e
+        raise ValueError(tr("{name} is not a valid XML file: {e}").format(name=xml_pfad.name, e=e)) from e
 
     root = baum.getroot()
     if root.tag != "HMPRoot":
         raise ValueError(
             tr(
-                "Unerwartetes Wurzelelement <{tag}> — erwartet <HMPRoot>. Ist das "
-                "wirklich die Heilmittelpreisstammdatei des GKV-Spitzenverbands?"
+                "Unexpected root element <{tag}> — expected <HMPRoot>. Is this really the remedy price master file of the GKV-Spitzenverband?"
             ).format(tag=root.tag)
         )
 
     eintraege = root.findall("HMP")
     if not eintraege:
-        raise ValueError(tr("Die Datei enthält keine <HMP>-Einträge."))
+        raise ValueError(tr("The file contains no <HMP> entries."))
 
     positionen: Dict[str, Dict[str, str]] = {}
     bereiche: Counter = Counter()
@@ -236,31 +235,30 @@ def main() -> None:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     parser = argparse.ArgumentParser(
-        description=tr("Erzeugt data/heilmittelpreise.json aus der GKV-Heilmittelpreisstammdatei (XML)."),
+        description=tr("Generates data/heilmittelpreise.json from the GKV remedy price master file (XML)."),
     )
     add_lang_argument(parser)
     parser.add_argument("xml", nargs="+",
                         help=tr(
-                            "Pfad(e) zur HMP-XML des GKV-Spitzenverbands; bei gleichem Code gewinnt "
-                            "die zuerst genannte Datei"
+                            "Path(s) to the HMP XML of the GKV-Spitzenverband; for identical codes the file named first wins"
                         ))
     parser.add_argument(
         "--out", "-o", default=str(STANDARD_ZIEL),
-        help=tr("Zieldatei (Standard: {v2})").format(v2=STANDARD_ZIEL.relative_to(_project_root)),
+        help=tr("Target file (default: {v2})").format(v2=STANDARD_ZIEL.relative_to(_project_root)),
     )
     args = parser.parse_args()
 
     xml_pfade = [Path(p) for p in args.xml]
     for pfad in xml_pfade:
         if not pfad.is_file():
-            print(tr("Fehler: Datei nicht gefunden: {pfad}").format(pfad=pfad), file=sys.stderr)
+            print(tr("Error: File not found: {pfad}").format(pfad=pfad), file=sys.stderr)
             sys.exit(2)
     xml_pfad = xml_pfade[0]
 
     try:
         daten = parse_mehrere(xml_pfade)
     except ValueError as e:
-        print(tr("Fehler: {e}").format(e=e), file=sys.stderr)
+        print(tr("Error: {e}").format(e=e), file=sys.stderr)
         sys.exit(1)
 
     ziel = Path(args.out)
@@ -270,22 +268,21 @@ def main() -> None:
     )
 
     quelle = daten["_quelle"]
-    print(tr("Heilmittelpreisstammdatei eingelesen:"))
+    print(tr("Remedy price master file read:"))
     for q in quelle["dateien"]:
         print(tr(
-            "  {anzahl_positionen:5}  {datei}  (HMP {hmp_version} / Schema "
-            "{schema_version})"
+            "  {anzahl_positionen:5}  {datei}  (HMP {hmp_version} / schema {schema_version})"
         ).format(anzahl_positionen=q['anzahl_positionen'], datei=q['datei'], hmp_version=q['hmp_version'], schema_version=q['schema_version']))
-    print(tr("\n  {anzahl_positionen} Positionsnummern nach Zusammenführung").format(anzahl_positionen=quelle['anzahl_positionen']))
+    print(tr("\n  {anzahl_positionen} item numbers after merging").format(anzahl_positionen=quelle['anzahl_positionen']))
     for bereich, anzahl in quelle["heilmittelbereiche"].items():
         print(f"    {anzahl:4}  {bereich}")
-    print(tr("  Gültigkeitsstände: {liste}").format(liste=', '.join(quelle['gueltigkeitsstaende'])))
+    print(tr("  Validity dates: {liste}").format(liste=', '.join(quelle['gueltigkeitsstaende'])))
     if daten["_uebersprungen"]:
-        print(tr("  {_uebersprungen} Einträge ohne Code oder Bezeichnung übersprungen").format(_uebersprungen=daten['_uebersprungen']))
+        print(tr("  {_uebersprungen} entries without code or description skipped").format(_uebersprungen=daten['_uebersprungen']))
     if daten["_doppelte_codes"]:
-        print(tr("  Achtung: doppelte Codes: {liste}").format(liste=', '.join(daten['_doppelte_codes'])))
-    print(tr("\nGeschrieben: {ziel}").format(ziel=ziel))
-    print(tr("Im Programm über 'Codelisten neu laden' im Verordnungsblatt aktivieren."))
+        print(tr("  Attention: duplicate codes: {liste}").format(liste=', '.join(daten['_doppelte_codes'])))
+    print(tr("\nWritten: {ziel}").format(ziel=ziel))
+    print(tr("Activate in the program via 'Reload code lists' in the prescription form."))
 
 
 if __name__ == "__main__":

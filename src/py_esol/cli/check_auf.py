@@ -35,24 +35,24 @@ def main() -> None:
             stream.reconfigure(encoding="utf-8", errors="replace")
 
     parser = argparse.ArgumentParser(
-        description=tr("Auftragssatz (.auf) prüfen und Versandweg anzeigen")
+        description=tr("Check order record (.auf) and show delivery route")
     )
     add_lang_argument(parser)
     parser.add_argument("dateien", nargs="+",
-                        help=tr("Nutzdatendatei oder .auf-Datei"))
+                        help=tr("Payload file or .auf file"))
     args = parser.parse_args()
 
     fehler = False
     for name in args.dateien:
         pfad = Path(name)
         if not pfad.is_file():
-            print(tr("FEHLER  Datei nicht gefunden: {pfad}").format(pfad=pfad), file=sys.stderr)
+            print(tr("ERROR   File not found: {pfad}").format(pfad=pfad), file=sys.stderr)
             fehler = True
             continue
         try:
             bericht = auftragssatz.pruefe(pfad)
         except Exception as exc:  # eine defekte Datei darf den Lauf nicht abbrechen
-            print(tr("FEHLER  {name}: Auftragssatz nicht prüfbar: {exc}").format(name=pfad.name, exc=exc))
+            print(tr("ERROR   {name}: order record cannot be checked: {exc}").format(name=pfad.name, exc=exc))
             fehler = True
             continue
         print(auftragssatz.bericht_text(bericht))

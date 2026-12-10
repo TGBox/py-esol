@@ -1,46 +1,43 @@
+"""Internationalization (i18n) for py-esol (English / German).
+
+English strings in source code act as translation keys: ``tr("Cancel")``
+returns the English string untouched in English mode and looks up the German
+translation in ``locale/de.json`` in German mode. If an entry is missing, the
+English source string is returned as a safe fallback.
+
+Strings with format placeholders must be translated first and formatted
+afterwards::
+
+    tr("{n} file(s) validated").format(n=count)
+
+Active language precedence (first match wins):
+
+1. ``--lang en|de`` on the command line (CLI tools)
+2. Environment variable ``PYESOL_LANG`` (``en`` / ``de``)
+3. ``"language"`` in ``~/.pyesol_config.json`` (set via the GUI language button)
+4. OS system locale (German OS -> ``de``, otherwise ``en``)
+
+Translation catalogs are looked up next to the frozen executable
+(``locale/de.json``) first, then inside the bundle, then in the repository root,
+so translations can be updated without rebuilding the executable.
 """
-Sprachumschaltung für py-esol (Deutsch / Englisch).
 
-Der deutsche Text im Code ist zugleich der Schlüssel: ``tr("Datei öffnen")``
-liefert im deutschen Modus den Text unverändert, im englischen Modus den
-Eintrag aus ``locale/en.json``. Fehlt ein Eintrag, erscheint der deutsche
-Text — die Oberfläche bleibt also immer bedienbar.
-
-Texte mit Platzhaltern werden erst übersetzt und dann formatiert::
-
-    tr("{n} Datei(en) geprüft").format(n=anzahl)
-
-Welche Sprache gilt (erste Fundstelle gewinnt):
-
-1. ``--lang de|en`` auf der Kommandozeile (CLI-Werkzeuge)
-2. Umgebungsvariable ``PYESOL_LANG`` (``de`` / ``en``)
-3. ``"language"`` in ``~/.pyesol_config.json`` (in der GUI per
-   Sprach-Button gesetzt; gilt auch für die CLI-Werkzeuge)
-4. Deutsch
-
-``--lang`` wird schon beim ersten Aufruf von :func:`tr` ausgewertet, also auch
-für Texte, die beim Import entstehen. Die Werkzeuge melden die Option zusätzlich
-bei ``argparse`` an (:func:`add_lang_argument`), damit sie in ``--help``
-erscheint und nicht als unbekannt abgelehnt wird.
-
-Die Kataloge werden wie die Nachschlagetabellen in ``data/`` zuerst neben der
-EXE (``locale/en.json``) gesucht und erst danach im Bundle — Übersetzungen
-lassen sich so ohne Neu-Build korrigieren.
-"""
+from __future__ import annotations
 
 import json
+import locale
 import os
 import re
 import sys
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
-SUPPORTED_LANGUAGES = ("de", "en")
-DEFAULT_LANGUAGE = "de"
-LANGUAGE_NAMES = {"de": "Deutsch", "en": "English"}
+SUPPORTED_LANGUAGES = ("en", "de")
+DEFAULT_LANGUAGE = "en"
+LANGUAGE_NAMES = {"en": "English", "de": "Deutsch"}
 
-# Gleiche Datei wie theme_manager.CONFIG_FILE — hier bewusst ohne Import,
-# damit Validator und CLI-Werkzeuge nicht von tkinter abhängen.
+# Same path as theme.CONFIG_FILE — kept independent here so the validator and
+# CLI tools do not pull in tkinter.
 CONFIG_FILE = Path.home() / ".pyesol_config.json"
 
 _language: Optional[str] = None
@@ -55,17 +52,49 @@ def _normalize(lang: Optional[str]) -> Optional[str]:
     return lang if lang in SUPPORTED_LANGUAGES else None
 
 
-def _read_config() -> dict:
+def _detect_system_language() -> str:
+    """Detect the OS/environment UI language, returning ``'de'`` or ``'en'``."""
+    for var in ("LC_ALL", "LC_MESSAGES", "LANG"):
+        val = os.environ.get(var, "").strip().lower()
+        if val.startswith("de"):
+            return "de"
+        if val and not val.startswith(("c.", "posix", "c")):
+            if val[:2] in SUPPORTED_LANGUAGES:
+                return val[:2]
+
+    try:
+        loc, _ = locale.getlocale()
+        if loc and (loc.lower().startswith("de") or "german" in loc.lower()):
+            return "de"
+    except Exception:
+        pass
+
+    if sys.platform == "win32":
+        try:
+            import ctypes
+
+            lang_id = ctypes.windll.kernel32.GetUserDefaultUILanguage()
+            # Primary language ID 0x07 is LANG_GERMAN
+            if (lang_id & 0x3FF) == 0x07:
+                return "de"
+        except Exception:
+            pass
+
+    return DEFAULT_LANGUAGE
+
+
+def _read_config() -> dict[str, Any]:
     try:
         if CONFIG_FILE.is_file():
-            return json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+            data = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+            return data if isinstance(data, dict) else {}
     except Exception:
         pass
     return {}
 
 
 def _lang_from_argv() -> Optional[str]:
-    """``--lang xx`` / ``--lang=xx`` in sys.argv (nur lesen, nicht entfernen)."""
+    """Read ``--lang xx`` / ``--lang=xx`` from ``sys.argv`` without mutating it."""
     argv = sys.argv[1:]
     for i, arg in enumerate(argv):
         if arg == "--lang" and i + 1 < len(argv):
@@ -76,20 +105,20 @@ def _lang_from_argv() -> Optional[str]:
 
 
 def get_language() -> str:
-    """Aktive Sprache ('de' oder 'en')."""
+    """Return the active UI/CLI language (``'en'`` or ``'de'``)."""
     global _language
     if _language is None:
         _language = (
             _lang_from_argv()
             or _normalize(os.environ.get("PYESOL_LANG"))
             or _normalize(_read_config().get("language"))
-            or DEFAULT_LANGUAGE
+            or _detect_system_language()
         )
     return _language
 
 
 def set_language(lang: str, persist: bool = True) -> str:
-    """Sprache für diesen Prozess setzen und optional dauerhaft speichern."""
+    """Set the active language for this process and optionally persist it."""
     global _language
     lang = _normalize(lang) or DEFAULT_LANGUAGE
     _language = lang
@@ -99,31 +128,27 @@ def set_language(lang: str, persist: bool = True) -> str:
             CONFIG_FILE.write_text(
                 json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8"
             )
-        except Exception as e:  # pragma: no cover - nur Dateisystemfehler
+        except Exception as e:  # pragma: no cover - filesystem error only
             print(f"Warning: Could not save language to {CONFIG_FILE}: {e}", file=sys.stderr)
     return lang
 
 
 def get_saved_language() -> str:
-    """Gespeicherte Sprache (ohne Umgebungsvariable) — für den Sprach-Button."""
-    return _normalize(_read_config().get("language")) or DEFAULT_LANGUAGE
+    """Return the persisted language (ignoring ``PYESOL_LANG``), for the GUI toggle."""
+    return _normalize(_read_config().get("language")) or _detect_system_language()
 
 
-def add_lang_argument(parser) -> None:
-    """``--lang`` bei einem argparse-Parser anmelden (Wert wirkt bereits)."""
+def add_lang_argument(parser: Any) -> None:
+    """Register ``--lang`` on an ``argparse.ArgumentParser``."""
     parser.add_argument(
         "--lang",
         choices=SUPPORTED_LANGUAGES,
-        help=tr("Sprache der Ausgabe (de/en). Standard: Einstellung der GUI bzw. de."),
+        help=tr("Output language (en/de). Default: GUI setting or system locale."),
     )
 
 
 def consume_lang_arg(argv: Optional[List[str]] = None) -> None:
-    """``--lang xx`` / ``--lang=xx`` aus argv entfernen und für diesen Lauf setzen.
-
-    Wird vor ``argparse`` aufgerufen, damit auch Hilfetexte schon in der
-    gewünschten Sprache erscheinen. Gespeichert wird nichts.
-    """
+    """Strip ``--lang xx`` / ``--lang=xx`` from *argv* and apply it for this run."""
     argv = sys.argv if argv is None else argv
     i = 1
     while i < len(argv):
@@ -162,12 +187,12 @@ def _catalog(lang: str) -> Dict[str, str]:
 
 
 def reload_catalogs() -> None:
-    """Kataloge beim nächsten Zugriff neu einlesen."""
+    """Clear cached translation catalogs so they are reloaded on next lookup."""
     _catalogs.clear()
 
 
 def tr(text: str) -> str:
-    """Deutschen Text in die aktive Sprache übersetzen."""
+    """Translate an English source string into the active language."""
     if not text or not isinstance(text, str):
         return text
     lang = get_language()
@@ -177,11 +202,13 @@ def tr(text: str) -> str:
     hit = catalog.get(text)
     if hit is not None:
         return hit
-    # Führende/abschließende Leerzeichen und Zeilenumbrüche gehören nicht in
-    # den Katalog — "\nFertig.\n" findet den Eintrag "Fertig.".
-    lead, core, trail = _WS.match(text).groups()
-    if core and (lead or trail):
-        hit = catalog.get(core)
-        if hit is not None:
-            return lead + hit + trail
+    # Leading/trailing whitespace and newlines are omitted from the catalog:
+    # "\nCancel " matches the catalog key "Cancel".
+    match = _WS.match(text)
+    if match:
+        lead, core, trail = match.groups()
+        if core and (lead or trail):
+            hit = catalog.get(core)
+            if hit is not None:
+                return lead + hit + trail
     return text

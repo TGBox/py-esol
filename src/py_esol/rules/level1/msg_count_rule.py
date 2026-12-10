@@ -40,7 +40,7 @@ class MessageCountRule(RuleInterface):
                 context.create_validation_error(
                     1,
                     "1.1.6",
-                    tr("UNZ-Segment: Feld \"Anzahl Nachrichten\" fehlt."),
+                    tr("UNZ segment: Field \"number of messages\" missing."),
                     "UNZ",
                     context.find_last_segment_index("UNZ"),
                 )
@@ -60,8 +60,7 @@ class MessageCountRule(RuleInterface):
                     1,
                     "1.1.6",
                     tr(
-                        "UNZ-Segment: Anzahl Nachrichten ist {declared_count} (= "
-                        "{declared_int}), tatsächliche Anzahl UNH-Segmente ist {actual_count}."
+                        "UNZ segment: Number of messages is {declared_count} (= {declared_int}), actual number of UNH segments is {actual_count}."
                     ).format(declared_count=declared_count, declared_int=declared_int, actual_count=actual_count),
                     "UNZ",
                     context.find_last_segment_index("UNZ"),
@@ -91,7 +90,7 @@ class MessageCountRule(RuleInterface):
                     context.create_validation_error(
                         1,
                         "1.1.9",
-                        tr("UNT-Segment an Position {end}: Feld \"Anzahl Einheiten\" fehlt.").format(end=msg['end']),
+                        tr("UNT segment at position {end}: Field \"number of units\" missing.").format(end=msg['end']),
                         "UNT",
                         msg["end"],
                     )
@@ -106,9 +105,7 @@ class MessageCountRule(RuleInterface):
                         1,
                         "1.1.9",
                         tr(
-                            "UNT-Segment an Position {end}: Anzahl Einheiten ist {declared_count} (= "
-                            "{declared_int}), tatsächliche Anzahl Segmente ist {segment_count} "
-                            "(Nachricht {refNr})."
+                            "UNT segment at position {end}: Number of units is {declared_count} (= {declared_int}), actual number of segments is {segment_count} (message {refNr})."
                         ).format(end=msg['end'], declared_count=declared_count, declared_int=declared_int, segment_count=segment_count, refNr=msg.get('refNr')),
                         "UNT",
                         msg["end"],

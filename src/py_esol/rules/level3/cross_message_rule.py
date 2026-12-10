@@ -65,7 +65,7 @@ class CrossMessageRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.15.1",
-                                tr("SLLA.FKT: IK Kostenträger \"{slla_ik_kt}\" stimmt nicht mit SLGA.FKT \"{slga_ik_kt}\" überein.").format(slla_ik_kt=slla_ik_kt, slga_ik_kt=slga_ik_kt),
+                                tr("SLLA.FKT: IK payer \"{slla_ik_kt}\" does not match SLGA.FKT \"{slga_ik_kt}\".").format(slla_ik_kt=slla_ik_kt, slga_ik_kt=slga_ik_kt),
                                 "FKT",
                                 fkt_index,
                             )
@@ -77,7 +77,7 @@ class CrossMessageRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.15.1",
-                                tr("SLLA.FKT: IK Krankenkasse \"{slla_ik_kk}\" stimmt nicht mit SLGA.FKT \"{slga_ik_kk}\" überein.").format(slla_ik_kk=slla_ik_kk, slga_ik_kk=slga_ik_kk),
+                                tr("SLLA.FKT: IK health insurer \"{slla_ik_kk}\" does not match SLGA.FKT \"{slga_ik_kk}\".").format(slla_ik_kk=slla_ik_kk, slga_ik_kk=slga_ik_kk),
                                 "FKT",
                                 fkt_index,
                             )
@@ -100,7 +100,7 @@ class CrossMessageRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.15.2",
-                                tr("SLLA.REC stimmt nicht mit SLGA.REC überein."),
+                                tr("SLLA.REC does not match SLGA.REC."),
                                 "REC",
                                 rec_index,
                             )
@@ -117,8 +117,7 @@ class CrossMessageRule(RuleInterface):
                                     3,
                                     "1.3.15.4",
                                     tr(
-                                        "INV: Belegnummer \"{beleg_nr}\" ist nicht eindeutig innerhalb der "
-                                        "Gesamtrechnung (erstmals an Position {v2})."
+                                        "INV: Record number \"{beleg_nr}\" is not unique within the overall invoice (first at position {v2})."
                                     ).format(beleg_nr=beleg_nr, v2=all_belegnummern[beleg_nr]),
                                     "INV",
                                     inv_seg_index,

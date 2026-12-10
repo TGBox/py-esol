@@ -44,45 +44,41 @@ STIL_FORMATTREU = "formattreu"
 # Auswählbare Feldgruppen. 'standard' ist die Vorbelegung im Export-Dialog.
 FELDGRUPPEN: Dict[str, Dict[str, Any]] = {
     "versicherter": {
-        "label": tr("Versicherter"),
-        "felder": tr("Nachname, Vorname, Geburtsdatum, Versichertennummer"),
+        "label": tr("Insured person"),
+        "felder": tr("Last name, first name, date of birth, insurance number"),
         "standard": True,
-        "hinweis": tr("Der Versichertenstatus bleibt stehen — ein Schlüsselwert, kein Identifikator, und für die Fehlersuche gebraucht."),
+        "hinweis": tr("The insurance status is kept — it is a key value, not an identifier, and is needed for troubleshooting."),
     },
     "arzt": {
-        "label": tr("Verordnender Arzt"),
-        "felder": tr("LANR (lebenslange Arztnummer)"),
+        "label": tr("Prescribing physician"),
+        "felder": tr("LANR (lifetime physician number)"),
         "standard": True,
         "hinweis": tr(
-            "Die BSNR bleibt stehen — sie bezeichnet die Betriebsstätte, nicht eine "
-            "Person, und ohne sie ist der Fall kaum zuzuordnen."
+            "The BSNR is kept — it identifies the practice site, not a person, and without it the case can hardly be traced."
         ),
     },
     "diagnosen": {
-        "label": tr("Diagnosen"),
-        "felder": tr("ICD-10-Schlüssel und Diagnose-Freitext"),
+        "label": tr("Diagnoses"),
+        "felder": tr("ICD-10 codes and diagnosis free text"),
         "standard": False,
         "hinweis": tr(
-            "Gesundheitsdaten. Für die Fehlersuche sind sie aber oft genau das, "
-            "worum es geht — deshalb standardmäßig aus."
+            "Health data. For troubleshooting, however, they are often exactly what matters — therefore off by default."
         ),
     },
     "praxis": {
-        "label": tr("Praxis / Leistungserbringer"),
-        "felder": tr("Name und E-Mail aus dem NAM-Segment"),
+        "label": tr("Practice / service provider"),
+        "felder": tr("Name and e-mail from the NAM segment"),
         "standard": False,
         "hinweis": tr(
-            "Ein Betrieb, keine Privatperson — die E-Mail ist allerdings häufig eine "
-            "persönliche."
+            "A business, not a private person — the e-mail address, however, is often a personal one."
         ),
     },
     "belegnummer": {
-        "label": tr("Belegnummern und Institutionskennzeichen"),
-        "felder": tr("Belegnummer, IK von Kostenträger, Krankenkasse und Leistungserbringer"),
+        "label": tr("Record numbers and institution codes"),
+        "felder": tr("Record number, IK of payer, health insurer and service provider"),
         "standard": False,
         "hinweis": tr(
-            "Nur wählen, wenn der Bericht das Haus verlässt: ohne diese Angaben ist "
-            "der Fall nicht mehr nachvollziehbar."
+            "Only select if the report leaves the company: without this information the case can no longer be traced."
         ),
     },
 }
@@ -116,7 +112,7 @@ class Anonymisierer:
         unbekannt = set(gruppen or ()) - set(FELDGRUPPEN)
         if unbekannt:
             raise ValueError(
-                tr("Unbekannte Feldgruppe(n): {liste}. Erlaubt: {liste2}").format(liste=', '.join(sorted(unbekannt)), liste2=', '.join(sorted(FELDGRUPPEN)))
+                tr("Unknown field group(s): {liste}. Permitted: {liste2}").format(liste=', '.join(sorted(unbekannt)), liste2=', '.join(sorted(FELDGRUPPEN)))
             )
         self.gruppen: Set[str] = set(gruppen) if gruppen is not None else standard_gruppen()
         self.stil = stil
@@ -505,16 +501,16 @@ class Anonymisierer:
         Kategorien und Anzahlen, nie die Originalwerte.
         """
         if not self.aktiv:
-            return [tr("Anonymisierung: aus — der Bericht enthält Klartextdaten.")]
+            return [tr("Anonymisation: off — the report contains plain-text data.")]
 
-        zeilen = [tr("Anonymisierung: an")]
+        zeilen = [tr("Anonymisation: on")]
         for name in sorted(self.gruppen):
             zeilen.append(f"  {FELDGRUPPEN[name]['label']}: {FELDGRUPPEN[name]['felder']}")
         for kategorie, tabelle in sorted(self._zuordnung.items()):
-            zeilen.append(tr("  {n_tabelle}× {kategorie} ersetzt").format(n_tabelle=len(tabelle), kategorie=kategorie))
+            zeilen.append(tr("  {n_tabelle}× {kategorie} replaced").format(n_tabelle=len(tabelle), kategorie=kategorie))
         if "versicherter" in self.gruppen:
-            zeilen.append(tr("  Geburtsdatum auf das Geburtsjahr gekürzt"))
-        zeilen.append(tr("  Pseudonyme gelten nur innerhalb dieses Exports."))
+            zeilen.append(tr("  Date of birth shortened to the year of birth"))
+        zeilen.append(tr("  Pseudonyms are only valid within this export."))
         return zeilen
 
 
@@ -568,28 +564,25 @@ def kopfzeilen_esol(anonymisierer: "Anonymisierer", quelldatei: str = "") -> str
     ungültiges Segment. Der Text ist für eine Begleitdatei gedacht.
     """
     zeilen = [
-        tr("Anonymisierte Kopie einer ESOL-Abrechnungsdatei"),
+        tr("Anonymised copy of an ESOL billing file"),
         "=" * 48,
     ]
     if quelldatei:
-        zeilen.append(tr("Quelldatei: {quelldatei}").format(quelldatei=quelldatei))
+        zeilen.append(tr("Source file: {quelldatei}").format(quelldatei=quelldatei))
     zeilen.append(
-        tr("Erzeugt am: {v2}").format(v2=datetime.datetime.now().strftime('%d.%m.%Y %H:%M'))
+        tr("Generated on: {v2}").format(v2=datetime.datetime.now().strftime('%d.%m.%Y %H:%M'))
     )
     zeilen.append("")
     zeilen.extend(anonymisierer.bericht())
     zeilen.append("")
     zeilen.append(
         tr(
-            "Das Geburtsdatum wurde auf den 1. Januar des Geburtsjahres gesetzt, "
-            "damit die Datei ein gültiges Datum enthält. Der Tag ist erfunden — nur "
-            "das Jahr stammt aus dem Original."
+            "The date of birth was set to 1 January of the year of birth so that the file contains a valid date. The day is made up — only the year comes from the original."
         )
     )
     zeilen.append(
         tr(
-            "Diese Datei ist zur Fehleranalyse gedacht und darf NICHT abgerechnet "
-            "werden."
+            "This file is intended for error analysis and must NOT be billed."
         )
     )
     return "\n".join(zeilen) + "\n"

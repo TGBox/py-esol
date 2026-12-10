@@ -77,9 +77,7 @@ class FieldLengthRule(RuleInterface):
                                 2,
                                 "1.2.2.6",
                                 tr(
-                                    "{tag}-Segment an Position {seg_index}: Unterfeld \"{name}\" (Feld "
-                                    "{i}.{sub_idx}) überschreitet Maximallänge {max_len} (tatsächlich: "
-                                    "{eff_len}, Wert: \"{sub_value}\")."
+                                    "{tag} segment at position {seg_index}: Sub-field \"{name}\" (field {i}.{sub_idx}) exceeds the maximum length {max_len} (actual: {eff_len}, value: \"{sub_value}\")."
                                 ).format(tag=tag, seg_index=seg_index, name=sub_def.get("name"), i=i, sub_idx=sub_idx, max_len=max_len, eff_len=eff_len, sub_value=sub_value),
                                 tag,
                                 seg_index,
@@ -104,9 +102,7 @@ class FieldLengthRule(RuleInterface):
                         2,
                         "1.2.2.6",
                         tr(
-                            "{tag}-Segment an Position {seg_index}: Feld \"{name}\" (Feld {i}) "
-                            "unterschreitet Mindestlänge {min_len} (tatsächlich: {eff_len}, Wert: "
-                            "\"{value}\")."
+                            "{tag} segment at position {seg_index}: Field \"{name}\" (field {i}) is below the minimum length {min_len} (actual: {eff_len}, value: \"{value}\")."
                         ).format(tag=tag, seg_index=seg_index, name=field_def.get("name"), i=i, min_len=min_len, eff_len=eff_len, value=value),
                         tag,
                         seg_index,
@@ -119,9 +115,7 @@ class FieldLengthRule(RuleInterface):
                         2,
                         "1.2.2.6",
                         tr(
-                            "{tag}-Segment an Position {seg_index}: Feld \"{name}\" (Feld {i}) "
-                            "überschreitet Maximallänge {max_len} (tatsächlich: {eff_len}, Wert: "
-                            "\"{value}\")."
+                            "{tag} segment at position {seg_index}: Field \"{name}\" (field {i}) exceeds the maximum length {max_len} (actual: {eff_len}, value: \"{value}\")."
                         ).format(tag=tag, seg_index=seg_index, name=field_def.get("name"), i=i, max_len=max_len, eff_len=eff_len, value=value),
                         tag,
                         seg_index,

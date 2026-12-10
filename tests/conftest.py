@@ -1,6 +1,10 @@
+import os
 import sys
 from pathlib import Path
 import pytest
+
+# Force English before importing py_esol modules that evaluate tr() at import time
+os.environ.setdefault("PYESOL_LANG", "en")
 
 from py_esol.parser.segment_tokenizer import SegmentTokenizer
 
@@ -81,6 +85,18 @@ def pytest_configure(config):
 # Verzeichnis zu sehen. Genau solche Fehler treten je nach Reihenfolge auf und
 # sind schwer zu finden, deshalb wird hier vor und nach jedem Test neu geladen.
 # ---------------------------------------------------------------------------
+
+@pytest.fixture(autouse=True)
+def default_test_language(monkeypatch):
+    """Ensure deterministic English output during tests regardless of OS locale."""
+    from py_esol import i18n
+
+    monkeypatch.setenv("PYESOL_LANG", "en")
+    old = i18n._language
+    i18n._language = None
+    yield
+    i18n._language = old
+
 
 @pytest.fixture(autouse=True)
 def frische_codelisten():

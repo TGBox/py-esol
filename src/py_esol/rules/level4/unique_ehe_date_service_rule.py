@@ -64,10 +64,7 @@ class UniqueEheDateServiceRule(RuleInterface):
                                     code="1.4.1",
                                     message=(
                                         tr(
-                                            "INV-Block {block_idx}: Abrechnungspositionsnummer \"{code}\" erscheint "
-                                            "mehrfach am Datum \"{datum}\". Gleiche Leistung am gleichen Tag muss "
-                                            "unterschiedliche Positionsnummern haben oder über die Anzahl "
-                                            "zusammengefasst werden."
+                                            "INV block {block_idx}: Billing item number \"{code}\" appears more than once on date \"{datum}\". The same service on the same day must have different item numbers or be merged via the quantity."
                                         ).format(block_idx=block_idx, code=code, datum=datum)
                                     ),
                                     segment="EHE",

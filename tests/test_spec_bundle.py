@@ -31,6 +31,7 @@ LAUFZEIT_DATEIEN = [
     "data/diagnosegruppen.json",
     "data/verordnungsbedarf.json",
     "data/zeitintervall_positionen.json",
+    "locale/de.json",
     "assets/Muster13_1280x1280.jpg",
     "assets/muster13_coords.json",
 ]

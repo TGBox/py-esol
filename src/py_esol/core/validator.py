@@ -76,7 +76,7 @@ class EsolValidator:
                 ValidationError.error(
                     stufe=1,
                     code="1.0.1",
-                    message=tr("Datei kann nicht gelesen werden: {file_path}").format(file_path=file_path),
+                    message=tr("File cannot be read: {file_path}").format(file_path=file_path),
                 )
             )
             return result
@@ -90,7 +90,7 @@ class EsolValidator:
                 ValidationError.error(
                     stufe=1,
                     code="1.0.1",
-                    message=tr("Datei kann nicht gelesen werden: {file_path}").format(file_path=file_path),
+                    message=tr("File cannot be read: {file_path}").format(file_path=file_path),
                 )
             )
             return result

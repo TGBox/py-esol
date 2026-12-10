@@ -25,24 +25,24 @@ def main() -> None:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     parser = argparse.ArgumentParser(
-        description=tr("Erzeugt eine anonymisierte Kopie einer ESOL-Datei zur Fehleranalyse."),
+        description=tr("Creates an anonymised copy of an ESOL file for error analysis."),
     )
     add_lang_argument(parser)
-    parser.add_argument("input_file", help=tr("Die ESOL-Datei"))
-    parser.add_argument("--out-dir", help=tr("Zielverzeichnis (Standard: neben der Quelldatei)"))
+    parser.add_argument("input_file", help=tr("The ESOL file"))
+    parser.add_argument("--out-dir", help=tr("Target directory (default: next to the source file)"))
     parser.add_argument(
         "--gruppen", nargs="+", choices=sorted(anonymisierung.FELDGRUPPEN),
-        help=tr("Welche Feldgruppen ersetzt werden (Standard: {liste})").format(liste=", ".join(sorted(anonymisierung.standard_gruppen()))),
+        help=tr("Which field groups are replaced (default: {liste})").format(liste=", ".join(sorted(anonymisierung.standard_gruppen()))),
     )
     parser.add_argument("--alle", action="store_true",
-                        help=tr("Alle Feldgruppen ersetzen"))
+                        help=tr("Replace all field groups"))
     parser.add_argument("--ohne-begleitdatei", action="store_true",
-                        help=tr("Keine .anonym.txt neben der Kopie schreiben"))
+                        help=tr("Do not write an .anonym.txt next to the copy"))
     args = parser.parse_args()
 
     quelle = Path(args.input_file)
     if not quelle.is_file():
-        print(tr("Fehler: Datei nicht gefunden: {quelle}").format(quelle=quelle), file=sys.stderr)
+        print(tr("Error: File not found: {quelle}").format(quelle=quelle), file=sys.stderr)
         sys.exit(2)
 
     if args.alle:
@@ -61,33 +61,33 @@ def main() -> None:
     )
     nachher = _pruefe(ziel.read_text(encoding="iso-8859-1"))
 
-    print(tr("Anonymisierte Kopie: {ziel}").format(ziel=ziel))
+    print(tr("Anonymised copy: {ziel}").format(ziel=ziel))
     for zeile in anon.bericht():
         print(f"  {zeile}")
 
-    print(tr("\nPrüfung: Original {v2} Fehler, Kopie {v3} Fehler").format(v2=vorher.error_count(), v3=nachher.error_count()))
+    print(tr("\nCheck: original {v2} errors, copy {v3} errors").format(v2=vorher.error_count(), v3=nachher.error_count()))
     neue = {str(e) for e in nachher.get_errors()} - {str(e) for e in vorher.get_errors()}
     if neue:
-        print(tr("\nHinweis: die Kopie zeigt Fehler, die das Original nicht zeigte:"),
+        print(tr("\nNote: the copy shows errors that the original did not show:"),
               file=sys.stderr)
         for e in sorted(neue):
             print(f"  {e}", file=sys.stderr)
         stufe12 = [e for e in vorher.get_errors() if str(e).startswith(("ERROR [1.1", "ERROR [1.2"))]
         if stufe12:
-            print(tr("\nDas Original hatte Fehler auf Stufe 1/2 — die Prüfung brach dort ab."),
+            print(tr("\nThe original had errors at level 1/2 — the check stopped there."),
                   file=sys.stderr)
-            print(tr("Die Meldungen oben waren daher vermutlich schon vorher vorhanden,"),
+            print(tr("The messages above were therefore probably present before,"),
                   file=sys.stderr)
-            print(tr("nur von der abgebrochenen Prüfung verdeckt."), file=sys.stderr)
+            print(tr("only hidden by the aborted check."), file=sys.stderr)
         else:
-            print(tr("\nDas Original war auf Stufe 1/2 fehlerfrei — hier ist eher ein"),
+            print(tr("\nThe original was error-free at level 1/2 — more likely a"),
                   file=sys.stderr)
-            print(tr("Ersatzwert schuld. Die Kopie vor der Weitergabe prüfen."), file=sys.stderr)
+            print(tr("replacement value is to blame. Check the copy before passing it on."), file=sys.stderr)
         sys.exit(1)
 
     if not args.ohne_begleitdatei:
-        print(tr("Begleitdatei:        {v2}").format(v2=ziel.with_suffix(ziel.suffix + '.anonym.txt')))
-    print(tr("\nDiese Kopie ist zur Fehleranalyse gedacht und darf NICHT abgerechnet werden."))
+        print(tr("Companion file:      {v2}").format(v2=ziel.with_suffix(ziel.suffix + '.anonym.txt')))
+    print(tr("\nThis copy is intended for error analysis and must NOT be billed."))
 
 
 if __name__ == "__main__":

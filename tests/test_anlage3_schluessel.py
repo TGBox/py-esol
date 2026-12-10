@@ -319,12 +319,12 @@ def test_sondertarif_bereiche_aus_der_anlage():
     den Echtdateien durchgehend verwendete "501" fällt unter "alle übrigen
     Kombinationen" und hatte vorher keinen Text.
     """
-    assert codelisten.lookup("sondertarif", "000") == "ohne Besonderheiten"
-    assert codelisten.lookup("sondertarif", "A90") == "ohne Besonderheiten"
-    assert "Kostenvoranschlag" in codelisten.lookup("sondertarif", "099")
-    assert "nicht besetzt" in codelisten.lookup("sondertarif", "091")
-    assert "nicht besetzt" in codelisten.lookup("sondertarif", "U00")
-    assert "Sondertarifvereinbarung" in codelisten.lookup("sondertarif", "501")
+    assert codelisten.lookup("sondertarif", "000") == "no particularities"
+    assert codelisten.lookup("sondertarif", "A90") == "no particularities"
+    assert "cost estimate" in codelisten.lookup("sondertarif", "099")
+    assert "unassigned" in codelisten.lookup("sondertarif", "091")
+    assert "unassigned" in codelisten.lookup("sondertarif", "U00")
+    assert "Special tariff agreement" in codelisten.lookup("sondertarif", "501")
     # Was keine drei Stellen hat, ist kein Sondertarif
     assert codelisten.lookup("sondertarif", "12") == ""
 

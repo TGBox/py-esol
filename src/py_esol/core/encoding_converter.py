@@ -86,10 +86,10 @@ def convert_file(
             raise
 
         if ersetzt_original:
-            return True, tr("Erfolgreich konvertiert (Original ersetzt): {dst_path}").format(dst_path=dst_path)
-        return True, tr("Erfolgreich konvertiert -> {dst_path}").format(dst_path=dst_path)
+            return True, tr("Converted successfully (original replaced): {dst_path}").format(dst_path=dst_path)
+        return True, tr("Converted successfully -> {dst_path}").format(dst_path=dst_path)
     except Exception as e:
-        return False, tr("Fehler bei Konvertierung von {src_path}: {e}").format(src_path=src_path, e=e)
+        return False, tr("Error converting {src_path}: {e}").format(src_path=src_path, e=e)
 
 
 def collect_files(path: Path, recurse: bool = True) -> List[Path]:

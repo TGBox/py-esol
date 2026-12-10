@@ -40,9 +40,7 @@ def create_auftragsdatei(
     if not re.fullmatch(r"[A-Z]{4}[0-9]{4}", kurzel):
         raise ValueError(
             tr(
-                "Dateiname '{kurzel}' passt nicht zum Auftragssatz: erwartet werden "
-                "genau 8 Zeichen aus Verfahrenskennung und Transfer-Nummer, z. B. "
-                "ESOL0156. Bitte die Datei entsprechend benennen."
+                "File name '{kurzel}' does not fit the order record: exactly 8 characters of procedure code and transfer number are expected, e.g. ESOL0156. Please rename the file accordingly."
             ).format(kurzel=kurzel)
         )
     clean_timestamp = str(timestamp).replace(":", "").strip()
@@ -55,7 +53,7 @@ def create_auftragsdatei(
     logischer_name_str = str(logischer_name).strip()
     if len(logischer_name_str) > 11:
         raise ValueError(
-            tr("Logischer Dateiname '{logischer_name_str}' ist länger als 11 Zeichen.").format(logischer_name_str=logischer_name_str)
+            tr("Logical file name '{logischer_name_str}' is longer than 11 characters.").format(logischer_name_str=logischer_name_str)
         )
     logischer_name_str = logischer_name_str.ljust(11)
 
@@ -99,7 +97,7 @@ def create_auftragsdatei(
 
     satz = "".join(buf)
     if len(satz) != 348:
-        raise ValueError(tr("Auftragssatz hat {n_satz} statt 348 Zeichen.").format(n_satz=len(satz)))
+        raise ValueError(tr("Order record has {n_satz} instead of 348 characters.").format(n_satz=len(satz)))
     return satz
 
 
@@ -119,7 +117,7 @@ def parse_esol_file(file_path: Path) -> Tuple[str, str, str, str, str, int]:
     fkt_seg = next((s for s in parsed_segments if s.get("tag") == "FKT"), None)
 
     if not unb_seg:
-        raise ValueError(tr("Kein UNB-Segment in {file_path} gefunden.").format(file_path=file_path))
+        raise ValueError(tr("No UNB segment found in {file_path}.").format(file_path=file_path))
 
     sender_ik = ContentHelper.get_field(unb_seg, 1) or ""
     recver_ik = ContentHelper.get_field(unb_seg, 2) or ""

@@ -45,8 +45,7 @@ class ReferenceNumberRule(RuleInterface):
                     1,
                     "1.1.7",
                     tr(
-                        "UNZ.Datenaustauschreferenz ({unz_ref}) stimmt nicht mit "
-                        "UNB.Datenaustauschreferenz ({unb_ref}) überein."
+                        "UNZ interchange reference ({unz_ref}) does not match UNB interchange reference ({unb_ref})."
                     ).format(unz_ref=unz_ref, unb_ref=unb_ref),
                     "UNZ",
                     context.find_last_segment_index("UNZ"),
@@ -79,9 +78,7 @@ class ReferenceNumberRule(RuleInterface):
                         1,
                         "1.1.8",
                         tr(
-                            "UNT.Nachrichtenreferenznummer ({unt_ref_nr}) stimmt nicht mit "
-                            "UNH.Nachrichtenreferenznummer ({unh_ref_nr}) überein (Nachricht an "
-                            "Position {start})."
+                            "UNT message reference number ({unt_ref_nr}) does not match UNH message reference number ({unh_ref_nr}) (message at position {start})."
                         ).format(unt_ref_nr=unt_ref_nr, unh_ref_nr=unh_ref_nr, start=msg['start']),
                         "UNT",
                         msg["end"],
@@ -103,7 +100,7 @@ class ReferenceNumberRule(RuleInterface):
                     context.create_validation_error(
                         1,
                         "1.1.10",
-                        tr("UNH-Segment an Position {index}: Nachrichtenreferenznummer fehlt.").format(index=index),
+                        tr("UNH segment at position {index}: Message reference number missing.").format(index=index),
                         "UNH",
                         index,
                     )
@@ -120,9 +117,7 @@ class ReferenceNumberRule(RuleInterface):
                             1,
                             "1.1.10",
                             tr(
-                                "UNH-Segment an Position {index}: Nachrichtenreferenznummer \"{ref_nr}\" "
-                                "hat nicht das erwartete Format (5 Ziffern mit führenden Nullen). "
-                                "Erwartet: {expected_str}."
+                                "UNH segment at position {index}: Message reference number \"{ref_nr}\" does not have the expected format (5 digits with leading zeros). Expected: {expected_str}."
                             ).format(index=index, ref_nr=ref_nr, expected_str=expected_str),
                             "UNH",
                             index,
@@ -134,8 +129,7 @@ class ReferenceNumberRule(RuleInterface):
                             1,
                             "1.1.10",
                             tr(
-                                "UNH-Segment an Position {index}: Nachrichtenreferenznummer \"{ref_nr}\" "
-                                "ist nicht sequentiell. Erwartet: {expected_str}."
+                                "UNH segment at position {index}: Message reference number \"{ref_nr}\" is not sequential. Expected: {expected_str}."
                             ).format(index=index, ref_nr=ref_nr, expected_str=expected_str),
                             "UNH",
                             index,

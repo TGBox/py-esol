@@ -72,7 +72,7 @@ def test_standardgruppen_sind_versicherter_und_arzt():
 
 
 def test_unbekannte_gruppe_wird_abgelehnt():
-    with pytest.raises(ValueError, match="Unbekannte Feldgruppe"):
+    with pytest.raises(ValueError, match="Unknown field group"):
         an.Anonymisierer(gruppen={"versicherter", "gibtsnicht"})
 
 
@@ -233,11 +233,11 @@ def test_html_bericht_zeigt_den_umfang():
     belege = anon.belege(parse_esol_belege_summary(_quelle()))
     html = sh.generate_html_report("ESOL0001", [], belege, anonymisierung_kopf=anon.bericht())
 
-    assert "Anonymisierung: an" in html
+    assert "Anonymisation: on" in html
     assert "Stein" not in html
     # Ohne Kopfzeilen darf nichts dazuerfunden werden
     ohne = sh.generate_html_report("ESOL0001", [], belege)
-    assert "Anonymisierung" not in ohne
+    assert "Anonymisation" not in ohne
 
 
 # ---------------------------------------------------------------- ESOL-Datei
@@ -355,13 +355,13 @@ def test_bericht_nennt_keine_originalwerte():
 
     for original in ("Stein", "Bryan", "E430685837", "034072134"):
         assert original not in text
-    assert "Anonymisierung: an" in text
-    assert "2× versicherter ersetzt" in text or "1× versicherter ersetzt" in text
+    assert "Anonymisation: on" in text
+    assert "2× versicherter replaced" in text or "1× versicherter replaced" in text
 
 
 def test_bericht_bei_ausgeschalteter_anonymisierung_warnt():
     text = "\n".join(an.Anonymisierer(gruppen=set()).bericht())
-    assert "aus" in text and "Klartext" in text
+    assert "off" in text and "plain-text" in text
 
 
 def test_begleitdatei_nennt_den_erfundenen_geburtstag():
@@ -371,6 +371,6 @@ def test_begleitdatei_nennt_den_erfundenen_geburtstag():
     """
     anon = an.Anonymisierer(stil=an.STIL_FORMATTREU)
     text = an.kopfzeilen_esol(anon, "ESOL0001")
-    assert "1. Januar" in text
-    assert "erfunden" in text
-    assert "NICHT abgerechnet" in text
+    assert "1 January" in text
+    assert "made up" in text
+    assert "must NOT be billed" in text

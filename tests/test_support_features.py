@@ -17,14 +17,14 @@ from py_esol.gui import main_window as main
 
 def test_support_helper_error_translation():
     t1 = translate_error("R_IK_01: Prüfziffer Institutionskennzeichen ungültig")
-    assert "Institutionskennzeichen" in t1["title"]
-    assert "Tippfehler" in t1["action"]
+    assert "Institution code (IK)" in t1["title"]
+    assert "typo" in t1["action"]
 
     t2 = translate_error("R_GES_01: Abweichung im GES-Segment")
-    assert "Gesamtsummen" in t2["title"]
+    assert "Total mismatch" in t2["title"]
 
     t3 = translate_error("Unbekannter Fehler 99")
-    assert "Validierungsfehler" in t3["title"]
+    assert "Validation error" in t3["title"]
 
 
 def test_support_helper_ticket_summary():
@@ -39,7 +39,7 @@ def test_support_helper_ticket_summary():
     ]
     summary = generate_ticket_summary("test.esol", ["R_IK_01: IK ungültig"], belege)
 
-    assert "ESOL SUPPORT-TICKET BERICHT" in summary
+    assert "ESOL SUPPORT TICKET REPORT" in summary
     assert "test.esol" in summary
     assert "Muster, Max" in summary
     assert "100,00 €" in summary
@@ -61,7 +61,7 @@ def test_support_helper_html_report():
     assert "<!DOCTYPE html>" in html_doc
     assert "test.esol" in html_doc
     assert "Muster, Max" in html_doc
-    assert "FEHLERHAFT" in html_doc
+    assert "INVALID" in html_doc
 
 
 def test_support_helper_tree_nodes():
@@ -140,11 +140,11 @@ def test_tree_nodes_verordnungsdaten_klartext():
     assert "242325300" in zhe["details"]
 
     felder = {c["label"]: c["details"] for c in zhe["children"]}
-    assert felder["Verordnungsdatum"] == "10.01.2026"
-    assert felder["Betriebsstättennummer (BSNR)"] == "242325300"
-    assert felder["Lebenslange Arztnummer (LANR)"] == "963752734"
-    assert felder["Leitsymptomatik"].startswith("1100 — a, b")
-    assert "Therapiebericht verordnet" in felder["Therapiebericht"]
+    assert felder["Prescription date"] == "10.01.2026"
+    assert felder["Practice site number (BSNR)"] == "242325300"
+    assert felder["Lifetime physician number (LANR)"] == "963752734"
+    assert felder["Leading symptoms"].startswith("1100 — a, b")
+    assert "Therapiebericht verordnet" in felder["Therapy report"]
 
     # Diagnosen mit Text
     dia = _find_node([inv], "DIA")
@@ -262,7 +262,7 @@ def test_main_gui_support_notebook_integration(tmp_path: Path, dialog_protokoll)
             app._copy_ticket_summary(gruppen=set())
             mock_clip.assert_called_once()
             args = mock_clip.call_args[0][0]
-            assert "SUPPORT-TICKET BERICHT" in args
+            assert "SUPPORT TICKET REPORT" in args
             assert "Muster, Max" in args
 
         # Die Erfolgsmeldung ist gewolltes Verhalten, darf den Testlauf aber

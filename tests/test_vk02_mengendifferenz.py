@@ -131,7 +131,7 @@ def test_differenz_muss_positiv_sein():
 
 
 def test_ohne_positionsliste_wird_nicht_geraten():
-    with pytest.raises(ValueError, match="Zeitintervall"):
+    with pytest.raises(ValueError, match="time-interval"):
         mengendifferenz_modifikationen(QUELLE, zeitintervall_codes=[])
 
 
@@ -158,7 +158,7 @@ def test_bearbeitet_aber_identisch_zaehlt_als_unveraendert():
     beleg = next(b for b in parse_esol_belege_summary(QUELLE) if b["belegnr"] == "00002")
     mods = {"00002": {"positions": beleg["positions"]}}
     treffer = vk02_unveraenderte_belege(QUELLE, ["00002"], mods)
-    assert len(treffer) == 1 and "identisch" in treffer[0]["grund"]
+    assert len(treffer) == 1 and "identical" in treffer[0]["grund"]
 
 
 def test_kommandozeile(tmp_path: Path):
@@ -171,7 +171,7 @@ def test_kommandozeile(tmp_path: Path):
         capture_output=True, text=True, encoding="utf-8",
     )
     assert r.returncode == 0, r.stderr
-    assert "Beleg 00002: keine Zeitintervall-Position" in r.stdout
+    assert "Record 00002: no time-interval item" in r.stdout
     text = (out / "ESOL0201").read_text(encoding="iso-8859-1")
     assert _segmente(text, "BES") == ["BES+39,34+3,94+3,94+0,00'"]
 
@@ -185,7 +185,7 @@ def test_kommandozeile_warnt_ohne_mengendifferenz(tmp_path: Path):
         capture_output=True, text=True, encoding="utf-8",
     )
     assert r.returncode == 0, r.stderr
-    assert "WARNUNG" in r.stdout and "7.4.1" in r.stdout
+    assert "WARNING" in r.stdout and "7.4.1" in r.stdout
 
 
 def test_mengendifferenz_nur_bei_vkz_02(tmp_path: Path):

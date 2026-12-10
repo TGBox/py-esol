@@ -53,7 +53,7 @@ class InvContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.5.1",
-                                tr("INV (Block {block_idx}): Versichertennummer \"{vers_nr}\" überschreitet 12 Zeichen.").format(block_idx=block_idx, vers_nr=vers_nr),
+                                tr("INV (block {block_idx}): Insurance number \"{vers_nr}\" exceeds 12 characters.").format(block_idx=block_idx, vers_nr=vers_nr),
                                 "INV",
                                 seg_index,
                             )
@@ -64,7 +64,7 @@ class InvContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.5.1",
-                                tr("INV (Block {block_idx}): Versichertennummer \"{vers_nr}\" hat ungültiges Format (Buchstabe + Ziffern erwartet).").format(block_idx=block_idx, vers_nr=vers_nr),
+                                tr("INV (block {block_idx}): Insurance number \"{vers_nr}\" has an invalid format (letter + digits expected).").format(block_idx=block_idx, vers_nr=vers_nr),
                                 "INV",
                                 seg_index,
                             )
@@ -78,7 +78,7 @@ class InvContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.5.2",
-                                tr("INV (Block {block_idx}): Versichertenstatus \"{status}\" muss 5-stellig sein.").format(block_idx=block_idx, status=status),
+                                tr("INV (block {block_idx}): Insurance status \"{status}\" must have 5 digits.").format(block_idx=block_idx, status=status),
                                 "INV",
                                 seg_index,
                             )
@@ -88,7 +88,7 @@ class InvContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.5.2",
-                                tr("INV (Block {block_idx}): Versichertenstatus \"{status}\" muss numerisch sein.").format(block_idx=block_idx, status=status),
+                                tr("INV (block {block_idx}): Insurance status \"{status}\" must be numeric.").format(block_idx=block_idx, status=status),
                                 "INV",
                                 seg_index,
                             )
@@ -102,7 +102,7 @@ class InvContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.5.3",
-                                tr("INV (Block {block_idx}): Beleginformation \"{beleg_info}\" ist ungültig per Schlüssel 8.1.18.").format(block_idx=block_idx, beleg_info=beleg_info),
+                                tr("INV (block {block_idx}): Record information \"{beleg_info}\" is invalid according to key 8.1.18.").format(block_idx=block_idx, beleg_info=beleg_info),
                                 "INV",
                                 seg_index,
                             )
@@ -116,7 +116,7 @@ class InvContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.5.4",
-                                tr("INV (Block {block_idx}): Belegnummer \"{beleg_nr}\" überschreitet 10 Zeichen.").format(block_idx=block_idx, beleg_nr=beleg_nr),
+                                tr("INV (block {block_idx}): Record number \"{beleg_nr}\" exceeds 10 characters.").format(block_idx=block_idx, beleg_nr=beleg_nr),
                                 "INV",
                                 seg_index,
                             )
@@ -131,7 +131,7 @@ class InvContentRule(RuleInterface):
                                 ValidationError.error(
                                     3,
                                     "1.3.5.4",
-                                    tr("INV (Block {block_idx}): Belegnummer \"{beleg_nr}\" ist nicht eindeutig innerhalb der Gesamtrechnung.").format(block_idx=block_idx, beleg_nr=beleg_nr),
+                                    tr("INV (block {block_idx}): Record number \"{beleg_nr}\" is not unique within the overall invoice.").format(block_idx=block_idx, beleg_nr=beleg_nr),
                                     "INV",
                                     seg_index,
                                 )

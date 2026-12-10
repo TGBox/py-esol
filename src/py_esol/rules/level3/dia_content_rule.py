@@ -40,7 +40,7 @@ class DiaContentRule(RuleInterface):
                         ValidationError.error(
                             3,
                             "1.3.10.3",
-                            tr("INV-Block {block_idx}: Mindestens ein DIA-Segment pro ZHE erforderlich.").format(block_idx=block_idx),
+                            tr("INV block {block_idx}: At least one DIA segment per ZHE required.").format(block_idx=block_idx),
                             "DIA",
                             msg["start"],
                         )
@@ -57,7 +57,7 @@ class DiaContentRule(RuleInterface):
                                 ValidationError.error(
                                     3,
                                     "1.3.10.1",
-                                    tr("DIA (Block {block_idx}): Diagnoseschlüssel \"{diag_code}\" überschreitet 12 Zeichen.").format(block_idx=block_idx, diag_code=diag_code),
+                                    tr("DIA (block {block_idx}): Diagnosis code \"{diag_code}\" exceeds 12 characters.").format(block_idx=block_idx, diag_code=diag_code),
                                     "DIA",
                                     seg_index,
                                 )
@@ -72,7 +72,7 @@ class DiaContentRule(RuleInterface):
                                 ValidationError.warning(
                                     3,
                                     "1.3.10.1",
-                                    tr("DIA (Block {block_idx}): Diagnoseschlüssel \"{diag_code}\" entspricht nicht dem üblichen ICD-10-Format.").format(block_idx=block_idx, diag_code=diag_code),
+                                    tr("DIA (block {block_idx}): Diagnosis code \"{diag_code}\" does not match the usual ICD-10 format.").format(block_idx=block_idx, diag_code=diag_code),
                                     "DIA",
                                     seg_index,
                                 )
@@ -83,7 +83,7 @@ class DiaContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.10.2",
-                                tr("DIA (Block {block_idx}): Weder Diagnoseschlüssel noch Diagnosetext angegeben. Mindestens eines muss gefüllt sein.").format(block_idx=block_idx),
+                                tr("DIA (block {block_idx}): Neither diagnosis code nor diagnosis text given. At least one must be filled.").format(block_idx=block_idx),
                                 "DIA",
                                 seg_index,
                             )
@@ -94,7 +94,7 @@ class DiaContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.10.2",
-                                tr("DIA (Block {block_idx}): Diagnosetext überschreitet 70 Zeichen.").format(block_idx=block_idx),
+                                tr("DIA (block {block_idx}): Diagnosis text exceeds 70 characters.").format(block_idx=block_idx),
                                 "DIA",
                                 seg_index,
                             )

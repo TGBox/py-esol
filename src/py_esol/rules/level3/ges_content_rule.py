@@ -41,7 +41,7 @@ class GesContentRule(RuleInterface):
                     ValidationError.error(
                         3,
                         "1.3.13.2",
-                        tr("SLGA: Mindestens 2 GES-Segmente erforderlich (Status 00 + mindestens ein Versichertenstatus), gefunden: {n_ges_segments}.").format(n_ges_segments=len(ges_segments)),
+                        tr("SLGA: At least 2 GES segments required (status 00 + at least one insurance status), found: {n_ges_segments}.").format(n_ges_segments=len(ges_segments)),
                         "GES",
                         ges_segments[0]["index"],
                     )
@@ -52,7 +52,7 @@ class GesContentRule(RuleInterface):
                     ValidationError.error(
                         3,
                         "1.3.13.2",
-                        tr("SLGA: Maximal 9 GES-Segmente erlaubt, gefunden: {n_ges_segments}.").format(n_ges_segments=len(ges_segments)),
+                        tr("SLGA: At most 9 GES segments allowed, found: {n_ges_segments}.").format(n_ges_segments=len(ges_segments)),
                         "GES",
                         ges_segments[0]["index"],
                     )
@@ -66,8 +66,7 @@ class GesContentRule(RuleInterface):
                             3,
                             "1.3.13.8",
                             tr(
-                                "GES: Summenstatus \"{status}\" ist kein Schlüsselwert nach Anlage 3 "
-                                "Abschnitt 8.1.6. Zulässig: {liste}."
+                                "GES: Total status \"{status}\" is not a key value according to Annex 3 section 8.1.6. Permitted: {liste}."
                             ).format(status=status, liste=", ".join(sorted(self.VALID_SUMMENSTATUS))),
                             "GES",
                             ges_item["index"],
@@ -80,7 +79,7 @@ class GesContentRule(RuleInterface):
                     ValidationError.error(
                         3,
                         "1.3.13.1",
-                        tr("SLGA: Erstes GES-Segment muss Summenstatus \"00\" haben, gefunden: \"{first_status}\".").format(first_status=first_status),
+                        tr("SLGA: First GES segment must have total status \"00\", found: \"{first_status}\".").format(first_status=first_status),
                         "GES",
                         ges_segments[0]["index"],
                     )
@@ -120,8 +119,7 @@ class GesContentRule(RuleInterface):
                                 3,
                                 "1.3.13.5",
                                 tr(
-                                    "GES (Status {status}): Gesamtbruttobetrag muss 0,00 sein bei "
-                                    "FKT-Verarbeitungskennzeichen 03 (ist {v2}; Kassen-Fehlercode 30209)."
+                                    "GES (status {status}): Gross total must be 0.00 with FKT processing code 03 (is {v2}; insurer error code 30209)."
                                 ).format(status=ges['status'], v2=ContentHelper.format_decimal(ges['brutto'])),
                                 "GES",
                                 seg_index,
@@ -140,8 +138,7 @@ class GesContentRule(RuleInterface):
                                     3,
                                     "1.3.13.4",
                                     tr(
-                                        "GES (Status {status}): Bei VK 03 muss Gesamtrechnungsbetrag = "
-                                        "Gesamtbetrag Zuzahlung sein. Rechnungsbetrag: {v2}, Zuzahlung: {v3}."
+                                        "GES (status {status}): With VK 03 the total invoice amount must equal the total co-payment. Invoice amount: {v2}, co-payment: {v3}."
                                     ).format(status=ges['status'], v2=ContentHelper.format_decimal(actual_rechnung), v3=ContentHelper.format_decimal(expected_rechnung)),
                                     "GES",
                                     seg_index,
@@ -162,8 +159,7 @@ class GesContentRule(RuleInterface):
                                 3,
                                 "1.3.13.3",
                                 tr(
-                                    "GES (Status {status}): Gesamtrechnungsbetrag {v2} ≠ Brutto {v3} - "
-                                    "Zuzahlung {v4} = {v5}."
+                                    "GES (status {status}): Total invoice amount {v2} ≠ gross {v3} - co-payment {v4} = {v5}."
                                 ).format(status=ges['status'], v2=ContentHelper.format_decimal(actual_rechnung), v3=ContentHelper.format_decimal(ges['brutto']), v4=ContentHelper.format_decimal(zuzahlung), v5=ContentHelper.format_decimal(expected_rechnung)),
                                 "GES",
                                 seg_index,
@@ -190,7 +186,7 @@ class GesContentRule(RuleInterface):
                         ValidationError.error(
                             3,
                             "1.3.13.1",
-                            tr("GES(00): Gesamtrechnungsbetrag {v2} ≠ Summe der Statuszeilen {v3}.").format(v2=ContentHelper.format_decimal(ges00['rechnungsbetrag']), v3=ContentHelper.format_decimal(sum_rechnung)),
+                            tr("GES(00): Total invoice amount {v2} ≠ sum of the status lines {v3}.").format(v2=ContentHelper.format_decimal(ges00['rechnungsbetrag']), v3=ContentHelper.format_decimal(sum_rechnung)),
                             "GES",
                             ges00["index"],
                         )
@@ -201,7 +197,7 @@ class GesContentRule(RuleInterface):
                         ValidationError.error(
                             3,
                             "1.3.13.1",
-                            tr("GES(00): Gesamtbruttobetrag {v2} ≠ Summe der Statuszeilen {v3}.").format(v2=ContentHelper.format_decimal(ges00['brutto']), v3=ContentHelper.format_decimal(sum_brutto)),
+                            tr("GES(00): Gross total {v2} ≠ sum of the status lines {v3}.").format(v2=ContentHelper.format_decimal(ges00['brutto']), v3=ContentHelper.format_decimal(sum_brutto)),
                             "GES",
                             ges00["index"],
                         )
@@ -213,7 +209,7 @@ class GesContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.13.1",
-                                tr("GES(00): Gesamtbetrag Zuzahlung {v2} ≠ Summe der Statuszeilen {v3}.").format(v2=ContentHelper.format_decimal(ges00['zuzahlung']), v3=ContentHelper.format_decimal(sum_zuzahlung)),
+                                tr("GES(00): Total co-payment {v2} ≠ sum of the status lines {v3}.").format(v2=ContentHelper.format_decimal(ges00['zuzahlung']), v3=ContentHelper.format_decimal(sum_zuzahlung)),
                                 "GES",
                                 ges00["index"],
                             )
@@ -319,8 +315,7 @@ class GesContentRule(RuleInterface):
                             3,
                             "1.3.13.6",
                             tr(
-                                "GES(00): Gesamtbruttobetrag {v2} stimmt nicht mit Summe aller "
-                                "SLLA.BES.Brutto {v3} überein."
+                                "GES(00): Gross total {v2} does not match the sum of all SLLA.BES gross amounts {v3}."
                             ).format(v2=ContentHelper.format_decimal(ges00['brutto']), v3=ContentHelper.format_decimal(rounded_total_brutto)),
                             "GES",
                             ges00["index"],
@@ -337,8 +332,7 @@ class GesContentRule(RuleInterface):
                             3,
                             "1.3.13.6",
                             tr(
-                                "GES(00): Gesamtbetrag Zuzahlung {v2} stimmt nicht mit Summe aller SLLA "
-                                "Zuzahlungen {v3} überein."
+                                "GES(00): Total co-payment {v2} does not match the sum of all SLLA co-payments {v3}."
                             ).format(v2=ContentHelper.format_decimal(ges00['zuzahlung']), v3=ContentHelper.format_decimal(rounded_total_zuz)),
                             "GES",
                             ges00["index"],
@@ -388,8 +382,7 @@ class GesContentRule(RuleInterface):
                         3,
                         "1.3.13.7",
                         tr(
-                            "GES (Status {status}): Gesamtbruttobetrag {v2} stimmt nicht mit der "
-                            "Summe der Abrechnungsfälle dieses Versichertenstatus {v3} überein."
+                            "GES (status {status}): Gross total {v2} does not match the sum of the billing cases of this insurance status {v3}."
                         ).format(status=status, v2=ContentHelper.format_decimal(ist), v3=ContentHelper.format_decimal(erwartet)),
                         "GES",
                         ges["index"],
@@ -405,8 +398,7 @@ class GesContentRule(RuleInterface):
                         3,
                         "1.3.13.7",
                         tr(
-                            "GES: Für den Summenstatus {status} fehlt eine Statuszeile, obwohl "
-                            "Abrechnungsfälle dieses Versichertenstatus über {v2} vorliegen."
+                            "GES: A status line for total status {status} is missing although billing cases of this insurance status amounting to {v2} exist."
                         ).format(status=status, v2=ContentHelper.format_decimal(betrag)),
                         "GES",
                         ges_data[0]["index"] if ges_data else None,

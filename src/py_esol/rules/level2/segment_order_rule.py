@@ -104,8 +104,7 @@ class SegmentOrderRule(RuleInterface):
                         2,
                         "1.2.1.6",
                         tr(
-                            "SLGA-Nachricht {refNr}: Segment {t} kommt {ist}-mal vor, laut "
-                            "Segmentzusammenstellung {grenze}."
+                            "SLGA message {refNr}: Segment {t} occurs {ist} times, according to the segment layout {grenze}."
                         ).format(refNr=msg.get('refNr'), t=t, ist=ist, grenze=grenze),
                         t,
                         msg["start"],
@@ -147,9 +146,7 @@ class SegmentOrderRule(RuleInterface):
                             2,
                             "1.2.1.1",
                             tr(
-                                "SLGA-Nachricht {refNr}: Segment {tag} an falscher Position (Position "
-                                "{global_idx}). Erwartete Reihenfolge: FKT, REC, [UST], [SKO]*, GES+, "
-                                "NAM."
+                                "SLGA message {refNr}: Segment {tag} in the wrong position (position {global_idx}). Expected order: FKT, REC, [UST], [SKO]*, GES+, NAM."
                             ).format(refNr=msg.get('refNr'), tag=tag, global_idx=global_idx),
                             tag,
                             global_idx,
@@ -161,8 +158,7 @@ class SegmentOrderRule(RuleInterface):
                             2,
                             "1.2.1.1",
                             tr(
-                                "SLGA-Nachricht {refNr}: Unerwartetes Segment {tag} (Position "
-                                "{global_idx}). Erlaubt in SLGA: FKT, REC, UST, SKO, GES, NAM."
+                                "SLGA message {refNr}: Unexpected segment {tag} (position {global_idx}). Permitted in SLGA: FKT, REC, UST, SKO, GES, NAM."
                             ).format(refNr=msg.get('refNr'), tag=tag, global_idx=global_idx),
                             tag,
                             global_idx,
@@ -182,7 +178,7 @@ class SegmentOrderRule(RuleInterface):
                 context.create_validation_error(
                     2,
                     "1.2.1.2",
-                    tr("SLLA-Nachricht {refNr}: Zu wenige Segmente.").format(refNr=msg.get('refNr')),
+                    tr("SLLA message {refNr}: Too few segments.").format(refNr=msg.get('refNr')),
                     "SLLA",
                     msg["start"],
                 )
@@ -190,24 +186,24 @@ class SegmentOrderRule(RuleInterface):
             return errors
 
         if not inner_tags or inner_tags[0] != "FKT":
-            found_tag = inner_tags[0] if inner_tags else tr("(fehlt)")
+            found_tag = inner_tags[0] if inner_tags else tr("(missing)")
             errors.append(
                 context.create_validation_error(
                     2,
                     "1.2.1.2",
-                    tr("SLLA-Nachricht {refNr}: Erstes Nutzsegment muss FKT sein, gefunden: {found_tag}.").format(refNr=msg.get('refNr'), found_tag=found_tag),
+                    tr("SLLA message {refNr}: First payload segment must be FKT, found: {found_tag}.").format(refNr=msg.get('refNr'), found_tag=found_tag),
                     found_tag,
                     msg["start"] + 1,
                 )
             )
 
         if len(inner_tags) < 2 or inner_tags[1] != "REC":
-            found_tag = inner_tags[1] if len(inner_tags) > 1 else tr("(fehlt)")
+            found_tag = inner_tags[1] if len(inner_tags) > 1 else tr("(missing)")
             errors.append(
                 context.create_validation_error(
                     2,
                     "1.2.1.2",
-                    tr("SLLA-Nachricht {refNr}: Zweites Nutzsegment muss REC sein, gefunden: {found_tag}.").format(refNr=msg.get('refNr'), found_tag=found_tag),
+                    tr("SLLA message {refNr}: Second payload segment must be REC, found: {found_tag}.").format(refNr=msg.get('refNr'), found_tag=found_tag),
                     found_tag,
                     msg["start"] + 2,
                 )
@@ -236,7 +232,7 @@ class SegmentOrderRule(RuleInterface):
                 context.create_validation_error(
                     2,
                     "1.2.1.2",
-                    tr("SLLA-Nachricht {refNr}: Keine INV-Blöcke gefunden.").format(refNr=msg.get('refNr')),
+                    tr("SLLA message {refNr}: No INV blocks found.").format(refNr=msg.get('refNr')),
                     "SLLA",
                     msg["start"],
                 )
@@ -248,7 +244,7 @@ class SegmentOrderRule(RuleInterface):
                 context.create_validation_error(
                     2,
                     "1.2.1.2",
-                    tr("SLLA-Nachricht {refNr}: Nach FKT+REC wird INV erwartet, gefunden: {v2}.").format(refNr=msg.get('refNr'), v2=inv_blocks[0]['tags'][0]),
+                    tr("SLLA message {refNr}: INV expected after FKT+REC, found: {v2}.").format(refNr=msg.get('refNr'), v2=inv_blocks[0]['tags'][0]),
                     inv_blocks[0]["tags"][0],
                     inv_blocks[0]["start"],
                 )
@@ -348,7 +344,7 @@ class SegmentOrderRule(RuleInterface):
                 context.create_validation_error(
                     2,
                     "1.2.1.3",
-                    tr("SLLA-Nachricht {msg_ref_nr}, INV-Block #{block_num}: Erster Segment muss INV sein, gefunden: {v2}.").format(msg_ref_nr=msg_ref_nr, block_num=block_num, v2=tags[0]),
+                    tr("SLLA message {msg_ref_nr}, INV block #{block_num}: First segment must be INV, found: {v2}.").format(msg_ref_nr=msg_ref_nr, block_num=block_num, v2=tags[0]),
                     tags[0],
                     global_start,
                 )
@@ -363,7 +359,7 @@ class SegmentOrderRule(RuleInterface):
                     context.create_validation_error(
                         2,
                         "1.2.1.3",
-                        tr("SLLA-Nachricht {msg_ref_nr}, INV-Block #{block_num}: Segment {tag} ist im Leistungsbereich '{lb}' nicht zulässig (Position {global_idx}).").format(msg_ref_nr=msg_ref_nr, block_num=block_num, tag=tag, lb=lb, global_idx=global_idx),
+                        tr("SLLA message {msg_ref_nr}, INV block #{block_num}: Segment {tag} is not permitted in service area '{lb}' (position {global_idx}).").format(msg_ref_nr=msg_ref_nr, block_num=block_num, tag=tag, lb=lb, global_idx=global_idx),
                         tag,
                         global_idx,
                     )
@@ -376,7 +372,7 @@ class SegmentOrderRule(RuleInterface):
                 context.create_validation_error(
                     2,
                     "1.2.1.3",
-                    tr("SLLA-Nachricht {msg_ref_nr}, INV-Block #{block_num}: Mindestens ein {p_name}-Segment ist im Leistungsbereich '{lb}' erforderlich.").format(msg_ref_nr=msg_ref_nr, block_num=block_num, p_name=p_name, lb=lb),
+                    tr("SLLA message {msg_ref_nr}, INV block #{block_num}: At least one {p_name} segment is required in service area '{lb}'.").format(msg_ref_nr=msg_ref_nr, block_num=block_num, p_name=p_name, lb=lb),
                     primary_tags[0],
                     global_start,
                 )
@@ -388,7 +384,7 @@ class SegmentOrderRule(RuleInterface):
                 context.create_validation_error(
                     2,
                     "1.2.1.3",
-                    tr("SLLA-Nachricht {msg_ref_nr}, INV-Block #{block_num}: Mindestens ein DIA-Segment ist erforderlich.").format(msg_ref_nr=msg_ref_nr, block_num=block_num),
+                    tr("SLLA message {msg_ref_nr}, INV block #{block_num}: At least one DIA segment is required.").format(msg_ref_nr=msg_ref_nr, block_num=block_num),
                     "DIA",
                     global_start,
                 )
@@ -405,7 +401,7 @@ class SegmentOrderRule(RuleInterface):
                 context.create_validation_error(
                     2,
                     "1.2.1.3",
-                    tr("SLLA-Nachricht {msg_ref_nr}, INV-Block #{block_num}: Abschließendes BES- oder GZF-Segment fehlt (gefunden: {v2}).").format(msg_ref_nr=msg_ref_nr, block_num=block_num, v2=tags[-1]),
+                    tr("SLLA message {msg_ref_nr}, INV block #{block_num}: Closing BES or GZF segment missing (found: {v2}).").format(msg_ref_nr=msg_ref_nr, block_num=block_num, v2=tags[-1]),
                     "BES",
                     global_start,
                 )
@@ -448,8 +444,7 @@ class SegmentOrderRule(RuleInterface):
                         2,
                         "1.2.1.6",
                         tr(
-                            "SLLA-Nachricht {msg_ref_nr}, INV-Block #{block_num}: Muss-Segment {tag} "
-                            "fehlt (Leistungsbereich '{lb}')."
+                            "SLLA message {msg_ref_nr}, INV block #{block_num}: Mandatory segment {tag} missing (service area '{lb}')."
                         ).format(msg_ref_nr=msg_ref_nr, block_num=block_num, tag=tag, lb=lb),
                         tag,
                         global_start,
@@ -464,9 +459,7 @@ class SegmentOrderRule(RuleInterface):
                         2,
                         "1.2.1.6",
                         tr(
-                            "SLLA-Nachricht {msg_ref_nr}, INV-Block #{block_num}: Segment {tag} "
-                            "kommt {ist}-mal vor, höchstens {grenze}-mal zulässig (Leistungsbereich "
-                            "'{lb}')."
+                            "SLLA message {msg_ref_nr}, INV block #{block_num}: Segment {tag} occurs {ist} times, at most {grenze} times permitted (service area '{lb}')."
                         ).format(msg_ref_nr=msg_ref_nr, block_num=block_num, tag=tag, ist=ist, grenze=grenze, lb=lb),
                         tag,
                         global_start,
@@ -482,9 +475,7 @@ class SegmentOrderRule(RuleInterface):
                     2,
                     "1.2.1.6",
                     tr(
-                        "SLLA-Nachricht {msg_ref_nr}, INV-Block #{block_num}: BES und GZF stehen "
-                        "beide im Block. Der Abrechnungsfall schließt entweder mit BES "
-                        "(Verarbeitungskennzeichen 01, 02, 04, 10) oder mit GZF (03)."
+                        "SLLA message {msg_ref_nr}, INV block #{block_num}: BES and GZF are both in the block. The billing case closes either with BES (processing code 01, 02, 04, 10) or with GZF (03)."
                     ).format(msg_ref_nr=msg_ref_nr, block_num=block_num),
                     "GZF",
                     global_start,
@@ -506,8 +497,7 @@ class SegmentOrderRule(RuleInterface):
                         2,
                         "1.2.1.4",
                         tr(
-                            "SLLA-Nachricht {refNr} erscheint vor einer SLGA-Nachricht. Die "
-                            "SLGA-Nachricht muss vor den zugehörigen SLLA-Nachrichten stehen."
+                            "SLLA message {refNr} appears before an SLGA message. The SLGA message must precede its SLLA messages."
                         ).format(refNr=msg.get('refNr')),
                         "SLLA",
                         msg["start"],
@@ -535,9 +525,7 @@ class SegmentOrderRule(RuleInterface):
                     2,
                     "1.2.1.5",
                     tr(
-                        "Verschiedene Verarbeitungskennzeichen in einer Datei gefunden: {found}. "
-                        "Alle FKT.Verarbeitungskennzeichen müssen innerhalb einer Datei "
-                        "identisch sein."
+                        "Different processing codes found in one file: {found}. All FKT processing codes within a file must be identical."
                     ).format(found=found),
                     "FKT",
                 )

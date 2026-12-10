@@ -52,7 +52,7 @@ class FieldPresenceRule(RuleInterface):
                     context.create_validation_error(
                         2,
                         "1.2.2.9",
-                        tr("Unbekanntes Segment \"{tag}\" an Position {index}.").format(tag=tag, index=index),
+                        tr("Unknown segment \"{tag}\" at position {index}.").format(tag=tag, index=index),
                         tag or "",
                         f"{index}",
                     )
@@ -79,8 +79,7 @@ class FieldPresenceRule(RuleInterface):
                     2,
                     "1.2.2.8",
                     tr(
-                        "{tag}-Segment an Position {seg_index}: {n_fields} Felder, die "
-                        "Technische Anlage 1 sieht {erwartet} vor. Überzählig: {liste}."
+                        "{tag} segment at position {seg_index}: {n_fields} fields, Technical Annex 1 provides for {erwartet}. Surplus: {liste}."
                     ).format(tag=tag, seg_index=seg_index, n_fields=len(fields), erwartet=erwartet, liste=", ".join(f'"{f}"' for f in zusatz)),
                     tag,
                     seg_index,
@@ -105,8 +104,7 @@ class FieldPresenceRule(RuleInterface):
                         2,
                         "1.2.2.3",
                         tr(
-                            "{tag}-Segment an Position {seg_index}: Pflichtfeld \"{name}\" (Feld "
-                            "{i}) fehlt."
+                            "{tag} segment at position {seg_index}: Mandatory field \"{name}\" (field {i}) is missing."
                         ).format(tag=tag, seg_index=seg_index, name=field_def.get("name"), i=i),
                         tag,
                         seg_index,
@@ -128,8 +126,7 @@ class FieldPresenceRule(RuleInterface):
                         2,
                         "1.2.2.3",
                         tr(
-                            "{tag}-Segment an Position {seg_index}: Pflichtfeld \"{name}\" (Feld "
-                            "{i}) ist leer."
+                            "{tag} segment at position {seg_index}: Mandatory field \"{name}\" (field {i}) is empty."
                         ).format(tag=tag, seg_index=seg_index, name=field_def.get("name"), i=i),
                         tag,
                         seg_index,
@@ -146,8 +143,7 @@ class FieldPresenceRule(RuleInterface):
                                 2,
                                 "1.2.2.3",
                                 tr(
-                                    "{tag}-Segment an Position {seg_index}: Pflicht-Unterfeld \"{name}\" in "
-                                    "\"{name2}\" (Feld {i}.{sub_idx}) ist leer."
+                                    "{tag} segment at position {seg_index}: Mandatory sub-field \"{name}\" in \"{name2}\" (field {i}.{sub_idx}) is empty."
                                 ).format(tag=tag, seg_index=seg_index, name=sub_def.get("name"), name2=field_def.get("name"), i=i, sub_idx=sub_idx),
                                 tag,
                                 seg_index,

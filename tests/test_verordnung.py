@@ -76,7 +76,7 @@ def test_leitsymptomatik_individuell():
 
     d = vo.decode_leitsymptomatik("9999")
     assert d["individuell"] is True
-    assert "patientenindividuell" in d["text"]
+    assert "patient-specific" in d["text"]
 
 
 def test_leitsymptomatik_ungueltig():
@@ -210,13 +210,13 @@ def _beleg_mit_zhe(zhe_segment: str, extra: str = "") -> dict:
 def test_hinweis_behandlung_vor_verordnung():
     b = _beleg_mit_zhe("ZHE+111111111+222222222+20260201+3+EN1+03+++++1++1000++0+1+1'")
     texte = " ".join(h["text"] for h in b["verordnung_hinweise"])
-    assert "VOR dem" in texte
+    assert "BEFORE the" in texte
 
 
 def test_hinweis_zuzahlungsbefreit_aber_zuzahlung():
     b = _beleg_mit_zhe("ZHE+111111111+222222222+20260101+1+EN1+03+++++1++1000++0+1+1'")
     hinweise = [h for h in b["verordnung_hinweise"] if h["stufe"] == "fehler"]
-    assert any("befreit" in h["text"] for h in hinweise)
+    assert any("exempt" in h["text"] for h in hinweise)
 
 
 def test_hinweis_fehlende_diagnose():
@@ -363,7 +363,7 @@ def test_verordnung_textzeilen(beleg):
     assert "13.01.2026" in text
     assert "BSNR 273806900" in text
     assert "G30.1" in text
-    assert "Behandlungszeitraum" in text
+    assert "Treatment period" in text
 
 
 # ------------------------------------------------- Schlüssel aus Anlage 3 TP 5
@@ -511,15 +511,15 @@ def test_leistungserbringergruppe_zerlegt_7_stellen():
     # Buchstabenkombinationen": Sondertarifvereinbarung. Das ist der Text der
     # Anlage, nicht geraten — vorher stand hier nichts.
     assert leg["sondertarif_text"] == \
-        "Sondertarifvereinbarung zwischen Leistungserbringern und Kostenträgern"
+        "Special tariff agreement between service providers and payers"
     assert "Ergotherapeut" in leg["text"]
-    assert "Sondertarif 501" in leg["text"]
+    assert "special tariff 501" in leg["text"] or "Sondertarif 501" in leg["text"]
 
 
 def test_leistungserbringergruppe_kostenvoranschlag():
     leg = vo.leistungserbringergruppe("22", "00099")
     assert leg["sondertarif"] == "099"
-    assert "Kostenvoranschlag" in leg["sondertarif_text"]
+    assert "cost estimate" in leg["sondertarif_text"]
 
 
 def test_leistungserbringergruppe_unbekannter_abrechnungscode():

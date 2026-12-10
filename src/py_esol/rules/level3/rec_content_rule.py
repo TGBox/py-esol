@@ -36,7 +36,7 @@ class RecContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.4.2",
-                                tr("REC: Sammel-Rechnungsnummer \"{sammel_nr}\" überschreitet 14 Zeichen.").format(sammel_nr=sammel_nr),
+                                tr("REC: Collective invoice number \"{sammel_nr}\" exceeds 14 characters.").format(sammel_nr=sammel_nr),
                                 "REC",
                                 seg_index,
                             )
@@ -48,7 +48,7 @@ class RecContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.4.1",
-                                tr("REC: Sammel-Rechnungsnummer \"{sammel_nr}\" enthält ungültige Zeichen oder Formatierung.").format(sammel_nr=sammel_nr),
+                                tr("REC: Collective invoice number \"{sammel_nr}\" contains invalid characters or formatting.").format(sammel_nr=sammel_nr),
                                 "REC",
                                 seg_index,
                             )
@@ -61,7 +61,7 @@ class RecContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.4.3",
-                                tr("REC: Einzel-Rechnungsnummer \"{einzel_nr}\" überschreitet 6 Zeichen.").format(einzel_nr=einzel_nr),
+                                tr("REC: Single invoice number \"{einzel_nr}\" exceeds 6 characters.").format(einzel_nr=einzel_nr),
                                 "REC",
                                 seg_index,
                             )
@@ -76,7 +76,7 @@ class RecContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.4.1",
-                                tr("REC: Einzel-Rechnungsnummer \"{einzel_nr}\" enthält ungültige Zeichen oder Formatierung.").format(einzel_nr=einzel_nr),
+                                tr("REC: Single invoice number \"{einzel_nr}\" contains invalid characters or formatting.").format(einzel_nr=einzel_nr),
                                 "REC",
                                 seg_index,
                             )
@@ -90,7 +90,7 @@ class RecContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.4.4",
-                                tr("REC: Rechnungsdatum \"{datum}\" ist kein gültiges Datum (JJJJMMTT).").format(datum=datum),
+                                tr("REC: Invoice date \"{datum}\" is not a valid date (YYYYMMDD).").format(datum=datum),
                                 "REC",
                                 seg_index,
                             )
@@ -100,7 +100,7 @@ class RecContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.4.4",
-                                tr("REC: Rechnungsdatum \"{datum}\" liegt in der Zukunft.").format(datum=datum),
+                                tr("REC: Invoice date \"{datum}\" is in the future.").format(datum=datum),
                                 "REC",
                                 seg_index,
                             )
@@ -113,7 +113,7 @@ class RecContentRule(RuleInterface):
                         ValidationError.error(
                             3,
                             "1.3.4.5",
-                            tr("REC: Rechnungsart \"{art}\" ist ungültig. Erlaubt: 1, 2, 3.").format(art=art),
+                            tr("REC: Invoice type \"{art}\" is invalid. Permitted: 1, 2, 3.").format(art=art),
                             "REC",
                             seg_index,
                         )
@@ -140,10 +140,7 @@ class RecContentRule(RuleInterface):
                                 3,
                                 "1.3.4.6",
                                 tr(
-                                    "SLLA.REC: Rechnungsdaten stimmen nicht mit SLGA.REC überein (Sammel-Nr: "
-                                    "\"{sammel_nr}\" vs \"{sammelNr}\", Einzel-Nr: \"{einzel_nr}\" vs "
-                                    "\"{einzelNr}\", Datum: \"{datum}\" vs \"{datum2}\", Art: \"{art}\" vs "
-                                    "\"{art2}\")."
+                                    "SLLA.REC: Invoice data does not match SLGA.REC (collective no.: \"{sammel_nr}\" vs \"{sammelNr}\", single no.: \"{einzel_nr}\" vs \"{einzelNr}\", date: \"{datum}\" vs \"{datum2}\", type: \"{art}\" vs \"{art2}\")."
                                 ).format(sammel_nr=sammel_nr, sammelNr=slga_rec_data["sammelNr"], einzel_nr=einzel_nr, einzelNr=slga_rec_data["einzelNr"], datum=datum, datum2=slga_rec_data["datum"], art=art, art2=slga_rec_data["art"]),
                                 "REC",
                                 seg_index,

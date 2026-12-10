@@ -115,14 +115,13 @@ def parse_sdhm(xml_pfad: Path) -> Dict[str, Any]:
     try:
         root = ET.parse(xml_pfad).getroot()
     except ET.ParseError as e:
-        raise ValueError(tr("{name} ist keine gültige XML-Datei: {e}").format(name=xml_pfad.name, e=e)) from e
+        raise ValueError(tr("{name} is not a valid XML file: {e}").format(name=xml_pfad.name, e=e)) from e
 
     kapitel_elemente = _finde_alle(root, "kapitel")
     if not kapitel_elemente:
         raise ValueError(
             tr(
-                "{name} enthält keine <kapitel>-Elemente. Ist das wirklich die "
-                "KBV-Heilmittelstammdatei (SDHM)?"
+                "{name} contains no <kapitel> elements. Is this really the KBV remedy master file (SDHM)?"
             ).format(name=xml_pfad.name)
         )
 
@@ -210,14 +209,13 @@ def parse_sdhma(xml_pfad: Path) -> Dict[str, Any]:
     try:
         root = ET.parse(xml_pfad).getroot()
     except ET.ParseError as e:
-        raise ValueError(tr("{name} ist keine gültige XML-Datei: {e}").format(name=xml_pfad.name, e=e)) from e
+        raise ValueError(tr("{name} is not a valid XML file: {e}").format(name=xml_pfad.name, e=e)) from e
 
     bedarfe = _finde_alle(root, "verordnungsbedarf")
     if not bedarfe:
         raise ValueError(
             tr(
-                "{name} enthält keine <verordnungsbedarf>-Elemente. Ist das wirklich die "
-                "KBV-Stammdatei Heilmittelanlagen (SDHMA)?"
+                "{name} contains no <verordnungsbedarf> elements. Is this really the KBV master file for remedy annexes (SDHMA)?"
             ).format(name=xml_pfad.name)
         )
 
@@ -336,15 +334,14 @@ def main() -> None:
 
     parser = argparse.ArgumentParser(
         description=tr(
-            "Erzeugt data/diagnosegruppen.json und data/verordnungsbedarf.json aus "
-            "den KBV-Heilmittelstammdateien."
+            "Generates data/diagnosegruppen.json and data/verordnungsbedarf.json from the KBV remedy master files."
         ),
     )
     add_lang_argument(parser)
     parser.add_argument("--quellen", "-q", default=str(STANDARD_QUELLEN),
-                        help=tr("Verzeichnis mit den XML-Dateien (Standard: {name}/)").format(name=STANDARD_QUELLEN.name))
-    parser.add_argument("--sdhm", help=tr("Pfad zur Heilmittelstammdatei (überschreibt die Suche)"))
-    parser.add_argument("--sdhma", help=tr("Pfad zur Stammdatei Heilmittelanlagen"))
+                        help=tr("Directory with the XML files (default: {name}/)").format(name=STANDARD_QUELLEN.name))
+    parser.add_argument("--sdhm", help=tr("Path to the remedy master file (overrides the search)"))
+    parser.add_argument("--sdhma", help=tr("Path to the master file for remedy annexes"))
     args = parser.parse_args()
 
     quellen = Path(args.quellen)
@@ -352,7 +349,7 @@ def main() -> None:
     sdhma = Path(args.sdhma) if args.sdhma else _neueste(quellen, "sdhma")
 
     if not sdhm and not sdhma:
-        print(tr("Fehler: keine sdhm*/sdhma*-XML in {quellen} gefunden.").format(quellen=quellen), file=sys.stderr)
+        print(tr("Error: no sdhm*/sdhma* XML found in {quellen}.").format(quellen=quellen), file=sys.stderr)
         sys.exit(2)
 
     geschrieben = 0
@@ -361,15 +358,15 @@ def main() -> None:
         (sdhma, parse_sdhma, ZIEL_VERORDNUNGSBEDARF, "Verordnungsbedarf"),
     ):
         if not pfad:
-            print(tr("Übersprungen: keine Quelldatei für {was}.").format(was=was))
+            print(tr("Skipped: no source file for {was}.").format(was=was))
             continue
         if not pfad.is_file():
-            print(tr("Fehler: Datei nicht gefunden: {pfad}").format(pfad=pfad), file=sys.stderr)
+            print(tr("Error: File not found: {pfad}").format(pfad=pfad), file=sys.stderr)
             sys.exit(2)
         try:
             daten = parser_fn(pfad)
         except ValueError as e:
-            print(tr("Fehler: {e}").format(e=e), file=sys.stderr)
+            print(tr("Error: {e}").format(e=e), file=sys.stderr)
             sys.exit(1)
 
         ziel.parent.mkdir(parents=True, exist_ok=True)
@@ -377,22 +374,22 @@ def main() -> None:
         geschrieben += 1
 
         q = daten["_quelle"]
-        print(tr("{was} eingelesen: {datei}").format(was=was, datei=q['datei']))
-        print(tr("  Schnittstelle {schnittstelle} Version {version}, gültig {gueltig}").format(schnittstelle=q.get('schnittstelle', '?'), version=q.get('version', '?'), gueltig=q.get('gueltig', '?')))
+        print(tr("{was} read: {datei}").format(was=was, datei=q['datei']))
+        print(tr("  Interface {schnittstelle} version {version}, valid {gueltig}").format(schnittstelle=q.get('schnittstelle', '?'), version=q.get('version', '?'), gueltig=q.get('gueltig', '?')))
         if was == "Diagnosegruppen":
-            print(tr("  {anzahl_diagnosegruppen} Diagnosegruppen in {anzahl_kapitel} Kapiteln").format(anzahl_diagnosegruppen=q['anzahl_diagnosegruppen'], anzahl_kapitel=q['anzahl_kapitel']))
+            print(tr("  {anzahl_diagnosegruppen} diagnosis groups in {anzahl_kapitel} chapters").format(anzahl_diagnosegruppen=q['anzahl_diagnosegruppen'], anzahl_kapitel=q['anzahl_kapitel']))
             for kap in daten["kapitel"]:
                 print(f"    {len(kap['diagnosegruppen']):4}  {kap['kapitel']}. {kap['bereich']}")
         else:
-            print(tr("  {anzahl_icd} ICD-Codes aus {anzahl_verordnungsbedarfe} Verordnungsbedarfen").format(anzahl_icd=q['anzahl_icd'], anzahl_verordnungsbedarfe=q['anzahl_verordnungsbedarfe']))
+            print(tr("  {anzahl_icd} ICD codes from {anzahl_verordnungsbedarfe} prescription requirements").format(anzahl_icd=q['anzahl_icd'], anzahl_verordnungsbedarfe=q['anzahl_verordnungsbedarfe']))
             for anlage, anzahl in q["anlagen"].items():
                 print(f"    {anzahl:4}  {anlage}")
             if q["ohne_icd_code"]:
-                print(tr("    {ohne_icd_code:4}  Einträge ohne ICD-Code übersprungen").format(ohne_icd_code=q['ohne_icd_code']))
-        print(tr("  Geschrieben: {ziel}\n").format(ziel=ziel))
+                print(tr("    {ohne_icd_code:4}  entries without ICD code skipped").format(ohne_icd_code=q['ohne_icd_code']))
+        print(tr("  Written: {ziel}\n").format(ziel=ziel))
 
     if geschrieben:
-        print(tr("Im Programm über 'Codelisten neu laden' im Verordnungsblatt aktivieren."))
+        print(tr("Activate in the program via 'Reload code lists' in the prescription form."))
 
 
 if __name__ == "__main__":

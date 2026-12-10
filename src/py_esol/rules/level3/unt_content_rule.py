@@ -43,7 +43,7 @@ class UntContentRule(RuleInterface):
                         ValidationError.error(
                             3,
                             "1.3.UNT.1",
-                            tr("UNT: Feld 'Anzahl Einheiten' (0074) ist ein Pflichtfeld."),
+                            tr("UNT: Field 'number of units' (0074) is mandatory."),
                             "UNT",
                             seg_index,
                         )
@@ -55,7 +55,7 @@ class UntContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.UNT.1",
-                                tr("UNT: 'Anzahl Einheiten' (\"{anzahl_einheiten}\") muss genau 6-stellig numerisch sein (mit führenden Nullen).").format(anzahl_einheiten=anzahl_einheiten),
+                                tr("UNT: 'Number of units' (\"{anzahl_einheiten}\") must be exactly 6 numeric digits (with leading zeros).").format(anzahl_einheiten=anzahl_einheiten),
                                 "UNT",
                                 seg_index,
                             )
@@ -70,7 +70,7 @@ class UntContentRule(RuleInterface):
                                 ValidationError.error(
                                     3,
                                     "1.3.UNT.1",
-                                    tr("UNT: Angegebene Anzahl Einheiten ({anzahl_einheiten}) stimmt nicht mit der tatsächlichen Segmentanzahl ({actual_segment_count}) überein.").format(anzahl_einheiten=anzahl_einheiten, actual_segment_count=actual_segment_count),
+                                    tr("UNT: Stated number of units ({anzahl_einheiten}) does not match the actual segment count ({actual_segment_count}).").format(anzahl_einheiten=anzahl_einheiten, actual_segment_count=actual_segment_count),
                                     "UNT",
                                     seg_index,
                                 )
@@ -86,7 +86,7 @@ class UntContentRule(RuleInterface):
                         ValidationError.error(
                             3,
                             "1.3.UNT.2",
-                            tr("UNT: Feld 'Nachrichtenreferenznummer' (0062) ist ein Pflichtfeld."),
+                            tr("UNT: Field 'message reference number' (0062) is mandatory."),
                             "UNT",
                             seg_index,
                         )
@@ -97,7 +97,7 @@ class UntContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.UNT.2",
-                                tr("UNT: Nachrichtenreferenznummer \"{unt_ref_number}\" überschreitet 14 Zeichen.").format(unt_ref_number=unt_ref_number),
+                                tr("UNT: Message reference number \"{unt_ref_number}\" exceeds 14 characters.").format(unt_ref_number=unt_ref_number),
                                 "UNT",
                                 seg_index,
                             )
@@ -112,7 +112,7 @@ class UntContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.UNT.2",
-                                tr("UNT: Nachrichtenreferenznummer (\"{unt_ref_number}\") stimmt nicht mit der aus dem UNH-Segment (\"{unh_ref_number}\") überein.").format(unt_ref_number=unt_ref_number, unh_ref_number=unh_ref_number),
+                                tr("UNT: Message reference number (\"{unt_ref_number}\") does not match the one from the UNH segment (\"{unh_ref_number}\").").format(unt_ref_number=unt_ref_number, unh_ref_number=unh_ref_number),
                                 "UNT",
                                 seg_index,
                             )

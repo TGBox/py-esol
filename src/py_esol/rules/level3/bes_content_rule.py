@@ -48,7 +48,7 @@ class BesContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.11.1",
-                                tr("BES (Block {block_idx}): BES-Segment darf bei VK 03 (Zuzahlungsforderung) nicht vorhanden sein.").format(block_idx=block_idx),
+                                tr("BES (block {block_idx}): BES segment must not be present for VK 03 (co-payment claim).").format(block_idx=block_idx),
                                 "BES",
                                 bes_seg_index,
                             )
@@ -61,7 +61,7 @@ class BesContentRule(RuleInterface):
                         ValidationError.error(
                             3,
                             "1.3.11.1",
-                            tr("INV-Block {block_idx}: BES-Segment fehlt. Bei VK {vk} muss ein BES-Segment vorhanden sein.").format(block_idx=block_idx, vk=vk),
+                            tr("INV block {block_idx}: BES segment missing. With VK {vk} a BES segment must be present.").format(block_idx=block_idx, vk=vk),
                             "INV",
                             inv_seg_index,
                         )
@@ -136,8 +136,7 @@ class BesContentRule(RuleInterface):
                             3,
                             "1.3.11.2",
                             tr(
-                                "BES (Block {block_idx}): Gesamtbetrag Brutto {v2} stimmt nicht mit "
-                                "berechnetem Wert {v3} überein (Differenz: {v4})."
+                                "BES (block {block_idx}): Gross total {v2} does not match calculated value {v3} (difference: {v4})."
                             ).format(block_idx=block_idx, v2=ContentHelper.format_decimal(bes_brutto), v3=ContentHelper.format_decimal(calculated_brutto), v4=ContentHelper.format_decimal(abs(bes_brutto - calculated_brutto))),
                             "BES",
                             bes_seg_index,
@@ -160,8 +159,7 @@ class BesContentRule(RuleInterface):
                                 3,
                                 "1.3.11.4",
                                 tr(
-                                    "BES (Block {block_idx}): Gesamtbetrag prozentuale Zuzahlung {v2} stimmt "
-                                    "nicht mit berechnetem Wert {v3} überein."
+                                    "BES (block {block_idx}): Total percentage co-payment {v2} does not match calculated value {v3}."
                                 ).format(block_idx=block_idx, v2=ContentHelper.format_decimal(bes_proz_zuz), v3=ContentHelper.format_decimal(calculated_proz_zuz)),
                                 "BES",
                                 bes_seg_index,
@@ -190,8 +188,7 @@ class BesContentRule(RuleInterface):
                                 3,
                                 "1.3.11.3",
                                 tr(
-                                    "BES (Block {block_idx}): Gesamtbetrag Zuzahlung {v2} ≠ prozentuale "
-                                    "Zuzahlung {v3} + pauschale Zuzahlung {v4} = {v5}."
+                                    "BES (block {block_idx}): Total co-payment {v2} ≠ percentage co-payment {v3} + flat co-payment {v4} = {v5}."
                                 ).format(block_idx=block_idx, v2=ContentHelper.format_decimal(bes_ges_zuz), v3=ContentHelper.format_decimal(calc_proz_zuz), v4=ContentHelper.format_decimal(calc_pausch_zuz), v5=ContentHelper.format_decimal(calculated_ges_zuz)),
                                 "BES",
                                 bes_seg_index,
@@ -212,8 +209,7 @@ class BesContentRule(RuleInterface):
                                 3,
                                 "1.3.11.5",
                                 tr(
-                                    "BES (Block {block_idx}): Pauschaler Zuzahlungsbetrag {v2} — erwartet: "
-                                    "{v3} (10,00 EUR, max Brutto - proz. Zuzahlung)."
+                                    "BES (block {block_idx}): Flat co-payment {v2} — expected: {v3} (10.00 EUR, max gross - perc. co-payment)."
                                 ).format(block_idx=block_idx, v2=ContentHelper.format_decimal(bes_pausch_zuz), v3=ContentHelper.format_decimal(expected_pausch)),
                                 "BES",
                                 bes_seg_index,

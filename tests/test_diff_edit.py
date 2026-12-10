@@ -235,8 +235,8 @@ def test_belegansicht_ist_nur_lesbar(editor):
     editor._on_diff_scope_changed()
 
     assert editor.txt_mod.cget("state") == "disabled"
-    assert "Vergleich" in editor.frame_mod.cget("text")
-    assert "Ganze Datei" in editor.lbl_diff_status.cget("text")
+    assert "comparison" in editor.frame_mod.cget("text")
+    assert "Whole file" in editor.lbl_diff_status.cget("text")
 
 
 def test_handbearbeitung_wird_erkannt_und_angezeigt(editor):
@@ -245,8 +245,8 @@ def test_handbearbeitung_wird_erkannt_und_angezeigt(editor):
 
     assert editor.manual_content is not None
     assert "Praxis Neu" in editor.manual_content
-    assert "HANDBEARBEITET" in editor.frame_mod.cget("text")
-    assert "NICHT enthalten" in editor.lbl_diff_status.cget("text")
+    assert "EDITED MANUALLY" in editor.frame_mod.cget("text")
+    assert "NOT" in editor.lbl_diff_status.cget("text")
 
 
 def test_handbearbeitung_ueberlebt_neuaufbau_der_vorschau(editor):

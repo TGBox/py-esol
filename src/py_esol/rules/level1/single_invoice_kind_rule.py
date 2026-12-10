@@ -32,7 +32,7 @@ class SingleRechnungsartRule(RuleInterface):
                 context.create_validation_error(
                     1,
                     "1.1.11",
-                    tr("Gemischte Rechnungsarten in einer Datei nicht erlaubt: {rechnungsarten}").format(rechnungsarten=rechnungsarten),
+                    tr("Mixed invoice types in one file are not allowed: {rechnungsarten}").format(rechnungsarten=rechnungsarten),
                     "REC",
                 )
             )

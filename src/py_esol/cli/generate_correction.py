@@ -22,51 +22,51 @@ def main() -> None:
         sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
     parser = argparse.ArgumentParser(
-        description=tr("ESOL Korrektur & Zuzahlungsnachforderung Generator (VKZ 02 / 03 / 04)")
+        description=tr("ESOL correction & co-payment claim generator (VKZ 02 / 03 / 04)")
     )
     add_lang_argument(parser)
-    parser.add_argument("input_file", help=tr("Pfad zur ursprünglichen ESOL-Datei"))
+    parser.add_argument("input_file", help=tr("Path to the original ESOL file"))
     parser.add_argument(
         "output_file",
         nargs="?",
         default=None,
-        help=tr("Optionaler Zielpfad für die generierte Datei"),
+        help=tr("Optional target path for the generated file"),
     )
     parser.add_argument(
         "--out-dir",
         "-o",
         default=None,
-        help=tr("Zielverzeichnis für generierte Korrekturdatei"),
+        help=tr("Target directory for the generated correction file"),
     )
     parser.add_argument(
         "--type",
         "-t",
         default="03",
         choices=["02", "03", "04", "10"],
-        help=tr("Verarbeitungskennzeichen: 02 (Nachforderung), 03 (Zuzahlungsforderung), 04 (Korrekturrechnung), 10 (Wiederaufnahme Blankoverordnung)"),
+        help=tr("Processing code: 02 (supplementary claim), 03 (co-payment claim), 04 (corrective invoice), 10 (resumption of blank prescription)"),
     )
     parser.add_argument(
         "--new-rec-nr",
         default=None,
-        help=tr("Neue Rechnungsnummer (standardmäßig automatisch)"),
+        help=tr("New invoice number (automatic by default)"),
     )
     parser.add_argument(
         "--new-rec-date",
         default=None,
-        help=tr("Neues Rechnungsdatum JJJJMMTT (standardmäßig heute)"),
+        help=tr("New invoice date YYYYMMDD (today by default)"),
     )
     parser.add_argument(
         "--zuzahlungskennzeichen",
         "-z",
         default=None,
         choices=["0", "1", "2", "3", "4", "5"],
-        help=tr("Zuzahlungskennzeichen (0=keine gesetzl. Zuzahlung, 1=befreit, 2=trotz Aufforderung nicht gezahlt, 3=pflichtig, 4=pflichtig zu befreit, 5=befreit zu pflichtig)"),
+        help=tr("Co-payment indicator (0=no statutory co-payment, 1=exempt, 2=not paid despite request, 3=required, 4=required to exempt, 5=exempt to required)"),
     )
     parser.add_argument(
         "--belege",
         nargs="*",
         default=None,
-        help=tr("Ausgewählte Belegnummern, die übernommen werden sollen"),
+        help=tr("Selected record numbers to include"),
     )
     parser.add_argument(
         "--mengendifferenz",
@@ -74,9 +74,7 @@ def main() -> None:
         default=None,
         metavar="MENGE",
         help=tr(
-            "Nur mit --type=02: je Termin MENGE Zeitintervalle nachfordern (z. B. "
-            "1). Andere Positionen und die 10-€-Zuzahlung entfallen (Anlage 1, "
-            "7.4.1). Positionsliste: data/zeitintervall_positionen.json"
+            "Only with --type=02: claim QUANTITY time intervals per appointment (e.g. 1). Other items and the €10 co-payment are dropped (Annex 1, 7.4.1). Item list: data/zeitintervall_positionen.json"
         ),
     )
 
@@ -84,7 +82,7 @@ def main() -> None:
     input_path = Path(args.input_file)
 
     if args.mengendifferenz is not None and args.type != "02":
-        parser.error(tr("--mengendifferenz gibt es nur bei --type=02 (Nachforderung)"))
+        parser.error(tr("--mengendifferenz is only available with --type=02 (supplementary claim)"))
 
     beleg_modifications = None
     belege = args.belege
@@ -98,22 +96,20 @@ def main() -> None:
                 )
                 ausgelassen = [b for b in bericht if b["ausgelassen"]]
                 belege = [b["belegnr"] for b in bericht if not b["ausgelassen"]]
-                print(tr("Mengendifferenz {mengendifferenz:g} je Termin für {n_belege} Beleg(e).").format(mengendifferenz=args.mengendifferenz, n_belege=len(belege)))
+                print(tr("Quantity difference {mengendifferenz:g} per appointment for {n_belege} record(s).").format(mengendifferenz=args.mengendifferenz, n_belege=len(belege)))
                 for b in ausgelassen:
-                    print(tr("  Beleg {belegnr}: keine Zeitintervall-Position — nicht in der Datei").format(belegnr=b['belegnr']))
+                    print(tr("  Record {belegnr}: no time-interval item — not included in the file").format(belegnr=b['belegnr']))
                 for b in bericht:
                     if b["freitext"] and not b["ausgelassen"]:
-                        print(tr("  Beleg {belegnr}: enthält TXT/MWS — bitte von Hand prüfen").format(belegnr=b['belegnr']))
+                        print(tr("  Record {belegnr}: contains TXT/MWS — please check manually").format(belegnr=b['belegnr']))
                 print()
                 if not belege:
-                    raise ValueError(tr("Kein Beleg mit Zeitintervall-Positionen — es wird keine Datei erzeugt."))
+                    raise ValueError(tr("No record with time-interval items — no file is created."))
             else:
                 unveraendert = vk02_unveraenderte_belege(raw, selected_belegnr_list=args.belege)
                 if unveraendert:
                     print(tr(
-                        "WARNUNG: {n_unveraendert} Beleg(e) werden unverändert übernommen und "
-                        "fordern damit bereits Abgerechnetes erneut an (Anlage 1, 7.4.1). Für "
-                        "fehlende Mengen --mengendifferenz verwenden."
+                        "WARNING: {n_unveraendert} record(s) are taken over unchanged and thus claim already billed items again (Annex 1, 7.4.1). Use --mengendifferenz for missing quantities."
                     ).format(n_unveraendert=len(unveraendert)))
                     print()
 
@@ -125,11 +121,10 @@ def main() -> None:
             )
             if ausgeschlossen:
                 print(tr(
-                    "{n_ausgeschlossen} Beleg(e) nicht forderungsfähig und daher nicht in "
-                    "der Datei:"
+                    "{n_ausgeschlossen} record(s) not claimable and therefore not in the file:"
                 ).format(n_ausgeschlossen=len(ausgeschlossen)))
                 for e in ausgeschlossen:
-                    print(tr("  Beleg {belegnr}: {grund}").format(belegnr=e['belegnr'], grund=e['grund']))
+                    print(tr("  Record {belegnr}: {grund}").format(belegnr=e['belegnr'], grund=e['grund']))
                 print()
 
         res_path = generate_correction_file(
@@ -143,9 +138,9 @@ def main() -> None:
             out_dir=Path(args.out_dir) if args.out_dir else None,
             beleg_modifications=beleg_modifications,
         )
-        print(tr("Korrekturdatei (VKZ {type}) erfolgreich erstellt: {res_path}").format(type=args.type, res_path=res_path))
+        print(tr("Correction file (VKZ {type}) created successfully: {res_path}").format(type=args.type, res_path=res_path))
     except Exception as e:
-        print(tr("Fehler bei Erstellung der Korrekturdatei: {e}").format(e=e), file=sys.stderr)
+        print(tr("Error while creating the correction file: {e}").format(e=e), file=sys.stderr)
         sys.exit(1)
 
 

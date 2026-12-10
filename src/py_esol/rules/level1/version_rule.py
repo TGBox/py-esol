@@ -63,8 +63,7 @@ class VersionRule(RuleInterface):
                         1,
                         "1.1.13",
                         tr(
-                            "UNH-Segment an Position {index}: Ungültige Nachrichtenkennung "
-                            "\"{msg_id_str}\". Erlaubt sind: {liste}."
+                            "UNH segment at position {index}: Invalid message identifier \"{msg_id_str}\". Permitted: {liste}."
                         ).format(index=index, msg_id_str=msg_id_str, liste=", ".join(all_valid_types)),
                         "UNH",
                         f"{index}",
@@ -93,8 +92,7 @@ class VersionRule(RuleInterface):
                     1,
                     "1.1.12",
                     tr(
-                        "Verschiedene TA-Versionen in einer Datei gefunden: {found}. Eine Datei "
-                        "darf nur Rechnungen einer TA-Version enthalten."
+                        "Different TA versions found in one file: {found}. A file may only contain invoices of one TA version."
                     ).format(found=found),
                     "UNH",
                 )
@@ -107,7 +105,7 @@ class VersionRule(RuleInterface):
                     context.create_validation_error(
                         1,
                         "1.1.12",
-                        tr("UNH-Nachrichtenkennung referenziert Version \"{version}\", erwartet: {expected}.").format(version=version, expected=expected),
+                        tr("UNH message identifier references version \"{version}\", expected: {expected}.").format(version=version, expected=expected),
                         "UNH",
                     )
                 )

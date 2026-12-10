@@ -33,9 +33,9 @@ class RecipeTreeFrame(ttk.Frame):
         bar = ttk.Frame(self)
         bar.pack(fill="x", pady=(0, 10))
 
-        ttk.Button(bar, text=tr("➕ Alle aufklappen"), command=self._expand_all).pack(side="left", padx=2)
-        ttk.Button(bar, text=tr("➖ Alle zuklappen"), command=self._collapse_all).pack(side="left", padx=2)
-        ttk.Button(bar, text=tr("📋 Verordnungen"), command=self._show_verordnungen).pack(side="left", padx=(10, 2))
+        ttk.Button(bar, text=tr("➕ Expand all"), command=self._expand_all).pack(side="left", padx=2)
+        ttk.Button(bar, text=tr("➖ Collapse all"), command=self._collapse_all).pack(side="left", padx=2)
+        ttk.Button(bar, text=tr("📋 Prescriptions"), command=self._show_verordnungen).pack(side="left", padx=(10, 2))
 
         ttk.Label(bar, text=tr(" Filter:")).pack(side="left", padx=(15, 5))
         self.search_entry = ttk.Entry(bar, width=28)
@@ -50,9 +50,9 @@ class RecipeTreeFrame(ttk.Frame):
         cols = ("details", "raw")
         self.tree = ttk.Treeview(self, columns=cols, selectmode="browse")
 
-        self.tree.heading("#0", text=tr("Struktur / Segment (Klartext)"))
-        self.tree.heading("details", text=tr("Inhalte in Klartext"))
-        self.tree.heading("raw", text=tr("Rohsegment (EDIFACT)"))
+        self.tree.heading("#0", text=tr("Structure / segment (plain text)"))
+        self.tree.heading("details", text=tr("Contents in plain text"))
+        self.tree.heading("raw", text=tr("Raw segment (EDIFACT)"))
 
         self.tree.column("#0", width=340, anchor="w", stretch=False)
         self.tree.column("details", width=520, anchor="w", stretch=True)
@@ -85,9 +85,9 @@ class RecipeTreeFrame(ttk.Frame):
 
         anzahl = len(self._index)
         if nur_treffer is None:
-            self.lbl_status.config(text=tr("{anzahl} Knoten").format(anzahl=anzahl))
+            self.lbl_status.config(text=tr("{anzahl} nodes").format(anzahl=anzahl))
         else:
-            self.lbl_status.config(text=tr("{anzahl} Treffer").format(anzahl=anzahl))
+            self.lbl_status.config(text=tr("{anzahl} hits").format(anzahl=anzahl))
 
     def _insert_node(self, parent_iid: str, node: Dict[str, Any], tiefe: int,
                      nur_treffer: Optional[set]) -> Optional[str]:

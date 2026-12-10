@@ -31,7 +31,7 @@ class EncodingRule(RuleInterface):
                 context.create_validation_error(
                     1,
                     "1.1.1",
-                    tr("Datei enthält UTF-8 BOM. Die Datei muss ISO-8859-1 kodiert sein."),
+                    tr("File contains a UTF-8 BOM. The file must be ISO-8859-1 encoded."),
                 )
             )
             return errors
@@ -42,7 +42,7 @@ class EncodingRule(RuleInterface):
                 context.create_validation_error(
                     1,
                     "1.1.1",
-                    tr("Datei enthält UTF-16 LE BOM. Die Datei muss ISO-8859-1 kodiert sein."),
+                    tr("File contains a UTF-16 LE BOM. The file must be ISO-8859-1 encoded."),
                 )
             )
             return errors
@@ -53,7 +53,7 @@ class EncodingRule(RuleInterface):
                 context.create_validation_error(
                     1,
                     "1.1.1",
-                    tr("Datei enthält UTF-16 BE BOM. Die Datei muss ISO-8859-1 kodiert sein."),
+                    tr("File contains a UTF-16 BE BOM. The file must be ISO-8859-1 encoded."),
                 )
             )
             return errors
@@ -65,8 +65,7 @@ class EncodingRule(RuleInterface):
                     1,
                     "1.1.1",
                     tr(
-                        "Datei scheint UTF-8 kodiert zu sein (Multibyte-Sequenzen erkannt). Die "
-                        "Datei muss ISO-8859-1 kodiert sein."
+                        "File appears to be UTF-8 encoded (multi-byte sequences detected). The file must be ISO-8859-1 encoded."
                     ),
                 )
             )

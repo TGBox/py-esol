@@ -47,7 +47,7 @@ def test_support_helper_positions_zusatz_children():
     fields = [["26", "00501"], "54103", "1,00", "45,50", "20260116", "4,55"]
     children = sh._zusatz_children(ids, "EHE", fields)
     assert len(children) >= 1
-    assert children[0]["label"] == "Leistungsbezeichnung"
+    assert children[0]["label"] == "Service description"
     assert "Sensomotorisch" in children[0]["details"]
 
 

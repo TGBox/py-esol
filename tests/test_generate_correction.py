@@ -453,7 +453,7 @@ def test_vk03_lehnt_fehlende_gesetzliche_zuzahlung_ab(tmp_path: Path):
     orig_file = tmp_path / "orig_zkz_vk03.txt"
     orig_file.write_text(orig_esol, encoding="iso-8859-1")
 
-    with pytest.raises(ValueError, match="kein Beleg für eine Zuzahlungsforderung"):
+    with pytest.raises(ValueError, match="No record is left for a co-payment claim"):
         generate_correction_file(
             orig_file, target_vk="03", new_rec_nr="99", zuzahlungskennzeichen="0"
         )

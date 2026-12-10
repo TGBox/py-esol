@@ -59,8 +59,8 @@ def test_quellen_beschreibung_nennt_jede_quelle():
     zeilen = codelisten.quellen_beschreibung()
     assert len(zeilen) == 5
     text = " | ".join(zeilen)
-    for stichwort in ("Positionsbezeichnungen", "Heilmittelkatalog",
-                      "Institutionskennzeichen", "Diagnosegruppen", "Verordnungsbedarf"):
+    for stichwort in ("item descriptions", "remedy catalogue",
+                      "institution codes", "diagnosis groups", "prescription requirement"):
         assert stichwort in text
 
 
@@ -97,10 +97,10 @@ def test_kodierung_der_kbv_datei_ist_repariert():
 def test_describe_diagnosegruppe_ergaenzt_den_bereich():
     text = codelisten.describe_diagnosegruppe("EN1")
     assert text.startswith("EN1 — ")
-    assert text.endswith("[Ergotherapie]")
+    assert text.endswith("[Occupational therapy]")
     # Kapitel II heißt im Original "Maßnahmen der Podologischen Therapie" —
     # ein schlichtes Abschneiden ergäbe den Genitiv.
-    assert codelisten.describe_diagnosegruppe("UI1").endswith("[Podologie]")
+    assert codelisten.describe_diagnosegruppe("UI1").endswith("[Podiatry]")
 
 
 def test_eigene_pflege_ueberstimmt_die_kbv_stammdatei(tmp_path, monkeypatch):
@@ -143,7 +143,7 @@ def test_ik_wird_zum_kassennamen_aufgeloest():
     eintrag = codelisten.kostentraeger("101777502")
     assert eintrag["name"] == "TECHNIKER KRANKENKASSE"
     assert eintrag["art"] == "gkv"
-    assert eintrag["art_text"] == "Krankenkasse / Kostenträger"
+    assert eintrag["art_text"] == "Health insurer / payer"
     assert eintrag["ort"] == "Hamburg"
 
 
@@ -154,7 +154,7 @@ def test_unfallversicherungstraeger_werden_als_solche_erkannt():
     """
     eintrag = codelisten.kostentraeger("121192344")
     assert eintrag["art"] == "uv"
-    assert eintrag["art_text"] == "Unfallversicherungsträger"
+    assert eintrag["art_text"] == "Accident insurance carrier"
     assert eintrag["name"] == "BG der Bauwirtschaft"
     assert eintrag["zusatz"] == "Hauptverwaltung"
 
@@ -205,7 +205,7 @@ def test_ik_zeilen_enthalten_anschrift_und_annahmestelle():
     text = "\n".join(zeilen)
     assert zeilen[0].startswith("108036123 — ")
     assert "Stuttgart" in text
-    assert "Datenannahmestelle (DFÜ): 107436557" in text
+    assert "Data receiving office (DFÜ): 107436557" in text
     assert codelisten.ik_zeilen("480512931") == []
 
 
@@ -263,8 +263,8 @@ def test_verordnungsbedarf_meldet_unterformen():
     assert ergebnis["treffer"] == []
     assert ergebnis["genau"] is False
     assert len(ergebnis["unterformen"]) >= 5
-    assert "nicht für G35 selbst" in ergebnis["text"]
-    assert "Unterformen" in ergebnis["text"]
+    assert "not for G35 itself" in ergebnis["text"]
+    assert "subcodes" in ergebnis["text"]
 
 
 def test_verordnungsbedarf_ohne_eintrag_bleibt_leer():
@@ -279,7 +279,7 @@ def test_verordnungsbedarf_zeilen_nennen_diagnosegruppen_und_stand():
     text = "\n".join(zeilen)
     assert "Besonderer Verordnungsbedarf" in text
     assert "Maßnahmen der Ergotherapie: EN1" in text
-    assert "Stand der Stammdatei" in text
+    assert "Master file version" in text
     assert codelisten.verordnungsbedarf_zeilen("M54.5") == []
 
 
@@ -379,7 +379,7 @@ def test_leere_zusatzquelle_liefert_keinen_klartext(tmp_path, monkeypatch):
 
 
 def test_bereich_kurz():
-    assert codelisten.bereich_kurz("Maßnahmen der Podologischen Therapie") == "Podologie"
+    assert codelisten.bereich_kurz("Maßnahmen der Podologischen Therapie") == "Podiatry"
     assert codelisten.bereich_kurz("Etwas Unbekanntes") == "Etwas Unbekanntes"
     assert codelisten.bereich_kurz("") == ""
     assert codelisten.bereich_kurz(None) == ""

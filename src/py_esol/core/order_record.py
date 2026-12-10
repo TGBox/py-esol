@@ -34,39 +34,39 @@ from py_esol.i18n import tr
 
 SATZLAENGE = 348
 
-FEHLER = "FEHLER"
-WARNUNG = "WARNUNG"
-HINWEIS = "HINWEIS"
+FEHLER = "ERROR"
+WARNUNG = "WARNING"
+HINWEIS = "NOTE"
 OK = "OK"
 
 # (Schlüssel, erste Stelle, Länge, Beschriftung) — Stellen ab 1 gezählt
 FELDER: List[Tuple[str, int, int, str]] = [
-    ("kennung", 1, 6, tr("Identifikator")),
+    ("kennung", 1, 6, tr("Identifier")),
     ("version", 7, 2, tr("Version")),
-    ("laenge", 9, 8, tr("Länge des Auftragssatzes")),
-    ("sequenz", 17, 3, tr("Sequenznummer")),
-    ("dateiname", 20, 8, tr("Dateiname (Verfahren + Transfer-Nr.)")),
-    ("spezifikation", 28, 5, tr("Spezifikation")),
-    ("absender_eigner", 33, 15, tr("Absender (Eigner)")),
-    ("absender_physisch", 48, 15, tr("Absender (physikalisch)")),
-    ("empfaenger_nutzer", 63, 15, tr("Empfänger (Nutzer)")),
-    ("empfaenger_physisch", 78, 15, tr("Empfänger (physikalisch)")),
-    ("fehler_nummer", 93, 6, tr("Fehler-Nummer")),
-    ("fehler_massnahme", 99, 6, tr("Fehler-Maßnahme")),
-    ("logischer_name", 105, 11, tr("Logischer Dateiname")),
-    ("erstellt", 116, 14, tr("Erstellt")),
-    ("gesendet", 130, 14, tr("Gesendet")),
-    ("empfangen_1", 144, 14, tr("Empfangen (Start)")),
-    ("empfangen_2", 158, 14, tr("Empfangen (Ende)")),
-    ("dateiversion", 172, 6, tr("Dateiversion")),
-    ("korrektur", 178, 1, tr("Korrektur")),
-    ("groesse_nutzdaten", 179, 12, tr("Dateigröße Nutzdaten")),
-    ("groesse_uebertragen", 191, 12, tr("Dateigröße übertragen")),
-    ("zeichensatz", 203, 2, tr("Zeichensatz")),
-    ("komprimierung", 205, 2, tr("Komprimierung")),
-    ("verschluesselung", 207, 2, tr("Verschlüsselung")),
-    ("signatur", 209, 2, tr("Elektronische Unterschrift")),
-    ("uebertragungsweg", 230, 1, tr("Übertragungsweg")),
+    ("laenge", 9, 8, tr("Length of the order record")),
+    ("sequenz", 17, 3, tr("Sequence number")),
+    ("dateiname", 20, 8, tr("File name (procedure + transfer no.)")),
+    ("spezifikation", 28, 5, tr("Specification")),
+    ("absender_eigner", 33, 15, tr("Sender (owner)")),
+    ("absender_physisch", 48, 15, tr("Sender (physical)")),
+    ("empfaenger_nutzer", 63, 15, tr("Recipient (user)")),
+    ("empfaenger_physisch", 78, 15, tr("Recipient (physical)")),
+    ("fehler_nummer", 93, 6, tr("Error number")),
+    ("fehler_massnahme", 99, 6, tr("Error action")),
+    ("logischer_name", 105, 11, tr("Logical file name")),
+    ("erstellt", 116, 14, tr("Created")),
+    ("gesendet", 130, 14, tr("Sent")),
+    ("empfangen_1", 144, 14, tr("Received (start)")),
+    ("empfangen_2", 158, 14, tr("Received (end)")),
+    ("dateiversion", 172, 6, tr("File version")),
+    ("korrektur", 178, 1, tr("Correction")),
+    ("groesse_nutzdaten", 179, 12, tr("File size payload")),
+    ("groesse_uebertragen", 191, 12, tr("File size transferred")),
+    ("zeichensatz", 203, 2, tr("Character set")),
+    ("komprimierung", 205, 2, tr("Compression")),
+    ("verschluesselung", 207, 2, tr("Encryption")),
+    ("signatur", 209, 2, tr("Electronic signature")),
+    ("uebertragungsweg", 230, 1, tr("Transfer route")),
 ]
 
 # Felder, die in der Klartextanzeige erscheinen (der Rest ist Technik)
@@ -79,7 +79,7 @@ ANZEIGE = [
 
 # Belegt durch die Richtlinien bzw. tools/generate_auf.py
 _ZEICHENSATZ = {"I1": "ISO-8859-1", "I5": "ISO-8859-15"}
-_KEINE = {"00": tr("keine")}
+_KEINE = {"00": tr("none")}
 
 _IK_FELDER = ("absender_eigner", "absender_physisch",
               "empfaenger_nutzer", "empfaenger_physisch")
@@ -158,7 +158,7 @@ def _code(wert: str, tabelle: Dict[str, str]) -> str:
     w = wert.strip()
     if w in tabelle:
         return f"{w} ({tabelle[w]})"
-    return tr("{w} (Bedeutung nicht hinterlegt)").format(w=w) if w else "—"
+    return tr("{w} (meaning not available)").format(w=w) if w else "—"
 
 
 def klartext(name: str, wert: str) -> str:
@@ -201,7 +201,7 @@ def _lese_nutzdaten(pfad: Path) -> _Nutzdaten:
     segmente = [tok.parse_segment(s) for s in tok.tokenize_segments(text)]
     unb = next((s for s in segmente if s.get("tag") == "UNB"), None)
     if unb is None:
-        raise ValueError(tr("Kein UNB-Segment in der Nutzdatendatei."))
+        raise ValueError(tr("No UNB segment in the payload file."))
     g = ContentHelper.get_field
     kostentraeger: List[str] = []
     le_ik = ""
@@ -254,30 +254,29 @@ def datenannahmestelle(kostentraeger_ik: str, max_schritte: int = 4
 
 def _versand_zeilen(kostentraeger_ik: str, stelle: Dict[str, str],
                     weg: List[str]) -> List[str]:
-    zeilen = [tr("Kostenträger: {v2}").format(v2=codelisten.describe_ik(kostentraeger_ik))]
+    zeilen = [tr("Payer: {v2}").format(v2=codelisten.describe_ik(kostentraeger_ik))]
     if len(weg) > 1:
-        zeilen.append(tr("  verweist in der Kostenträgerdatei auf: {liste}").format(liste=" -> ".join(weg[1:])))
+        zeilen.append(tr("  refers in the payer file to: {liste}").format(liste=" -> ".join(weg[1:])))
     if not stelle:
         zeilen.append(tr(
-            "  Keine Datenannahmestelle in der Kostenträgerdatei gefunden — bitte in "
-            "der aktuellen Kostenträgerdatei nachsehen."
+            "  No data receiving office found in the payer file — please check the current payer file."
         ))
         return zeilen
     text = codelisten.describe_ik(stelle["ik"])
     if stelle.get("art_text"):
         text += f" [{stelle['art_text']}]"
-    zeilen.append(tr("  Datenannahmestelle (DFÜ): {text}").format(text=text))
+    zeilen.append(tr("  Data receiving office (DFÜ): {text}").format(text=text))
     eintrag = codelisten.kostentraeger(stelle["ik"])
     if eintrag.get("email"):
-        zeilen.append(tr("  Mailadresse: {email}").format(email=eintrag['email']))
+        zeilen.append(tr("  E-mail address: {email}").format(email=eintrag['email']))
     else:
-        zeilen.append(tr("  Mailadresse: nicht in der Kostenträgerdatei"))
+        zeilen.append(tr("  E-mail address: not in the payer file"))
     anschrift = ", ".join(p for p in [
         str(eintrag.get("strasse", "")).strip(),
         f"{eintrag.get('plz', '')} {eintrag.get('ort', '')}".strip(),
     ] if p)
     if anschrift:
-        zeilen.append(tr("  Anschrift: {anschrift}").format(anschrift=anschrift))
+        zeilen.append(tr("  Address: {anschrift}").format(anschrift=anschrift))
     return zeilen
 
 
@@ -292,8 +291,7 @@ def _pruefe_groesse(b: Bericht, nutz: _Nutzdaten, nutz_pfad: Path) -> None:
     ist = nutz.groesse
     if soll_nutz is None or soll_ueb is None:
         b.add(FEHLER, tr(
-            "Dateigröße im Auftragssatz ist keine Zahl ({groesse_nutzdaten!r} / "
-            "{groesse_uebertragen!r})."
+            "File size in the order record is not a number ({groesse_nutzdaten!r} / {groesse_uebertragen!r})."
         ).format(groesse_nutzdaten=f['groesse_nutzdaten'], groesse_uebertragen=f['groesse_uebertragen']))
         return
 
@@ -301,24 +299,20 @@ def _pruefe_groesse(b: Bericht, nutz: _Nutzdaten, nutz_pfad: Path) -> None:
                     and f["komprimierung"].strip() in ("00", ""))
     if unveraendert:
         if soll_nutz == ist and soll_ueb == ist:
-            b.add(OK, tr("Dateigröße stimmt ({ist} Bytes).").format(ist=ist))
+            b.add(OK, tr("File size matches ({ist} bytes).").format(ist=ist))
             return
         laut_auf = (f"{soll_nutz}" if soll_nutz == soll_ueb
                     else f"{soll_nutz} / {soll_ueb}")
         b.add(FEHLER, tr(
-            "Dateigröße passt nicht: Auftragssatz {laut_auf} Bytes, Datei {ist} "
-            "Bytes (Differenz {v2:+d})."
+            "File size does not match: order record {laut_auf} bytes, file {ist} bytes (difference {v2:+d})."
         ).format(laut_auf=laut_auf, ist=ist, v2=ist - soll_nutz))
         if nutz.crlf and soll_nutz == ist - nutz.crlf:
             b.add(HINWEIS, tr(
-                "Die Datei ist genau um die Zahl ihrer Windows-Zeilenumbrüche (CR LF) "
-                "größer. Sie wurde vermutlich nach dem Erstellen des Auftragssatzes in "
-                "einem Editor gespeichert."
+                "The file is larger by exactly the number of its Windows line breaks (CR LF). It was probably saved in an editor after the order record was created."
             ))
         elif soll_nutz != soll_ueb:
             b.add(HINWEIS, tr(
-                "Die beiden Größenfelder unterscheiden sich, obwohl laut Auftragssatz "
-                "weder komprimiert noch verschlüsselt wurde."
+                "The two size fields differ although according to the order record the file was neither compressed nor encrypted."
             ))
         _hinweis_juenger(b, nutz_pfad)
         return
@@ -326,19 +320,15 @@ def _pruefe_groesse(b: Bericht, nutz: _Nutzdaten, nutz_pfad: Path) -> None:
     # Verschlüsselt oder komprimiert: Nutzdaten = Original, übertragen = Datei
     if ist == soll_ueb:
         b.add(OK, tr(
-            "Dateigröße stimmt mit der übertragenen Größe überein ({ist} Bytes; "
-            "unverschlüsselt {soll_nutz} Bytes)."
+            "File size matches the transferred size ({ist} bytes; unencrypted {soll_nutz} bytes)."
         ).format(ist=ist, soll_nutz=soll_nutz))
     elif ist == soll_nutz:
         b.add(HINWEIS, tr(
-            "Die Datei hat die unverschlüsselte Größe ({ist} Bytes). Laut "
-            "Auftragssatz wird sie verschlüsselt bzw. komprimiert mit {soll_ueb} "
-            "Bytes übertragen — die Abweichung ist dann kein Fehler."
+            "The file has the unencrypted size ({ist} bytes). According to the order record it is transferred encrypted or compressed with {soll_ueb} bytes — the deviation is therefore not an error."
         ).format(ist=ist, soll_ueb=soll_ueb))
     else:
         b.add(FEHLER, tr(
-            "Dateigröße passt nicht: Auftragssatz {soll_nutz} (unverschlüsselt) / "
-            "{soll_ueb} (übertragen) Bytes, Datei {ist} Bytes."
+            "File size does not match: order record {soll_nutz} (unencrypted) / {soll_ueb} (transferred) bytes, file {ist} bytes."
         ).format(soll_nutz=soll_nutz, soll_ueb=soll_ueb, ist=ist))
         _hinweis_juenger(b, nutz_pfad)
 
@@ -347,9 +337,7 @@ def _hinweis_juenger(b: Bericht, nutz_pfad: Path) -> None:
     try:
         if os.path.getmtime(nutz_pfad) > os.path.getmtime(b.auf_pfad) + 2:
             b.add(HINWEIS, tr(
-                "Laut Änderungsdatum wurde die Nutzdatendatei nach dem Auftragssatz "
-                "gespeichert — vermutlich nachträglich geändert. Auftragssatz neu "
-                "erstellen."
+                "According to the modification date, the payload file was saved after the order record — probably changed afterwards. Recreate the order record."
             ))
     except OSError:
         pass
@@ -365,32 +353,29 @@ def _pruefe_ik(b: Bericht, nutz: _Nutzdaten) -> List[str]:
                        or (nutz.le_ik and nutz.le_ik in empfaenger)))
     if vertauscht:
         b.add(FEHLER, tr(
-            "Absender und Empfänger sind im Auftragssatz vertauscht: als Absender "
-            "steht die Annahmestelle {v2}."
+            "Sender and recipient are swapped in the order record: the receiving office {v2} is entered as sender."
         ).format(v2=codelisten.describe_ik(nutz.unb_empfaenger)))
     else:
         if nutz.unb_absender in absender:
-            b.add(OK, tr("Absender passt zum UNB der Nutzdatendatei."))
+            b.add(OK, tr("Sender matches the UNB of the payload file."))
         else:
             b.add(FEHLER, tr(
-                "Absender im Auftragssatz ({liste}) passt nicht zum UNB-Absender "
-                "{unb_absender}."
+                "Sender in the order record ({liste}) does not match the UNB sender {unb_absender}."
             ).format(liste=' / '.join(sorted(absender)), unb_absender=nutz.unb_absender))
         if f["empfaenger_physisch"] == nutz.unb_empfaenger:
-            b.add(OK, tr("Empfänger passt zum UNB der Nutzdatendatei."))
+            b.add(OK, tr("Recipient matches the UNB of the payload file."))
         else:
             b.add(FEHLER, tr(
-                "Empfänger im Auftragssatz ({v2}) passt nicht zum UNB-Empfänger "
-                "{unb_empfaenger}."
+                "Recipient in the order record ({v2}) does not match the UNB recipient {unb_empfaenger}."
             ).format(v2=f['empfaenger_physisch'] or 'leer', unb_empfaenger=nutz.unb_empfaenger))
         if f["empfaenger_nutzer"] != f["empfaenger_physisch"]:
-            b.add(HINWEIS, tr("Empfänger (Nutzer) und Empfänger (physikalisch) unterscheiden sich."))
+            b.add(HINWEIS, tr("Recipient (user) and recipient (physical) differ."))
     return [f["empfaenger_physisch"]]
 
 
 def _pruefe_routing(b: Bericht, nutz: _Nutzdaten, auf_empfaenger: str) -> None:
     if not nutz.kostentraeger:
-        b.add(WARNUNG, tr("Kein Kostenträger-IK im FKT gefunden — Versandweg nicht bestimmbar."))
+        b.add(WARNUNG, tr("No payer IK found in FKT — delivery route cannot be determined."))
         return
     stellen: Dict[str, List[str]] = {}
     for kt in nutz.kostentraeger:
@@ -400,24 +385,21 @@ def _pruefe_routing(b: Bericht, nutz: _Nutzdaten, auf_empfaenger: str) -> None:
             stellen.setdefault(stelle["ik"], []).append(kt)
 
     if not stellen:
-        b.add(WARNUNG, tr("Datenannahmestelle laut Kostenträgerdatei unbekannt."))
+        b.add(WARNUNG, tr("Data receiving office unknown according to the payer file."))
         return
     if len(stellen) > 1:
         b.add(FEHLER, tr(
-            "Die Datei enthält Rechnungen für verschiedene Datenannahmestellen: "
-            "{liste}. Je Annahmestelle ist eine eigene Lieferung nötig."
+            "The file contains invoices for different data receiving offices: {liste}. A separate delivery is needed per receiving office."
         ).format(liste=", ".join(codelisten.describe_ik(ik) for ik in stellen)))
         return
     soll = next(iter(stellen))
     pruefen = {"Auftragssatz": auf_empfaenger, "UNB": nutz.unb_empfaenger}
     abweichend = [wo for wo, ik in pruefen.items() if ik != soll]
     if not abweichend:
-        b.add(OK, tr("Empfänger ist die Datenannahmestelle laut Kostenträgerdatei."))
+        b.add(OK, tr("Recipient is the data receiving office according to the payer file."))
     else:
         b.add(FEHLER, tr(
-            "Empfänger ({liste}: {v2}) ist nicht die Datenannahmestelle laut "
-            "Kostenträgerdatei ({v3}). Falls die Kostenträgerdatei veraltet ist, mit "
-            "dem aktuellen Stand abgleichen."
+            "Recipient ({liste}: {v2}) is not the data receiving office according to the payer file ({v3}). If the payer file is outdated, compare with the current version."
         ).format(liste=' / '.join(abweichend), v2=codelisten.describe_ik(pruefen[abweichend[0]]), v3=codelisten.describe_ik(soll)))
 
 
@@ -433,7 +415,7 @@ def pruefe(pfad: Path) -> Bericht:
         auf_pfad, nutz_pfad = finde_auftragssatz(pfad), pfad
         if auf_pfad is None:
             b = Bericht(auf_pfad=Path(str(pfad) + ".auf"), nutz_pfad=pfad)
-            b.add(WARNUNG, tr("Kein Auftragssatz {name}.auf neben der Datei gefunden.").format(name=pfad.name))
+            b.add(WARNUNG, tr("No order record {name}.auf found next to the file.").format(name=pfad.name))
             return b
 
     b = Bericht(auf_pfad=auf_pfad, nutz_pfad=nutz_pfad)
@@ -446,35 +428,32 @@ def pruefe(pfad: Path) -> Bericht:
     if not verlaesslich:
         extra = ""
         if roh.endswith((b"\r\n", b"\n")) and len(roh.rstrip(b"\r\n")) == SATZLAENGE:
-            extra = tr(" Am Ende steht ein Zeilenumbruch, der nicht hingehört.")
+            extra = tr(" There is a line break at the end that does not belong there.")
         b.add(FEHLER, tr(
-            "Auftragssatz hat {n_roh} statt {SATZLAENGE} Zeichen — die Felder ab der "
-            "Abweichung sind verschoben und unten nicht verlässlich.{extra}"
+            "Order record has {n_roh} instead of {SATZLAENGE} characters — the fields after the deviation are shifted and not reliable below.{extra}"
         ).format(n_roh=len(roh), SATZLAENGE=SATZLAENGE, extra=extra))
     else:
-        b.add(OK, tr("Länge {SATZLAENGE} Zeichen.").format(SATZLAENGE=SATZLAENGE))
+        b.add(OK, tr("Length {SATZLAENGE} characters.").format(SATZLAENGE=SATZLAENGE))
     if f["kennung"] != "500000" or _zahl(f["laenge"]) != SATZLAENGE:
         b.add(FEHLER, tr(
-            "Kopf des Auftragssatzes ungültig (Kennung {kennung!r}, Länge "
-            "{laenge!r})."
+            "Header of the order record invalid (identifier {kennung!r}, length {laenge!r})."
         ).format(kennung=f['kennung'], laenge=f['laenge']))
     zs = f["zeichensatz"].strip()
     if verlaesslich and zs != "I1":
-        b.add(HINWEIS, tr("Zeichensatz {v2} — ESOL-Dateien sind ISO-8859-1 (I1).").format(v2=_code(zs, _ZEICHENSATZ)))
+        b.add(HINWEIS, tr("Character set {v2} — ESOL files are ISO-8859-1 (I1).").format(v2=_code(zs, _ZEICHENSATZ)))
     if f["fehler_nummer"].strip("0 "):
-        b.add(WARNUNG, tr("Im Auftragssatz ist eine Fehler-Nummer eingetragen: {v2}.").format(v2=f['fehler_nummer'].strip()))
+        b.add(WARNUNG, tr("An error number is entered in the order record: {v2}.").format(v2=f['fehler_nummer'].strip()))
 
     if nutz_pfad is None:
         b.add(WARNUNG, tr(
-            "Nutzdatendatei {name} nicht gefunden — nur der Auftragssatz wurde "
-            "geprüft."
+            "Payload file {name} not found — only the order record was checked."
         ).format(name=auf_pfad.with_suffix('').name))
         return b
 
     try:
         nutz = _lese_nutzdaten(nutz_pfad)
     except (OSError, ValueError) as exc:
-        b.add(FEHLER, tr("Nutzdatendatei nicht lesbar: {exc}").format(exc=exc))
+        b.add(FEHLER, tr("Payload file not readable: {exc}").format(exc=exc))
         return b
 
     if not verlaesslich:
@@ -484,15 +463,14 @@ def pruefe(pfad: Path) -> Bericht:
         return b
 
     if f["dateiname"].strip() == nutz_pfad.name:
-        b.add(OK, tr("Dateiname passt."))
+        b.add(OK, tr("File name matches."))
     else:
-        b.add(FEHLER, tr("Dateiname im Auftragssatz ({v2!r}) passt nicht zur Datei {name}.").format(v2=f['dateiname'].strip(), name=nutz_pfad.name))
+        b.add(FEHLER, tr("File name in the order record ({v2!r}) does not match the file {name}.").format(v2=f['dateiname'].strip(), name=nutz_pfad.name))
     if f["logischer_name"].strip() == nutz.logischer_name:
-        b.add(OK, tr("Logischer Dateiname passt zum UNB."))
+        b.add(OK, tr("Logical file name matches the UNB."))
     else:
         b.add(FEHLER, tr(
-            "Logischer Dateiname im Auftragssatz ({v2!r}) passt nicht zum UNB "
-            "({logischer_name!r})."
+            "Logical file name in the order record ({v2!r}) does not match the UNB ({logischer_name!r})."
         ).format(v2=f['logischer_name'].strip(), logischer_name=nutz.logischer_name))
 
     _pruefe_groesse(b, nutz, nutz_pfad)
@@ -509,7 +487,7 @@ _BESCHRIFTUNG = {name: text for name, _, _, text in FELDER}
 
 
 def bericht_text(b: Bericht) -> str:
-    zeilen = [tr("Auftragssatz: {name}").format(name=b.auf_pfad.name)]
+    zeilen = [tr("Order record: {name}").format(name=b.auf_pfad.name)]
     if b.felder:
         zeilen.append("")
         breite = max(len(_BESCHRIFTUNG[n]) for n in ANZEIGE) + 1
@@ -517,11 +495,11 @@ def bericht_text(b: Bericht) -> str:
             zeilen.append(f"  {(_BESCHRIFTUNG[name] + ':').ljust(breite)} "
                           f"{klartext(name, b.felder[name])}")
     zeilen.append("")
-    zeilen.append(tr("Prüfung:"))
+    zeilen.append(tr("Check:"))
     for befund in b.befunde:
         zeilen.append(f"  {tr(befund.stufe):<8}{befund.text}")
     if b.versand:
         zeilen.append("")
-        zeilen.append(tr("Versand laut Kostenträgerdatei:"))
+        zeilen.append(tr("Delivery according to the payer file:"))
         zeilen.extend(f"  {z}" for z in b.versand)
     return "\n".join(zeilen) + "\n"

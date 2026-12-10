@@ -25,7 +25,7 @@ class StructureRule(RuleInterface):
         if not segments:
             errors.append(
                 context.create_validation_error(
-                    1, "1.1.2", tr("Datei enthält keine gültigen Segmente.")
+                    1, "1.1.2", tr("File contains no valid segments.")
                 )
             )
             return errors
@@ -41,7 +41,7 @@ class StructureRule(RuleInterface):
                 context.create_validation_error(
                     1,
                     "1.1.2",
-                    tr("Datei endet nicht mit dem Segmentendezeichen (')."),
+                    tr("File does not end with the segment terminator (')."),
                 )
             )
 
@@ -52,7 +52,7 @@ class StructureRule(RuleInterface):
                 context.create_validation_error(
                     1,
                     "1.1.3",
-                    tr("Datei beginnt nicht mit UNB-Segment. Erstes Segment: {v2}").format(v2=first_tag or '(leer)'),
+                    tr("File does not start with a UNB segment. First segment: {v2}").format(v2=first_tag or '(leer)'),
                     "UNB",
                     "0",
                 )
@@ -66,7 +66,7 @@ class StructureRule(RuleInterface):
                 context.create_validation_error(
                     1,
                     "1.1.4",
-                    tr("Datei endet nicht mit UNZ-Segment. Letztes Segment: {v2}").format(v2=last_tag or '(leer)'),
+                    tr("File does not end with a UNZ segment. Last segment: {v2}").format(v2=last_tag or '(leer)'),
                     "UNZ",
                     f"{last_index}",
                 )
@@ -97,8 +97,7 @@ class StructureRule(RuleInterface):
                             1,
                             "1.1.5",
                             tr(
-                                "UNH-Segment an Position {index} ohne vorheriges UNT-Segment "
-                                "(verschachtelte Nachrichten sind nicht erlaubt)."
+                                "UNH segment at position {index} without preceding UNT segment (nested messages are not allowed)."
                             ).format(index=index),
                             "UNH",
                             index,
@@ -114,7 +113,7 @@ class StructureRule(RuleInterface):
                         context.create_validation_error(
                             1,
                             "1.1.5",
-                            tr("UNT-Segment an Position {index} ohne vorheriges UNH-Segment.").format(index=index),
+                            tr("UNT segment at position {index} without preceding UNH segment.").format(index=index),
                             "UNT",
                             index,
                         )
@@ -127,7 +126,7 @@ class StructureRule(RuleInterface):
                 context.create_validation_error(
                     1,
                     "1.1.5",
-                    tr("UNH-Segment an Position {unh_index} hat kein zugehöriges UNT-Segment.").format(unh_index=unh_index),
+                    tr("UNH segment at position {unh_index} has no matching UNT segment.").format(unh_index=unh_index),
                     "UNH",
                     unh_index,
                 )
@@ -139,8 +138,7 @@ class StructureRule(RuleInterface):
                     1,
                     "1.1.5",
                     tr(
-                        "Anzahl UNH-Segmente ({unh_count}) stimmt nicht mit Anzahl UNT-Segmente "
-                        "({unt_count}) überein."
+                        "Number of UNH segments ({unh_count}) does not match number of UNT segments ({unt_count})."
                     ).format(unh_count=unh_count, unt_count=unt_count),
                 )
             )

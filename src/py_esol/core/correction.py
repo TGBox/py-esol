@@ -375,8 +375,8 @@ ZKZ_OHNE_ZUZAHLUNG = ("0",)
 ZKZ_EIGENER_VK03_FALL = ("1", "5")
 
 _ZKZ_TEXT = {
-    "0": tr("Keine gesetzliche Zuzahlung"),
-    "1": tr("Zuzahlungsbefreit"),
+    "0": tr("No statutory co-payment"),
+    "1": tr("Exempt from co-payment"),
 }
 
 
@@ -534,12 +534,11 @@ def vk03_ausgeschlossene_belege(
             text = _ZKZ_TEXT.get(zkz, "keine Zuzahlung")
             grund = (
                 tr(
-                    "Zuzahlungskennzeichen {zkz} ({text}) — es besteht keine Zuzahlung, die "
-                    "nachgefordert werden könnte"
+                    "Co-payment indicator {zkz} ({text}) — there is no co-payment that could be claimed"
                 ).format(zkz=zkz, text=text)
             )
         elif zuzahlung <= 0.005:
-            grund = tr("Zuzahlung 0,00 € — es gibt keinen Betrag zu fordern")
+            grund = tr("Co-payment 0,00 € — there is no amount to claim")
 
         if grund:
             ausgeschlossen.append({
@@ -628,7 +627,7 @@ def mengendifferenz_modifikationen(
     in die Nachforderung und steht nicht in modifications).
     """
     if differenz <= 0:
-        raise ValueError(tr("Die nachgeforderte Menge muss größer als 0 sein."))
+        raise ValueError(tr("The claimed quantity must be greater than 0."))
 
     if zeitintervall_codes is None:
         zeitintervall_codes = _zeitintervall_codes()
@@ -636,10 +635,7 @@ def mengendifferenz_modifikationen(
     if not codes:
         raise ValueError(
             tr(
-                "Keine Zeitintervall-Positionen bekannt — "
-                "data/zeitintervall_positionen.json fehlt oder ist leer. Ohne diese "
-                "Liste lässt sich nicht entscheiden, welche Positionen eine "
-                "Mengendifferenz bekommen."
+                "No time-interval items known — data/zeitintervall_positionen.json is missing or empty. Without this list it cannot be decided which items get a quantity difference."
             )
         )
 
@@ -733,9 +729,9 @@ def vk02_unveraenderte_belege(
         if b_mod and "positions" in b_mod:
             if _positions_schluessel(b_mod["positions"]) != _positions_schluessel(original):
                 continue
-            grund = tr("Positionen bearbeitet, aber wieder identisch mit der Erstrechnung")
+            grund = tr("Items edited, but identical again to the initial invoice")
         else:
-            grund = tr("Positionen unverändert aus der Erstrechnung übernommen")
+            grund = tr("Items taken over unchanged from the initial invoice")
         name = f"{beleg.get('nachname', '')}, {beleg.get('vorname', '')}".strip(", ")
         treffer.append({"belegnr": b_nr, "name": name, "grund": grund})
 
@@ -769,7 +765,7 @@ def generate_correction_esol(
     raw_segments = tokenizer.tokenize_segments(raw_content)
 
     if not raw_segments:
-        raise ValueError(tr("Datei enthält keine gültigen EDIFACT-Segmente."))
+        raise ValueError(tr("File contains no valid EDIFACT segments."))
 
     today_str = datetime.datetime.now().strftime("%Y%m%d")
     if not new_rec_date:
@@ -798,13 +794,11 @@ def generate_correction_esol(
 
             if not selected_set:
                 zeilen = "\n".join(
-                    tr("  Beleg {belegnr}: {grund}").format(belegnr=e['belegnr'], grund=e['grund']) for e in ausgeschlossen
+                    tr("  Record {belegnr}: {grund}").format(belegnr=e['belegnr'], grund=e['grund']) for e in ausgeschlossen
                 )
                 raise ValueError(
                     tr(
-                        "Es bleibt kein Beleg für eine Zuzahlungsforderung "
-                        "übrig:\n{zeilen}\n\nEine Zuzahlungsforderung nach § 43c SGB V setzt "
-                        "voraus, dass eine Zuzahlung besteht, die nicht eingezogen werden konnte."
+                        "No record is left for a co-payment claim:\n{zeilen}\n\nA co-payment claim under § 43c SGB V requires a co-payment that could not be collected."
                     ).format(zeilen=zeilen)
                 )
 
@@ -1425,7 +1419,7 @@ def generate_correction_file(
     Ablagelogik bleibt dadurch an einer Stelle.
     """
     if not input_path.is_file():
-        raise FileNotFoundError(tr("Datei nicht gefunden: {input_path}").format(input_path=input_path))
+        raise FileNotFoundError(tr("File not found: {input_path}").format(input_path=input_path))
 
     if out_dir:
         out_dir.mkdir(parents=True, exist_ok=True)

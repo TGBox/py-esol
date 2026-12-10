@@ -27,7 +27,7 @@ _ZKZ_FELD = 3
 # Bei "0" (keine gesetzliche Zuzahlung) wurde nie eine Zuzahlung abgesetzt.
 # Dann gibt es auch keinen Betrag, den § 43c SGB V zurückholen könnte.
 _ZKZ_OHNE_ZUZAHLUNG = {
-    "0": tr("Keine gesetzliche Zuzahlung"),
+    "0": tr("No statutory co-payment"),
 }
 
 
@@ -68,7 +68,7 @@ class GzfContentRule(RuleInterface):
                         ValidationError.error(
                             3,
                             "1.3.12.1",
-                            tr("GZF (Block {block_idx}): GZF-Segment darf nur bei VK 03 (Zuzahlungsforderung) vorhanden sein.").format(block_idx=block_idx),
+                            tr("GZF (block {block_idx}): GZF segment may only be present with VK 03 (co-payment claim).").format(block_idx=block_idx),
                             "GZF",
                             gzf_seg_index,
                         )
@@ -80,7 +80,7 @@ class GzfContentRule(RuleInterface):
                         ValidationError.error(
                             3,
                             "1.3.12.1",
-                            tr("INV-Block {block_idx}: GZF-Segment fehlt. Bei VK 03 muss ein GZF-Segment vorhanden sein.").format(block_idx=block_idx),
+                            tr("INV block {block_idx}: GZF segment missing. With VK 03 a GZF segment must be present.").format(block_idx=block_idx),
                             "INV",
                             inv_seg_index,
                         )
@@ -113,9 +113,7 @@ class GzfContentRule(RuleInterface):
                                 3,
                                 "1.3.12.3",
                                 tr(
-                                    "GZF (Block {block_idx}): Forderung über {v2}, obwohl {tag} das "
-                                    "Zuzahlungskennzeichen {zkz} ({v3}) trägt. Es besteht keine Zuzahlung, "
-                                    "die nachgefordert werden könnte."
+                                    "GZF (block {block_idx}): Claim of {v2} although {tag} carries co-payment indicator {zkz} ({v3}). There is no co-payment that could be claimed."
                                 ).format(block_idx=block_idx, v2=ContentHelper.format_decimal(gzf_ges), tag=zhe_seg.get('tag'), zkz=zkz, v3=_ZKZ_OHNE_ZUZAHLUNG[zkz]),
                                 "GZF",
                                 gzf_seg_index,
@@ -130,9 +128,7 @@ class GzfContentRule(RuleInterface):
                             3,
                             "1.3.12.4",
                             tr(
-                                "GZF (Block {block_idx}): Gesamtbetrag der Forderung ist 0,00. Eine "
-                                "Zuzahlungsforderung ohne Betrag hat keinen Zweck — der Beleg gehört "
-                                "nicht in eine VK-03-Datei."
+                                "GZF (block {block_idx}): Total claim is 0.00. A co-payment claim without an amount serves no purpose — the record does not belong in a VK 03 file."
                             ).format(block_idx=block_idx),
                             "GZF",
                             gzf_seg_index,
@@ -153,8 +149,7 @@ class GzfContentRule(RuleInterface):
                                 3,
                                 "1.3.12.2",
                                 tr(
-                                    "GZF (Block {block_idx}): Gesamtbetrag Forderung {v2} ≠ prozentuale "
-                                    "Zuzahlung {v3} + pauschale Zuzahlung {v4} = {v5}."
+                                    "GZF (block {block_idx}): Total claim {v2} ≠ percentage co-payment {v3} + flat co-payment {v4} = {v5}."
                                 ).format(block_idx=block_idx, v2=ContentHelper.format_decimal(gzf_ges), v3=ContentHelper.format_decimal(calc_proz), v4=ContentHelper.format_decimal(calc_pausch), v5=ContentHelper.format_decimal(calculated)),
                                 "GZF",
                                 gzf_seg_index,
@@ -187,8 +182,7 @@ class GzfContentRule(RuleInterface):
                                 3,
                                 "1.3.12.2",
                                 tr(
-                                    "GZF (Block {block_idx}): Forderung prozentuale Zuzahlung {v2} stimmt "
-                                    "nicht mit SUM(EHE.Zuzahlung × Anzahl) = {v3} überein."
+                                    "GZF (block {block_idx}): Claimed percentage co-payment {v2} does not match SUM(EHE.co-payment × quantity) = {v3}."
                                 ).format(block_idx=block_idx, v2=ContentHelper.format_decimal(gzf_proz_rounded), v3=ContentHelper.format_decimal(calculated_proz_zuz)),
                                 "GZF",
                                 gzf_seg_index,

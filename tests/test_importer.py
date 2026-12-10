@@ -118,7 +118,7 @@ def test_kostentraeger_bundesland_landet_im_zusatz(tmp_path):
 def test_kostentraeger_ohne_quellen_wirft(tmp_path):
     leer = tmp_path / "leer"
     leer.mkdir()
-    with pytest.raises(ValueError, match="Keine der Kostenträger-Quellen"):
+    with pytest.raises(ValueError, match="None of the payer sources"):
         ktr.baue_tabelle(leer)
 
 
@@ -245,13 +245,13 @@ def test_sdhm_ueberspringt_gruppen_ohne_bezeichnung(tmp_path):
 
 def test_sdhm_wirft_bei_falscher_datei(tmp_path):
     pfad = _schreibe(tmp_path, "sdhm.xml", '<?xml version="1.0"?><etwas/>')
-    with pytest.raises(ValueError, match="keine <kapitel>"):
+    with pytest.raises(ValueError, match="no <kapitel>"):
         kbv.parse_sdhm(pfad)
 
 
 def test_sdhm_wirft_bei_kaputtem_xml(tmp_path):
     pfad = _schreibe(tmp_path, "sdhm.xml", "<ehd><nicht geschlossen>")
-    with pytest.raises(ValueError, match="keine gültige XML"):
+    with pytest.raises(ValueError, match="not a valid XML"):
         kbv.parse_sdhm(pfad)
 
 
@@ -277,7 +277,7 @@ def test_sdhma_zaehlt_eintraege_ohne_icd_code(tmp_path):
 
 def test_sdhma_wirft_bei_falscher_datei(tmp_path):
     pfad = _schreibe(tmp_path, "sdhma.xml", '<?xml version="1.0"?><etwas/>')
-    with pytest.raises(ValueError, match="keine <verordnungsbedarf>"):
+    with pytest.raises(ValueError, match="no <verordnungsbedarf>"):
         kbv.parse_sdhma(pfad)
 
 
@@ -373,7 +373,7 @@ def test_katalog_kennt_bg_und_heilpraktiker_nummernkreise(tmp_path):
 def test_katalog_ohne_quellen_wirft(tmp_path):
     leer = tmp_path / "leer"
     leer.mkdir()
-    with pytest.raises(ValueError, match="Keine Positionsverzeichnisse"):
+    with pytest.raises(ValueError, match="No item directories"):
         kat.baue_katalog(leer)
 
 

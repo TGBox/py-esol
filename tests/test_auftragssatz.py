@@ -62,7 +62,7 @@ def test_stimmiger_auftragssatz_hat_keine_fehler(tmp_path):
     generate_auf(esol)
     bericht = auftragssatz.pruefe(esol)
     assert _stufen(bericht, FEHLER) == []
-    assert any("Datenannahmestelle laut" in t for t in _stufen(bericht, OK))
+    assert any("data receiving office according to the payer file" in t for t in _stufen(bericht, OK))
     text = auftragssatz.bericht_text(bericht)
     assert "annahme@example.org" in text
     assert "Annahmestelle A" in text
@@ -86,7 +86,7 @@ def test_grossbuchstaben_endung_wird_gefunden(tmp_path):
 def test_fehlender_auftragssatz_ist_warnung(tmp_path):
     bericht = auftragssatz.pruefe(_esol(tmp_path))
     assert not bericht.hat_fehler
-    assert "Kein Auftragssatz" in bericht.befunde[0].text
+    assert "No order record" in bericht.befunde[0].text
 
 
 def test_groessenabweichung(tmp_path):
@@ -95,7 +95,7 @@ def test_groessenabweichung(tmp_path):
     with esol.open("ab") as fh:
         fh.write(b"X" * 10)
     bericht = auftragssatz.pruefe(esol)
-    assert any("Dateigröße passt nicht" in t and "+10" in t
+    assert any("File size does not match" in t and "+10" in t
                for t in _stufen(bericht, FEHLER))
 
 
@@ -105,7 +105,7 @@ def test_crlf_nach_dem_erstellen_wird_erkannt(tmp_path):
     esol.write_bytes(esol.read_bytes().replace(b"\n", b"\r\n"))
     bericht = auftragssatz.pruefe(esol)
     assert bericht.hat_fehler
-    assert any("Zeilenumbrüche" in t for t in _stufen(bericht, HINWEIS))
+    assert any("line breaks" in t for t in _stufen(bericht, HINWEIS))
 
 
 def test_verschluesselt_mit_unverschluesselter_datei_ist_kein_fehler(tmp_path):
@@ -118,7 +118,7 @@ def test_verschluesselt_mit_unverschluesselter_datei_ist_kein_fehler(tmp_path):
     auf.write_text(satz, encoding="iso-8859-1")
     bericht = auftragssatz.pruefe(esol)
     assert _stufen(bericht, FEHLER) == []
-    assert any("unverschlüsselte Größe" in t for t in _stufen(bericht, HINWEIS))
+    assert any("unencrypted size" in t for t in _stufen(bericht, HINWEIS))
 
 
 def test_absender_und_empfaenger_vertauscht(tmp_path):
@@ -129,7 +129,7 @@ def test_absender_und_empfaenger_vertauscht(tmp_path):
     satz = satz[:32] + empfaenger * 2 + absender * 2 + satz[92:]
     auf.write_text(satz, encoding="iso-8859-1")
     bericht = auftragssatz.pruefe(esol)
-    assert any("vertauscht" in t for t in _stufen(bericht, FEHLER))
+    assert any("swapped" in t for t in _stufen(bericht, FEHLER))
 
 
 def test_falsche_annahmestelle_laut_kostentraegerdatei(tmp_path):
@@ -138,7 +138,7 @@ def test_falsche_annahmestelle_laut_kostentraegerdatei(tmp_path):
     bericht = auftragssatz.pruefe(esol)
     fehler = _stufen(bericht, FEHLER)
     assert len(fehler) == 1
-    assert "nicht die Datenannahmestelle" in fehler[0]
+    assert "not the data receiving office" in fehler[0]
     assert ANNAHME in fehler[0]
 
 
@@ -154,7 +154,7 @@ def test_verschiedene_annahmestellen_in_einer_datei(tmp_path):
     esol = _esol(tmp_path, kostentraeger=(KASSE, KASSE_VERWEIS))
     generate_auf(esol)
     bericht = auftragssatz.pruefe(esol)
-    assert any("verschiedene" in t for t in _stufen(bericht, FEHLER))
+    assert any("different data receiving offices" in t for t in _stufen(bericht, FEHLER))
 
 
 def test_falsche_satzlaenge_meldet_nur_einen_fehler(tmp_path):
@@ -164,7 +164,7 @@ def test_falsche_satzlaenge_meldet_nur_einen_fehler(tmp_path):
     auf.write_text(satz[:30] + "XXXXX" + satz[30:], encoding="iso-8859-1")
     bericht = auftragssatz.pruefe(esol)
     fehler = _stufen(bericht, FEHLER)
-    assert len(fehler) == 1 and "353 statt 348" in fehler[0]
+    assert len(fehler) == 1 and "353 instead of 348" in fehler[0]
     assert bericht.versand  # Versandweg kommt trotzdem aus der Nutzdatendatei
 
 
@@ -176,4 +176,4 @@ def test_nutzdatei_juenger_als_auftragssatz(tmp_path):
     alt = os.path.getmtime(esol) - 100
     os.utime(auf, (alt, alt))
     bericht = auftragssatz.pruefe(esol)
-    assert any("Änderungsdatum" in t for t in _stufen(bericht, HINWEIS))
+    assert any("modification date" in t for t in _stufen(bericht, HINWEIS))

@@ -30,7 +30,7 @@ a = Analysis(
         ('data/codelisten.json', 'data'),
         # Englische Oberfläche (i18n.py). Wie data/: eine locale/en.json neben
         # der EXE hat Vorrang, Übersetzungen lassen sich ohne Neu-Build korrigieren.
-        ('locale/en.json', 'locale'),
+        ('locale/de.json', 'locale'),
         # Positionsbezeichnungen aus der GKV-Heilmittelpreisstammdatei
         # (tools/import_hmp.py)
         ('data/heilmittelpreise.json', 'data'),

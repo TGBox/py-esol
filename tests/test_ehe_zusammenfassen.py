@@ -68,7 +68,7 @@ def test_abweichender_preis_wird_nicht_zusammengefasst():
     )
     neu, bericht = zusammenfassen(text)
     assert "EHE+26:00502+54145+1,00+17,00+20251001+1,90'" in neu
-    assert any("54145 am 20251001" in z and "nicht zusammengefasst" in z for z in bericht)
+    assert any("54145 on 20251001" in z and "not merged" in z for z in bericht)
 
 
 def test_nichts_zu_tun_laesst_text_unveraendert():

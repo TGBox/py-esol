@@ -18,24 +18,24 @@ def main() -> None:
     base_script_dir = Path.cwd()
 
     parser = argparse.ArgumentParser(
-        description=tr("Batch Validator — Rekursive Validierung aller Dateien ohne Erweiterung"),
+        description=tr("Batch validator — recursive validation of all files without extension"),
     )
     add_lang_argument(parser)
     parser.add_argument(
         "--dir",
         default="data_batch",
-        help=tr("Verzeichnis zum Scannen (Standard: data_batch)"),
+        help=tr("Directory to scan (default: data_batch)"),
     )
     parser.add_argument(
         "--stufe",
         type=int,
         default=4,
-        help=tr("--stufe=N an Validierung übergeben (Standard: 4)"),
+        help=tr("Pass --stufe=N to the validation (default: 4)"),
     )
     parser.add_argument(
         "--report",
         default=None,
-        help=tr("Ausgabedatei für Report (Standard: data_batch/validation_report.txt)"),
+        help=tr("Output file for the report (default: data_batch/validation_report.txt)"),
     )
 
     args = parser.parse_args()
@@ -45,7 +45,7 @@ def main() -> None:
         dir_path = base_script_dir / dir_path
 
     if not dir_path.is_dir():
-        print(tr("Fehler: Verzeichnis nicht gefunden: {dir_path}").format(dir_path=dir_path), file=sys.stderr)
+        print(tr("Error: Directory not found: {dir_path}").format(dir_path=dir_path), file=sys.stderr)
         sys.exit(2)
 
     report_path = (
@@ -57,18 +57,18 @@ def main() -> None:
     files = collect_files(dir_path)
 
     if not files:
-        print(tr("Keine Dateien ohne Erweiterung in {dir_path} gefunden.").format(dir_path=dir_path))
+        print(tr("No files without extension found in {dir_path}.").format(dir_path=dir_path))
         sys.exit(0)
 
     total_files = len(files)
-    print(tr("Gefunden: {total_files} Datei(en) ohne Erweiterung in {dir_path}").format(total_files=total_files, dir_path=dir_path))
+    print(tr("Found: {total_files} file(s) without extension in {dir_path}").format(total_files=total_files, dir_path=dir_path))
     print("=" * 60 + "\n")
 
     report: List[str] = [
-        tr("ESOL Batch-Validierungsreport"),
-        tr("Erstellt: {v2}").format(v2=datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')),
-        tr("Verzeichnis: {dir_path}").format(dir_path=dir_path),
-        tr("Prüfstufe: {stufe}").format(stufe=args.stufe),
+        tr("ESOL batch validation report"),
+        tr("Created: {v2}").format(v2=datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')),
+        tr("Directory: {dir_path}").format(dir_path=dir_path),
+        tr("Check level: {stufe}").format(stufe=args.stufe),
         "=" * 70,
         "",
     ]
@@ -89,7 +89,7 @@ def main() -> None:
             relative_path = file_path
 
         print(
-            tr("[{index}/{total_files}] Validiere: {relative_path} ... ").format(index=index, total_files=total_files, relative_path=relative_path),
+            tr("[{index}/{total_files}] Validating: {relative_path} ... ").format(index=index, total_files=total_files, relative_path=relative_path),
             end="",
             flush=True,
         )
@@ -97,11 +97,11 @@ def main() -> None:
         try:
             res = validator.validate(str(file_path))
         except Exception as exc:  # eine defekte Datei darf den Lauf nicht abbrechen
-            print(tr("PRÜF-FEHLER"))
+            print(tr("CHECK ERROR"))
             report.extend(
                 [
-                    tr("Datei: {relative_path}").format(relative_path=relative_path),
-                    tr("  Status: PRÜF-FEHLER - Validierung abgebrochen: {name}: {exc}").format(name=type(exc).__name__, exc=exc),
+                    tr("File: {relative_path}").format(relative_path=relative_path),
+                    tr("  Status: CHECK ERROR - validation aborted: {name}: {exc}").format(name=type(exc).__name__, exc=exc),
                     "",
                 ]
             )
@@ -116,15 +116,15 @@ def main() -> None:
             print(tr("OK"))
             valid_count += 1
         else:
-            print(tr("UNGÜLTIG ({file_errors} Fehler)").format(file_errors=file_errors))
+            print(tr("INVALID ({file_errors} errors)").format(file_errors=file_errors))
             invalid_count += 1
 
         error_total += file_errors
         warning_total += file_warnings
 
         if not is_valid:
-            report.append(tr("Datei: {relative_path}").format(relative_path=relative_path))
-            report.append(tr("  Status: UNGÜLTIG | Fehler: {file_errors}").format(file_errors=file_errors))
+            report.append(tr("File: {relative_path}").format(relative_path=relative_path))
+            report.append(tr("  Status: INVALID | Errors: {file_errors}").format(file_errors=file_errors))
 
             for err in res.get_errors():
                 code = err.code or "?"
@@ -136,7 +136,7 @@ def main() -> None:
                 if seg_idx is not None:
                     location += tr(" (Position {seg_idx})").format(seg_idx=seg_idx)
 
-                report.append(tr("    FEHLER [{code}] {location}: {message}").format(code=code, location=location, message=message))
+                report.append(tr("    ERROR [{code}] {location}: {message}").format(code=code, location=location, message=message))
 
             report.append("")
 
@@ -145,10 +145,10 @@ def main() -> None:
             "=" * 70,
             "ZUSAMMENFASSUNG",
             "-" * 70,
-            tr("Dateien geprüft:   {total_files}").format(total_files=total_files),
-            tr("Gültig:            {valid_count}").format(valid_count=valid_count),
-            tr("Ungültig:          {invalid_count}").format(invalid_count=invalid_count),
-            tr("Fehler gesamt:     {error_total}").format(error_total=error_total),
+            tr("Files checked:     {total_files}").format(total_files=total_files),
+            tr("Valid:             {valid_count}").format(valid_count=valid_count),
+            tr("Invalid:           {invalid_count}").format(invalid_count=invalid_count),
+            tr("Total errors:      {error_total}").format(error_total=error_total),
             "=" * 70,
         ]
     )
@@ -157,9 +157,9 @@ def main() -> None:
 
     print("\n" + "=" * 60)
     print(
-        tr("Zusammenfassung: {valid_count} gültig, {invalid_count} ungültig ({error_total} Fehler)").format(valid_count=valid_count, invalid_count=invalid_count, error_total=error_total)
+        tr("Summary: {valid_count} valid, {invalid_count} invalid ({error_total} errors)").format(valid_count=valid_count, invalid_count=invalid_count, error_total=error_total)
     )
-    print(tr("Report geschrieben: {report_path}").format(report_path=report_path))
+    print(tr("Report written: {report_path}").format(report_path=report_path))
 
     sys.exit(1 if invalid_count > 0 else 0)
 

@@ -44,7 +44,7 @@ class NadContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.7.1",
-                                tr("NAD (Block {block_idx}): Nachname überschreitet 47 Zeichen.").format(block_idx=block_idx),
+                                tr("NAD (block {block_idx}): Last name exceeds 47 characters.").format(block_idx=block_idx),
                                 "NAD",
                                 seg_index,
                             )
@@ -57,7 +57,7 @@ class NadContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.7.2",
-                                tr("NAD (Block {block_idx}): Vorname überschreitet 30 Zeichen.").format(block_idx=block_idx),
+                                tr("NAD (block {block_idx}): First name exceeds 30 characters.").format(block_idx=block_idx),
                                 "NAD",
                                 seg_index,
                             )
@@ -73,7 +73,7 @@ class NadContentRule(RuleInterface):
                                 ValidationError.error(
                                     3,
                                     "1.3.7.3",
-                                    tr("NAD (Block {block_idx}): Geburtsdatum \"{geb_datum}\" ist kein gültiges Datum.").format(block_idx=block_idx, geb_datum=geb_datum),
+                                    tr("NAD (block {block_idx}): Date of birth \"{geb_datum}\" is not a valid date.").format(block_idx=block_idx, geb_datum=geb_datum),
                                     "NAD",
                                     seg_index,
                                 )
@@ -83,7 +83,7 @@ class NadContentRule(RuleInterface):
                                 ValidationError.warning(
                                     3,
                                     "1.3.7.3",
-                                    tr("NAD (Block {block_idx}): Geburtsdatum \"{geb_datum}\" liegt in der Zukunft.").format(block_idx=block_idx, geb_datum=geb_datum),
+                                    tr("NAD (block {block_idx}): Date of birth \"{geb_datum}\" is in the future.").format(block_idx=block_idx, geb_datum=geb_datum),
                                     "NAD",
                                     seg_index,
                                 )
@@ -100,7 +100,7 @@ class NadContentRule(RuleInterface):
                                 ValidationError.error(
                                     3,
                                     "1.3.7.4",
-                                    tr("NAD (Block {block_idx}): Straße ist Pflicht wenn Versichertennummer/Status unbekannt.").format(block_idx=block_idx),
+                                    tr("NAD (block {block_idx}): Street is mandatory if insurance number/status is unknown.").format(block_idx=block_idx),
                                     "NAD",
                                     seg_index,
                                 )
@@ -110,7 +110,7 @@ class NadContentRule(RuleInterface):
                                 ValidationError.error(
                                     3,
                                     "1.3.7.4",
-                                    tr("NAD (Block {block_idx}): PLZ ist Pflicht wenn Versichertennummer/Status unbekannt.").format(block_idx=block_idx),
+                                    tr("NAD (block {block_idx}): Postal code is mandatory if insurance number/status is unknown.").format(block_idx=block_idx),
                                     "NAD",
                                     seg_index,
                                 )
@@ -120,7 +120,7 @@ class NadContentRule(RuleInterface):
                                 ValidationError.error(
                                     3,
                                     "1.3.7.4",
-                                    tr("NAD (Block {block_idx}): Ort ist Pflicht wenn Versichertennummer/Status unbekannt.").format(block_idx=block_idx),
+                                    tr("NAD (block {block_idx}): City is mandatory if insurance number/status is unknown.").format(block_idx=block_idx),
                                     "NAD",
                                     seg_index,
                                 )
@@ -133,7 +133,7 @@ class NadContentRule(RuleInterface):
                                     ValidationError.error(
                                         3,
                                         "1.3.7.4",
-                                        tr("NAD (Block {block_idx}): PLZ \"{plz}\" muss 5-stellig numerisch sein (Inland).").format(block_idx=block_idx, plz=plz),
+                                        tr("NAD (block {block_idx}): Postal code \"{plz}\" must be 5 numeric digits (domestic).").format(block_idx=block_idx, plz=plz),
                                         "NAD",
                                         seg_index,
                                     )

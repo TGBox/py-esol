@@ -83,7 +83,7 @@ def _lese_csv(pfad: Path) -> Iterable[Dict[str, str]]:
             return zeilen
         except UnicodeDecodeError:
             continue
-    raise ValueError(tr("{name}: Zeichenkodierung nicht erkannt").format(name=pfad.name))
+    raise ValueError(tr("{name}: character encoding not recognised").format(name=pfad.name))
 
 
 def _setze(ziel: Dict[str, Dict[str, str]], code: str, eintrag: Dict[str, str],
@@ -259,7 +259,7 @@ def baue_katalog(quellen: Path) -> Dict[str, Any]:
 
     if not positionen:
         raise ValueError(
-            tr("Keine Positionsverzeichnisse in {quellen} gefunden. Erwartet: {liste}").format(quellen=quellen, liste=", ".join(name for name, _ in reihenfolge))
+            tr("No item directories found in {quellen}. Expected: {liste}").format(quellen=quellen, liste=", ".join(name for name, _ in reihenfolge))
         )
 
     quellen_zaehler = Counter(p.get("quelle", "") for p in positionen.values())
@@ -304,18 +304,18 @@ def main() -> None:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     parser = argparse.ArgumentParser(
-        description=tr("Erzeugt data/heilmittelkatalog.json aus den Positionsverzeichnissen."),
+        description=tr("Generates data/heilmittelkatalog.json from the item directories."),
     )
     add_lang_argument(parser)
     parser.add_argument("--quellen", "-q", default=str(STANDARD_QUELLEN),
-                        help=tr("Verzeichnis mit den Quelldateien (Standard: {name}/)").format(name=STANDARD_QUELLEN.name))
-    parser.add_argument("--out", "-o", default=str(STANDARD_ZIEL), help=tr("Zieldatei"))
+                        help=tr("Directory with the source files (default: {name}/)").format(name=STANDARD_QUELLEN.name))
+    parser.add_argument("--out", "-o", default=str(STANDARD_ZIEL), help=tr("Target file"))
     args = parser.parse_args()
 
     try:
         daten = baue_katalog(Path(args.quellen))
     except ValueError as e:
-        print(tr("Fehler: {e}").format(e=e), file=sys.stderr)
+        print(tr("Error: {e}").format(e=e), file=sys.stderr)
         sys.exit(1)
 
     ziel = Path(args.out)
@@ -323,20 +323,20 @@ def main() -> None:
     ziel.write_text(json.dumps(daten, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     q = daten["_quelle"]
-    print(tr("Positionsverzeichnisse eingelesen:"))
+    print(tr("Item directories read:"))
     for name, anzahl in q["gelesen"].items():
         print(f"  {anzahl:6}  {name}")
     if q["fehlende_dateien"]:
-        print(tr("  nicht gefunden: {liste}").format(liste=', '.join(q['fehlende_dateien'])))
-    print(tr("\n  {anzahl_positionen} Positionsnummern insgesamt").format(anzahl_positionen=q['anzahl_positionen']))
+        print(tr("  not found: {liste}").format(liste=', '.join(q['fehlende_dateien'])))
+    print(tr("\n  {anzahl_positionen} item numbers in total").format(anzahl_positionen=q['anzahl_positionen']))
     for quelle, anzahl in q["nach_quelle"].items():
         print(f"    {anzahl:6}  {quelle}")
-    print(tr("  {anzahl_leistungsgruppen} Leistungsgruppen").format(anzahl_leistungsgruppen=q['anzahl_leistungsgruppen']))
+    print(tr("  {anzahl_leistungsgruppen} service groups").format(anzahl_leistungsgruppen=q['anzahl_leistungsgruppen']))
     if daten["_abweichende_bezeichnungen"]:
         codes = daten["_abweichende_bezeichnungen"]
-        print(tr("\n  {n_codes} Codes mit abweichender Bezeichnung zwischen den Quellen").format(n_codes=len(codes)))
-        print(tr("    (erste gelesene gewinnt): {liste}{v2}").format(liste=', '.join(codes[:12]), v2=" ..." if len(codes) > 12 else ""))
-    print(tr("\nGeschrieben: {ziel}").format(ziel=ziel))
+        print(tr("\n  {n_codes} codes with differing descriptions between the sources").format(n_codes=len(codes)))
+        print(tr("    (first one read wins): {liste}{v2}").format(liste=', '.join(codes[:12]), v2=" ..." if len(codes) > 12 else ""))
+    print(tr("\nWritten: {ziel}").format(ziel=ziel))
 
 
 if __name__ == "__main__":

@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
+"""Check the German translation catalog (``locale/de.json``) against ``tr()`` calls in code.
+
+Collects all string literals passed to ``tr("...")`` under ``src/py_esol/`` and reports:
+  * Texts missing from ``locale/de.json`` (would fall back to English in German mode),
+  * Entries whose format placeholders (``{name}``, ``{amount:.2f}``, ...) do not match
+    the English source string (would raise ``KeyError`` / ``ValueError`` on ``.format()``),
+  * Orphaned entries in ``locale/de.json`` no longer referenced in code (``--unused``).
+
+Exits with status 1 if any translation is missing or has mismatched placeholders.
+
+Usage:
+  python -m py_esol.tools.check_translations [--unused]
 """
-Prüft die englische Übersetzung (locale/en.json) gegen den Code.
 
-Sammelt alle Texte, die im Code als ``tr("...")`` stehen, und meldet
-
-* Texte ohne Eintrag in locale/en.json (erscheinen auf Englisch deutsch),
-* Einträge, deren Platzhalter ({name}, {betrag:.2f} ...) nicht zum deutschen
-  Text passen (würden beim .format() abstürzen),
-* Einträge, zu denen es im Code keinen Text mehr gibt (nur mit --verwaist).
-
-Exit-Code 1, wenn etwas fehlt oder ein Platzhalter nicht passt.
-
-Nutzung:
-  python tools/pruefe_uebersetzungen.py [--verwaist]
-"""
+from __future__ import annotations
 
 import argparse
 import ast
@@ -21,87 +21,101 @@ import json
 import re
 import sys
 from pathlib import Path
-from typing import Dict, List, Set
+from typing import Dict, List, Set, Tuple
 
 from py_esol.paths import PROJECT_ROOT
 
-PROJEKT = PROJECT_ROOT
-KATALOG = PROJEKT / "locale" / "en.json"
+CATALOG_PATH = PROJECT_ROOT / "locale" / "de.json"
+SOURCE_DIR = PROJECT_ROOT / "src" / "py_esol"
 
-# Nicht durchsuchen: Tests, Build-Ergebnisse, Ablagen
-_AUSGESCHLOSSEN = ("tests", "build", "dist", "scratch", "Claude outputs", ".venv", ".agents", ".git")
+# Values translated dynamically at runtime (e.g. tr(finding.level) in order_record)
+_DYNAMIC = {"ERROR", "WARNING", "NOTE"}
 
-# Werte, die das Programm dynamisch übersetzt (tr(befund.stufe) im Auftragssatz)
-_DYNAMISCH = {"FEHLER", "WARNUNG", "HINWEIS"}
-
-_PLATZHALTER = re.compile(r"\{[^{}]*\}")
-_RAND = re.compile(r"^(\s*)(.*?)(\s*)$", re.S)
+_PLACEHOLDER = re.compile(r"\{[^{}]*\}")
+_WS = re.compile(r"^(\s*)(.*?)(\s*)$", re.S)
 
 
-def texte_im_code(wurzel: Path = PROJEKT / "src" / "py_esol") -> Dict[str, List[str]]:
-    """Alle tr("...")-Literale -> Liste der Fundstellen (datei:zeile)."""
-    fund: Dict[str, List[str]] = {}
-    for pfad in sorted(wurzel.rglob("*.py")):
-        rel = pfad.relative_to(wurzel)
-        if rel.parts and rel.parts[0] in _AUSGESCHLOSSEN:
-            continue
+def extract_code_texts(root: Path = SOURCE_DIR) -> Dict[str, List[str]]:
+    """Return ``{english_text: [file:line, ...]}`` for all ``tr("...")`` calls."""
+    found: Dict[str, List[str]] = {}
+    for path in sorted(root.rglob("*.py")):
+        rel = path.relative_to(PROJECT_ROOT)
         try:
-            baum = ast.parse(pfad.read_text(encoding="utf-8"))
+            tree = ast.parse(path.read_text(encoding="utf-8"))
         except (SyntaxError, UnicodeDecodeError):
             continue
-        for knoten in ast.walk(baum):
-            if (isinstance(knoten, ast.Call) and isinstance(knoten.func, ast.Name)
-                    and knoten.func.id == "tr" and knoten.args
-                    and isinstance(knoten.args[0], ast.Constant)
-                    and isinstance(knoten.args[0].value, str)):
-                kern = _RAND.match(knoten.args[0].value).group(2)
-                if kern:
-                    fund.setdefault(kern, []).append(f"{rel.as_posix()}:{knoten.lineno}")
-    return fund
+        for node in ast.walk(tree):
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Name)
+                and node.func.id == "tr"
+                and node.args
+                and isinstance(node.args[0], ast.Constant)
+                and isinstance(node.args[0].value, str)
+            ):
+                match = _WS.match(node.args[0].value)
+                core = match.group(2) if match else ""
+                if core:
+                    found.setdefault(core, []).append(f"{rel.as_posix()}:{node.lineno}")
+    return found
 
 
-def platzhalter(text: str) -> List[str]:
-    return sorted(_PLATZHALTER.findall(text))
+def extract_placeholders(text: str) -> List[str]:
+    """Return sorted format placeholders contained in *text*."""
+    return sorted(_PLACEHOLDER.findall(text))
 
 
-def pruefe(katalog: Dict[str, str], code: Dict[str, List[str]]):
-    fehlend = sorted(t for t in code if t not in katalog)
-    falsch = sorted(
-        t for t, en in katalog.items() if platzhalter(t) != platzhalter(en)
+def check_catalog(
+    catalog: Dict[str, str], code_texts: Dict[str, List[str]]
+) -> Tuple[List[str], List[str], List[str]]:
+    """Return ``(missing, mismatched_placeholders, unused)`` lists."""
+    missing = sorted(t for t in code_texts if t not in catalog)
+    mismatched = sorted(
+        t
+        for t, translation in catalog.items()
+        if extract_placeholders(t) != extract_placeholders(translation)
     )
-    verwaist: Set[str] = set(katalog) - set(code) - _DYNAMISCH
-    return fehlend, falsch, sorted(verwaist)
+    unused: Set[str] = set(catalog) - set(code_texts) - _DYNAMIC
+    return missing, mismatched, sorted(unused)
 
 
 def main() -> None:
     if sys.stdout and hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    parser = argparse.ArgumentParser(description="Prüft locale/en.json gegen die tr()-Texte im Code.")
-    parser.add_argument("--verwaist", action="store_true",
-                        help="Auch Einträge ohne Verwendung im Code auflisten.")
+    parser = argparse.ArgumentParser(
+        description="Check locale/de.json against tr() strings in src/py_esol/."
+    )
+    parser.add_argument(
+        "--unused",
+        action="store_true",
+        help="Also list catalog entries not referenced in code.",
+    )
     args = parser.parse_args()
 
-    katalog = json.loads(KATALOG.read_text(encoding="utf-8")) if KATALOG.is_file() else {}
-    code = texte_im_code()
-    fehlend, falsch, verwaist = pruefe(katalog, code)
+    catalog = json.loads(CATALOG_PATH.read_text(encoding="utf-8")) if CATALOG_PATH.is_file() else {}
+    code_texts = extract_code_texts()
+    missing, mismatched, unused = check_catalog(catalog, code_texts)
 
-    print(f"{len(code)} Texte im Code, {len(katalog)} Einträge in {KATALOG.relative_to(PROJEKT)}")
-    if fehlend:
-        print(f"\n{len(fehlend)} ohne englischen Eintrag:")
-        for text in fehlend:
-            print(f"  {json.dumps(text, ensure_ascii=False)}   ({code[text][0]})")
-    if falsch:
-        print(f"\n{len(falsch)} mit abweichenden Platzhaltern:")
-        for text in falsch:
+    print(
+        f"{len(code_texts)} texts in code, {len(catalog)} entries in "
+        f"{CATALOG_PATH.relative_to(PROJECT_ROOT)}"
+    )
+    if missing:
+        print(f"\n{len(missing)} missing German translations:")
+        for text in missing:
+            print(f"  {json.dumps(text, ensure_ascii=False)}   ({code_texts[text][0]})")
+    if mismatched:
+        print(f"\n{len(mismatched)} entries with mismatched placeholders:")
+        for text in mismatched:
             print(f"  {json.dumps(text, ensure_ascii=False)}")
-            print(f"    -> {json.dumps(katalog[text], ensure_ascii=False)}")
-    if args.verwaist and verwaist:
-        print(f"\n{len(verwaist)} Einträge ohne Verwendung im Code:")
-        for text in verwaist:
+            print(f"    -> {json.dumps(catalog[text], ensure_ascii=False)}")
+    if args.unused and unused:
+        print(f"\n{len(unused)} unused catalog entries:")
+        for text in unused:
             print(f"  {json.dumps(text, ensure_ascii=False)}")
-    if not fehlend and not falsch:
-        print("Alles übersetzt.")
-    sys.exit(1 if (fehlend or falsch) else 0)
+    if not missing and not mismatched:
+        print("All translations complete.")
+    sys.exit(1 if (missing or mismatched) else 0)
 
 
 if __name__ == "__main__":

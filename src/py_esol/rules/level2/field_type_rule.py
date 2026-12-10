@@ -75,9 +75,7 @@ class FieldTypeRule(RuleInterface):
                                 2,
                                 "1.2.2.5",
                                 tr(
-                                    "{tag}-Segment an Position {seg_index}: Unterfeld \"{name}\" (Feld "
-                                    "{i}.{sub_idx}) muss numerisch sein, enthält aber ungültige Zeichen: "
-                                    "\"{sub_value}\"."
+                                    "{tag} segment at position {seg_index}: Sub-field \"{name}\" (field {i}.{sub_idx}) must be numeric, but contains invalid characters: \"{sub_value}\"."
                                 ).format(tag=tag, seg_index=seg_index, name=sub_def.get("name"), i=i, sub_idx=sub_idx, sub_value=sub_value),
                                 tag,
                                 seg_index,
@@ -98,8 +96,7 @@ class FieldTypeRule(RuleInterface):
                         2,
                         "1.2.2.5",
                         tr(
-                            "{tag}-Segment an Position {seg_index}: Feld \"{name}\" (Feld {i}) muss "
-                            "numerisch sein, enthält aber ungültige Zeichen: \"{value}\"."
+                            "{tag} segment at position {seg_index}: Field \"{name}\" (field {i}) must be numeric, but contains invalid characters: \"{value}\"."
                         ).format(tag=tag, seg_index=seg_index, name=field_def.get("name"), i=i, value=value),
                         tag,
                         seg_index,

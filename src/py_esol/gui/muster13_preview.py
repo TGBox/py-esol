@@ -189,12 +189,12 @@ class Muster13PreviewFrame(ttk.Frame):
         # Title & Beleg Info
         ttk.Label(
             toolbar,
-            text=tr("📋 Virtuelles Verordnungsblatt Muster 13 / 18"),
+            text=tr("📋 Virtual prescription form Muster 13 / 18"),
             font=("Segoe UI", 11, "bold"),
         ).pack(side="left", padx=(0, 15))
 
         self.lbl_beleg_nr = ttk.Label(
-            toolbar, text=tr("Kein Beleg gewählt"), font=("Consolas", 10, "bold"), foreground="#0275d8"
+            toolbar, text=tr("No record selected"), font=("Consolas", 10, "bold"), foreground="#0275d8"
         )
         self.lbl_beleg_nr.pack(side="left", padx=(0, 15))
 
@@ -203,30 +203,30 @@ class Muster13PreviewFrame(ttk.Frame):
         side_frame.pack(side="left", padx=5)
 
         self.btn_side_front = ttk.Button(
-            side_frame, text=tr("📜 Vorderseite (Muster 13)"), command=lambda: self._set_active_side("front")
+            side_frame, text=tr("📜 Front (Muster 13)"), command=lambda: self._set_active_side("front")
         )
         self.btn_side_front.pack(side="left", padx=2)
 
         self.btn_side_back = ttk.Button(
-            side_frame, text=tr("📄 Rückseite (Abrechnung)"), command=lambda: self._set_active_side("back")
+            side_frame, text=tr("📄 Back (billing)"), command=lambda: self._set_active_side("back")
         )
         self.btn_side_back.pack(side="left", padx=2)
 
         # Export Button
         self.btn_export = ttk.Button(
-            toolbar, text=tr("💾 Exportieren..."), command=self.export_prescription
+            toolbar, text=tr("💾 Export..."), command=self.export_prescription
         )
         self.btn_export.pack(side="right", padx=5)
 
         # Zoom Toggle Button
         self.btn_zoom = ttk.Button(
-            toolbar, text=tr("🔍 Fit Window"), command=self._toggle_zoom
+            toolbar, text=tr("🔍 Fit window"), command=self._toggle_zoom
         )
         self.btn_zoom.pack(side="right", padx=5)
 
         # Interactive Calibrator Button
         self.btn_calibrate = ttk.Button(
-            toolbar, text=tr("🎯 Feld-Kalibrator"), command=self._open_calibrator
+            toolbar, text=tr("🎯 Field calibrator"), command=self._open_calibrator
         )
         self.btn_calibrate.pack(side="right", padx=5)
 
@@ -265,7 +265,7 @@ class Muster13PreviewFrame(ttk.Frame):
         # -------------------------------------------------------------
         # Summen- & Info-Panel unten
         # -------------------------------------------------------------
-        sum_frame = ttk.LabelFrame(self, text=tr(" Stammdaten & Abrechnung "), padding=6)
+        sum_frame = ttk.LabelFrame(self, text=tr(" Master data & billing "), padding=6)
         sum_frame.pack(fill="x", pady=(0, 4))
 
         pad = {"padx": 6, "pady": 2}
@@ -275,11 +275,11 @@ class Muster13PreviewFrame(ttk.Frame):
         self.lbl_name = ttk.Label(sum_frame, text="-", font=("Segoe UI", 9, "bold"))
         self.lbl_name.grid(row=0, column=1, sticky="w", **pad)
 
-        ttk.Label(sum_frame, text=tr("Vers-Nr:")).grid(row=0, column=2, sticky="w", **pad)
+        ttk.Label(sum_frame, text=tr("Insurance no.:")).grid(row=0, column=2, sticky="w", **pad)
         self.lbl_versnr = ttk.Label(sum_frame, text="-")
         self.lbl_versnr.grid(row=0, column=3, sticky="w", **pad)
 
-        ttk.Label(sum_frame, text=tr("Geburtstag:")).grid(row=0, column=4, sticky="w", **pad)
+        ttk.Label(sum_frame, text=tr("Date of birth:")).grid(row=0, column=4, sticky="w", **pad)
         self.lbl_geb = ttk.Label(sum_frame, text="-")
         self.lbl_geb.grid(row=0, column=5, sticky="w", **pad)
 
@@ -291,22 +291,22 @@ class Muster13PreviewFrame(ttk.Frame):
         self.lbl_zuz_status = ttk.Label(sum_frame, text="-", font=("Segoe UI", 9))
         self.lbl_zuz_status.grid(row=1, column=0, columnspan=2, sticky="w", **pad)
 
-        self.lbl_brutto = ttk.Label(sum_frame, text=tr("Brutto: 0,00 €"), font=("Consolas", 9, "bold"))
+        self.lbl_brutto = ttk.Label(sum_frame, text=tr("Gross: 0,00 €"), font=("Consolas", 9, "bold"))
         self.lbl_brutto.grid(row=1, column=2, columnspan=2, sticky="w", **pad)
 
         self.lbl_proz_zuz = ttk.Label(sum_frame, text="10%: 0,00 €", font=("Segoe UI", 9))
         self.lbl_proz_zuz.grid(row=1, column=4, sticky="w", **pad)
 
-        self.lbl_pausch_zuz = ttk.Label(sum_frame, text=tr("10€ Pausch: 10,00 €"), font=("Segoe UI", 9))
+        self.lbl_pausch_zuz = ttk.Label(sum_frame, text=tr("€10 flat fee: 10,00 €"), font=("Segoe UI", 9))
         self.lbl_pausch_zuz.grid(row=1, column=5, sticky="w", **pad)
 
         self.lbl_total_zuz = ttk.Label(
-            sum_frame, text=tr("Zuzahlung: 0,00 €"), font=("Consolas", 9, "bold"), foreground="#d9534f"
+            sum_frame, text=tr("Co-payment: 0,00 €"), font=("Consolas", 9, "bold"), foreground="#d9534f"
         )
         self.lbl_total_zuz.grid(row=1, column=6, sticky="w", **pad)
 
         self.lbl_netto = ttk.Label(
-            sum_frame, text=tr("Kassenanteil: 0,00 €"), font=("Consolas", 9, "bold"), foreground="#5cb85c"
+            sum_frame, text=tr("Insurer share: 0,00 €"), font=("Consolas", 9, "bold"), foreground="#5cb85c"
         )
         self.lbl_netto.grid(row=1, column=7, sticky="w", **pad)
 
@@ -326,20 +326,20 @@ class Muster13PreviewFrame(ttk.Frame):
         """Aktualisiert die Hinweiszeile über geladene Codelisten und HMP-Preise."""
         err = codelisten.last_error()
         if err:
-            self.lbl_codelisten.config(text=tr("Codelisten fehlerhaft: {err}").format(err=err))
+            self.lbl_codelisten.config(text=tr("Code lists contain errors: {err}").format(err=err))
             return
 
         zeilen = []
         pfad = codelisten.source_path()
         if pfad:
-            zeilen.append(tr("Eigene Klartexte: {name}").format(name=pfad.name))
+            zeilen.append(tr("Custom plain texts: {name}").format(name=pfad.name))
         else:
-            zeilen.append(tr("Keine codelisten.json gefunden"))
+            zeilen.append(tr("No codelisten.json found"))
 
         if codelisten.hmp_source_path():
             zeilen.append(codelisten.hmp_beschreibung())
         else:
-            zeilen.append(tr("Keine Heilmittelpreis-Bezeichnungen (tools/import_hmp.py ausführen)"))
+            zeilen.append(tr("No remedy price descriptions (run tools/import_hmp.py)"))
 
         self.lbl_codelisten.config(text="   ·   ".join(zeilen))
 
@@ -349,7 +349,7 @@ class Muster13PreviewFrame(ttk.Frame):
             dlg = Muster13CalibratorDialog(self)
             dlg.grab_set()
         except Exception as err:
-            theme_manager.messagebox.showerror(tr("Fehler beim Öffnen"), tr("Kalibrator konnte nicht geöffnet werden: {err}").format(err=err))
+            theme_manager.messagebox.showerror(tr("Error opening"), tr("Calibrator could not be opened: {err}").format(err=err))
 
     def apply_theme(self, mode: Optional[str] = None):
         colors = theme_manager.get_theme_colors(mode)
@@ -426,11 +426,11 @@ class Muster13PreviewFrame(ttk.Frame):
         if self.zoom_mode == "fit":
             self.zoom_mode = "100"
             self.zoom_factor = 1.0
-            self.btn_zoom.config(text=tr("🔍 100% Zoom"))
+            self.btn_zoom.config(text=tr("🔍 100% zoom"))
         else:
             self.zoom_mode = "fit"
             self.zoom_factor = 1.0
-            self.btn_zoom.config(text=tr("🔍 Fit Window"))
+            self.btn_zoom.config(text=tr("🔍 Fit window"))
         self._update_canvas_display()
 
     def _on_canvas_configure(self, event):
@@ -448,7 +448,7 @@ class Muster13PreviewFrame(ttk.Frame):
         self.validation_errors = validation_errors or []
 
         b_nr = str(beleg.get("belegnr", "-"))
-        self.lbl_beleg_nr.config(text=tr("Beleg-Nr. {b_nr}").format(b_nr=b_nr))
+        self.lbl_beleg_nr.config(text=tr("Record no. {b_nr}").format(b_nr=b_nr))
 
         # Stammdaten-Labels aktualisieren
         nachname = beleg.get("nachname", "")
@@ -470,14 +470,14 @@ class Muster13PreviewFrame(ttk.Frame):
             zkz_text = codelisten.describe("zuzahlungskennzeichen", zkz, leer_text="")
         if not zkz_text:
             zkz_labels = {
-                "0": tr("0 — Keine Zuzahlung"),
-                "1": tr("1 — Zuzahlungsbefreit"),
-                "2": tr("2 — Zuzahlungspflichtig"),
-                "3": tr("3 — Zuzahlungspflichtig"),
-                "4": tr("4 — Übergang zu befreit"),
-                "5": tr("5 — Übergang zu pflichtig"),
+                "0": tr("0 — No co-payment"),
+                "1": tr("1 — Exempt from co-payment"),
+                "2": tr("2 — Co-payment required"),
+                "3": tr("3 — Co-payment required"),
+                "4": tr("4 — Change to exempt"),
+                "5": tr("5 — Change to co-payment required"),
             }
-            zkz_text = zkz_labels.get(zkz, tr("Kennzeichen {zkz}").format(zkz=zkz))
+            zkz_text = zkz_labels.get(zkz, tr("Indicator {zkz}").format(zkz=zkz))
         self.lbl_zuz_status.config(text=zkz_text)
 
         # Summen aktualisieren
@@ -487,11 +487,11 @@ class Muster13PreviewFrame(ttk.Frame):
         tot_zuz = float(beleg.get("total_zuzahlung", 0.0))
         netto = round(brutto - tot_zuz, 2)
 
-        self.lbl_brutto.config(text=tr("Brutto: {brutto:.2f} €").format(brutto=brutto).replace(".", ","))
+        self.lbl_brutto.config(text=tr("Gross: {brutto:.2f} €").format(brutto=brutto).replace(".", ","))
         self.lbl_proz_zuz.config(text=f"10%: {proz_zuz:.2f} €".replace(".", ","))
-        self.lbl_pausch_zuz.config(text=tr("10€ Pausch: {pausch_zuz:.2f} €").format(pausch_zuz=pausch_zuz).replace(".", ","))
-        self.lbl_total_zuz.config(text=tr("Zuzahlung: {tot_zuz:.2f} €").format(tot_zuz=tot_zuz).replace(".", ","))
-        self.lbl_netto.config(text=tr("Kassenanteil: {netto:.2f} €").format(netto=netto).replace(".", ","))
+        self.lbl_pausch_zuz.config(text=tr("€10 flat fee: {pausch_zuz:.2f} €").format(pausch_zuz=pausch_zuz).replace(".", ","))
+        self.lbl_total_zuz.config(text=tr("Co-payment: {tot_zuz:.2f} €").format(tot_zuz=tot_zuz).replace(".", ","))
+        self.lbl_netto.config(text=tr("Insurer share: {netto:.2f} €").format(netto=netto).replace(".", ","))
 
         # Fehler-Banner falls Fehler auf diesen Beleg zutreffen
         matching = [e for e in self.validation_errors if b_nr in e]
@@ -1412,8 +1412,8 @@ class Muster13PreviewFrame(ttk.Frame):
         """
         if not self.current_beleg:
             messagebox.showwarning(
-                tr("Kein Beleg gewählt"),
-                tr("Bitte wähle zuerst einen Beleg aus, um die Verordnung zu exportieren."),
+                tr("No record selected"),
+                tr("Please select a record first to export the prescription."),
             )
             return None
 
@@ -1429,7 +1429,7 @@ class Muster13PreviewFrame(ttk.Frame):
                 ("Alle Dateien (*.*)", "*.*"),
             ]
             target_path = filedialog.asksaveasfilename(
-                title=tr("Verordnung exportieren"),
+                title=tr("Export prescription"),
                 initialfile=init_file,
                 defaultextension=".pdf",
                 filetypes=filetypes,
@@ -1461,10 +1461,10 @@ class Muster13PreviewFrame(ttk.Frame):
                 )
 
             messagebox.showinfo(
-                tr("Export erfolgreich"),
-                tr("Die Verordnung zu Beleg-Nr. {belegnr} wurde erfolgreich exportiert:\n{target_path}").format(belegnr=belegnr, target_path=target_path),
+                tr("Export successful"),
+                tr("The prescription for record no. {belegnr} was exported successfully:\n{target_path}").format(belegnr=belegnr, target_path=target_path),
             )
             return target_path
         except Exception as err:
-            messagebox.showerror(tr("Export-Fehler"), tr("Fehler beim Exportieren der Verordnung:\n{err}").format(err=err))
+            messagebox.showerror(tr("Export error"), tr("Error while exporting the prescription:\n{err}").format(err=err))
             return None

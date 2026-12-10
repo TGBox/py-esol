@@ -69,8 +69,8 @@ def test_muster13_preview_load_beleg(tk_root):
     frame.load_beleg(sample_beleg, validation_errors=["Fehler Beleg-Nr. 12345"])
     assert frame.current_beleg == sample_beleg
     assert frame.current_rendered_image is not None
-    assert frame.lbl_beleg_nr.cget("text") == "Beleg-Nr. 12345"
-    assert "Brutto: 150,00 €" in frame.lbl_brutto.cget("text")
+    assert frame.lbl_beleg_nr.cget("text") == "Record no. 12345"
+    assert "Gross: 150,00 €" in frame.lbl_brutto.cget("text")
 
 def test_muster13_preview_side_switch(tk_root):
     frame = Muster13PreviewFrame(tk_root)

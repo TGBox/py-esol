@@ -83,8 +83,7 @@ class SkzContentRule(RuleInterface):
                     3,
                     "1.3.14.1",
                     tr(
-                        "SKZ (Block {block_idx}): Genehmigungskennzeichen \"{kennzeichen}\" "
-                        "überschreitet 20 Zeichen."
+                        "SKZ (block {block_idx}): Approval indicator \"{kennzeichen}\" exceeds 20 characters."
                     ).format(block_idx=block_idx, kennzeichen=kennzeichen),
                     "SKZ",
                     seg_index,
@@ -98,8 +97,7 @@ class SkzContentRule(RuleInterface):
                     3,
                     "1.3.14.2",
                     tr(
-                        "SKZ (Block {block_idx}): Datum der Genehmigung \"{datum}\" ist kein "
-                        "gültiges Datum (JJJJMMTT erwartet)."
+                        "SKZ (block {block_idx}): Approval date \"{datum}\" is not a valid date (YYYYMMDD expected)."
                     ).format(block_idx=block_idx, datum=datum),
                     "SKZ",
                     seg_index,
@@ -111,8 +109,7 @@ class SkzContentRule(RuleInterface):
                     3,
                     "1.3.14.2",
                     tr(
-                        "SKZ (Block {block_idx}): Datum der Genehmigung \"{datum}\" liegt in der "
-                        "Zukunft."
+                        "SKZ (block {block_idx}): Approval date \"{datum}\" is in the future."
                     ).format(block_idx=block_idx, datum=datum),
                     "SKZ",
                     seg_index,
@@ -129,8 +126,7 @@ class SkzContentRule(RuleInterface):
                     3,
                     "1.3.14.3",
                     tr(
-                        "SKZ (Block {block_idx}): Art der Genehmigung \"{art}\" ist kein "
-                        "Schlüsselwert nach Anlage 3 Abschnitt 8.1.17."
+                        "SKZ (block {block_idx}): Approval type \"{art}\" is not a key value according to Annex 3 section 8.1.17."
                     ).format(block_idx=block_idx, art=art),
                     "SKZ",
                     seg_index,
@@ -144,8 +140,7 @@ class SkzContentRule(RuleInterface):
                     3,
                     "1.3.14.3",
                     tr(
-                        "SKZ (Block {block_idx}): Art der Genehmigung \"{art}\" führt die Anlage "
-                        "3 (Abschnitt 8.1.17) als nicht belegt."
+                        "SKZ (block {block_idx}): Approval type \"{art}\" is listed as unassigned in Annex 3 (section 8.1.17)."
                     ).format(block_idx=block_idx, art=art),
                     "SKZ",
                     seg_index,
@@ -161,9 +156,7 @@ class SkzContentRule(RuleInterface):
                     3,
                     "1.3.14.4",
                     tr(
-                        "SKZ (Block {block_idx}): Art der Genehmigung \"{art}\" gehört zum "
-                        "Leistungsbereich '{v2}', die Datei weist im UNB-Segment aber "
-                        "'{leistungsbereich}' aus."
+                        "SKZ (block {block_idx}): Approval type \"{art}\" belongs to service area '{v2}', but the file states '{leistungsbereich}' in the UNB segment."
                     ).format(block_idx=block_idx, art=art, v2=art[0], leistungsbereich=leistungsbereich),
                     "SKZ",
                     seg_index,

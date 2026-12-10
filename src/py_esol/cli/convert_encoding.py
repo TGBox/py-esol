@@ -17,25 +17,25 @@ def main() -> None:
         sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
     parser = argparse.ArgumentParser(
-        description=tr("ESOL Encoding Converter — Konvertiert ESOL-Dateien von UTF-8 zu ISO-8859-1")
+        description=tr("ESOL encoding converter — converts ESOL files from UTF-8 to ISO-8859-1")
     )
     add_lang_argument(parser)
     parser.add_argument(
         "paths",
         nargs="*",
-        help=tr("Dateien oder Ordner, die konvertiert werden sollen"),
+        help=tr("Files or folders to convert"),
     )
     parser.add_argument(
         "--dir",
         "-d",
         default=None,
-        help=tr("Eingabeverzeichnis für Konvertierung"),
+        help=tr("Input directory for conversion"),
     )
     parser.add_argument(
         "--out-dir",
         "-o",
         default=None,
-        help=tr("Zielverzeichnis für konvertierte Dateien"),
+        help=tr("Target directory for converted files"),
     )
 
     parser.add_argument(
@@ -43,12 +43,12 @@ def main() -> None:
         "-e",
         default="iso-8859-1",
         choices=["iso-8859-1", "cp1252"],
-        help=tr("Ziel-Kodierung (Standard: iso-8859-1)"),
+        help=tr("Target encoding (default: iso-8859-1)"),
     )
     parser.add_argument(
         "--source-encoding",
         default="utf-8",
-        help=tr("Quell-Kodierung (Standard: utf-8)"),
+        help=tr("Source encoding (default: utf-8)"),
     )
 
     args = parser.parse_args()
@@ -62,7 +62,7 @@ def main() -> None:
         input_paths.append(Path(p))
 
     if not input_paths:
-        print(tr("Hinweis: Keine Pfade angegeben."))
+        print(tr("Note: No paths specified."))
         parser.print_help()
         sys.exit(0)
 
@@ -71,10 +71,10 @@ def main() -> None:
         all_files.extend(collect_files(ip))
 
     if not all_files:
-        print(tr("Keine Dateien zur Konvertierung gefunden."))
+        print(tr("No files found for conversion."))
         sys.exit(0)
 
-    print(tr("Starte Konvertierung von {n_all_files} Datei(en) nach {v2}...").format(n_all_files=len(all_files), v2=args.encoding.upper()))
+    print(tr("Starting conversion of {n_all_files} file(s) to {v2}...").format(n_all_files=len(all_files), v2=args.encoding.upper()))
     print("=" * 65)
 
     converted_count = 0
@@ -109,10 +109,10 @@ def main() -> None:
             print(tr("[{index}/{n_all_files}] OK: {src_file} -> {dst_file}").format(index=index, n_all_files=len(all_files), src_file=src_file, dst_file=dst_file))
         else:
             error_count += 1
-            print(tr("[{index}/{n_all_files}] FEHLER: {msg}").format(index=index, n_all_files=len(all_files), msg=msg), file=sys.stderr)
+            print(tr("[{index}/{n_all_files}] ERROR: {msg}").format(index=index, n_all_files=len(all_files), msg=msg), file=sys.stderr)
 
     print("=" * 65)
-    print(tr("Abgeschlossen: {converted_count} erfolgreich konvertiert, {error_count} Fehler.").format(converted_count=converted_count, error_count=error_count))
+    print(tr("Finished: {converted_count} converted successfully, {error_count} errors.").format(converted_count=converted_count, error_count=error_count))
 
 
 if __name__ == "__main__":

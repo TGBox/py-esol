@@ -179,7 +179,7 @@ def test_original_bleibt_bei_schreibfehler_unversehrt(tmp_path: Path, monkeypatc
     ok, msg = convert_file(src, src)
 
     assert ok is False
-    assert "Fehler" in msg
+    assert "Error" in msg
     assert src.read_bytes() == original, "Original wurde beschädigt"
     assert [p.name for p in tmp_path.iterdir()] == ["ESOL0253"]
 

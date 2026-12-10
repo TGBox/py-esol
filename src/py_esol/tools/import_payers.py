@@ -129,7 +129,7 @@ def lade_ktr_json(pfad: Path, art: str, quelle: str) -> Dict[str, Dict[str, Any]
     with pfad.open("r", encoding="utf-8") as fh:
         daten = json.load(fh)
     if not isinstance(daten, dict):
-        raise ValueError(tr("{name}: Wurzelelement ist kein JSON-Objekt").format(name=pfad.name))
+        raise ValueError(tr("{name}: root element is not a JSON object").format(name=pfad.name))
 
     ergebnis: Dict[str, Dict[str, Any]] = {}
     for ik, eintrag in daten.items():
@@ -272,7 +272,7 @@ def baue_tabelle(quellen: Path) -> Dict[str, Any]:
 
     if not traeger:
         raise ValueError(
-            tr("Keine der Kostenträger-Quellen gefunden. Erwartet in {quellen}: {liste}").format(quellen=quellen, liste=", ".join(name for name, _ in reihenfolge))
+            tr("None of the payer sources found. Expected in {quellen}: {liste}").format(quellen=quellen, liste=", ".join(name for name, _ in reihenfolge))
         )
 
     arten = Counter(satz.get("art", "") for satz in traeger.values())
@@ -306,20 +306,20 @@ def main() -> None:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     parser = argparse.ArgumentParser(
-        description=tr("Erzeugt data/kostentraeger.json aus den IK-Verzeichnissen in sources/."),
+        description=tr("Generates data/kostentraeger.json from the IK directories in sources/."),
     )
     add_lang_argument(parser)
     parser.add_argument(
         "--quellen", "-q", default=str(STANDARD_QUELLEN),
-        help=tr("Verzeichnis mit den Quelldateien (Standard: {name}/)").format(name=STANDARD_QUELLEN.name),
+        help=tr("Directory with the source files (default: {name}/)").format(name=STANDARD_QUELLEN.name),
     )
-    parser.add_argument("--out", "-o", default=str(STANDARD_ZIEL), help=tr("Zieldatei"))
+    parser.add_argument("--out", "-o", default=str(STANDARD_ZIEL), help=tr("Target file"))
     args = parser.parse_args()
 
     try:
         daten = baue_tabelle(Path(args.quellen))
     except ValueError as e:
-        print(tr("Fehler: {e}").format(e=e), file=sys.stderr)
+        print(tr("Error: {e}").format(e=e), file=sys.stderr)
         sys.exit(1)
 
     ziel = Path(args.out)
@@ -327,16 +327,16 @@ def main() -> None:
     ziel.write_text(json.dumps(daten, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     quelle = daten["_quelle"]
-    print(tr("Kostenträger-Verzeichnisse eingelesen:"))
+    print(tr("Payer directories read:"))
     for name, anzahl in quelle["gelesen"].items():
         print(f"  {anzahl:6}  {name}")
     if quelle["fehlende_dateien"]:
-        print(tr("  nicht gefunden: {liste}").format(liste=', '.join(quelle['fehlende_dateien'])))
-    print(tr("\n  {anzahl_ik} Institutionskennzeichen insgesamt").format(anzahl_ik=quelle['anzahl_ik']))
+        print(tr("  not found: {liste}").format(liste=', '.join(quelle['fehlende_dateien'])))
+    print(tr("\n  {anzahl_ik} institution codes in total").format(anzahl_ik=quelle['anzahl_ik']))
     for art, anzahl in quelle["arten"].items():
         print(f"    {anzahl:6}  {art}")
-    print(tr("    {mit_annahmestelle:6}  davon mit Datenannahmestelle").format(mit_annahmestelle=quelle['mit_annahmestelle']))
-    print(tr("\nGeschrieben: {ziel}").format(ziel=ziel))
+    print(tr("    {mit_annahmestelle:6}  of which with data receiving office").format(mit_annahmestelle=quelle['mit_annahmestelle']))
+    print(tr("\nWritten: {ziel}").format(ziel=ziel))
 
 
 if __name__ == "__main__":

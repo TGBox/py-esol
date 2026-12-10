@@ -77,7 +77,7 @@ def main() -> None:
         anonymize.main()
     else:
         print(
-            tr("Unbekanntes CLI-Skript: {target_script}").format(target_script=target),
+            tr("Unknown CLI script: {target_script}").format(target_script=target),
             file=sys.stderr,
         )
         sys.exit(1)

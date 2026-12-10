@@ -121,9 +121,7 @@ def zusammenfassen(text: str) -> Tuple[str, List[str]]:
             if (position, datum) in erste_je_tag:
                 bericht.append(
                     tr(
-                        "Beleg {v2}: Position {position} am {datum} kommt mehrfach vor, "
-                        "unterscheidet sich aber in Preis, Zuzahlung o. Ä. - nicht "
-                        "zusammengefasst."
+                        "Record {v2}: item {position} on {datum} occurs more than once but differs in price, co-payment etc. - not merged."
                     ).format(v2=beleg_nr or '?', position=position, datum=datum)
                 )
             else:
@@ -144,7 +142,7 @@ def zusammenfassen(text: str) -> Tuple[str, List[str]]:
             alt = el[3]
             el[3] = _formatiere(summe, vorlage)
             segment = "+".join(el)
-            zusammengefasst.append(tr("Position {v2} am {v3}: Anzahl {alt} -> {v4}").format(v2=el[2], v3=el[5], alt=alt, v4=el[3]))
+            zusammengefasst.append(tr("Item {v2} on {v3}: quantity {alt} -> {v4}").format(v2=el[2], v3=el[5], alt=alt, v4=el[3]))
         elif i in unt_korrektur:
             el = _elemente(segment)
             alt = el[1]
@@ -179,8 +177,7 @@ def bereinige_datei(quelle: Path, out_dir: Optional[Path] = None) -> Tuple[Optio
         zeile, spalte, zeichen = nicht_speicherbar[0]
         raise ValueError(
             tr(
-                "Zeile {zeile}, Spalte {spalte}: '{zeichen}' (U+{v2:04X}) lässt sich "
-                "nicht in ISO-8859-1 speichern."
+                "Line {zeile}, column {spalte}: '{zeichen}' (U+{v2:04X}) cannot be saved in ISO-8859-1."
             ).format(zeile=zeile, spalte=spalte, zeichen=zeichen, v2=ord(zeichen))
         )
 

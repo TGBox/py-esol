@@ -35,7 +35,7 @@ class NamContentRule(RuleInterface):
                         ValidationError.error(
                             3,
                             "1.3.14.1",
-                            tr("NAM: Name 1 überschreitet 30 Zeichen (Länge: {n_name1}).").format(n_name1=len(name1)),
+                            tr("NAM: Name 1 exceeds 30 characters (length: {n_name1}).").format(n_name1=len(name1)),
                             "NAM",
                             seg_index,
                         )
@@ -48,7 +48,7 @@ class NamContentRule(RuleInterface):
                         ValidationError.error(
                             3,
                             "1.3.14.2",
-                            tr("NAM: E-Mail-Adresse \"{name4}\" hat ungültiges Format.").format(name4=name4),
+                            tr("NAM: E-mail address \"{name4}\" has an invalid format.").format(name4=name4),
                             "NAM",
                             seg_index,
                         )

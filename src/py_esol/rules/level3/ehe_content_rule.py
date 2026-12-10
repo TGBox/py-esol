@@ -85,7 +85,7 @@ class EheContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.8.1",
-                                tr("EHE (Block {block_idx}): Abrechnungscode \"{abr_code}\" muss 2-stellig sein.").format(block_idx=block_idx, abr_code=abr_code),
+                                tr("EHE (block {block_idx}): Billing code \"{abr_code}\" must have 2 digits.").format(block_idx=block_idx, abr_code=abr_code),
                                 "EHE",
                                 seg_index,
                             )
@@ -106,9 +106,7 @@ class EheContentRule(RuleInterface):
                                 3,
                                 "1.3.8.7",
                                 tr(
-                                    "EHE (Block {block_idx}): Abrechnungscode \"{abr_code}\" gehört nicht "
-                                    "zum Leistungsbereich '{leistungsbereich}' des UNB-Segmentes. Zulässig "
-                                    "nach Anlage 3 Abschnitt 8.1.14: {liste}."
+                                    "EHE (block {block_idx}): Billing code \"{abr_code}\" does not belong to service area '{leistungsbereich}' of the UNB segment. Permitted according to Annex 3 section 8.1.14: {liste}."
                                 ).format(block_idx=block_idx, abr_code=abr_code, leistungsbereich=leistungsbereich, liste=", ".join(sorted(erlaubte_codes))),
                                 "EHE",
                                 seg_index,
@@ -121,7 +119,7 @@ class EheContentRule(RuleInterface):
                                 ValidationError.error(
                                     3,
                                     "1.3.8.1",
-                                    tr("EHE (Block {block_idx}): Tarifkennzeichen \"{tarif_kz}\" muss 5-stellig sein.").format(block_idx=block_idx, tarif_kz=tarif_kz),
+                                    tr("EHE (block {block_idx}): Tariff code \"{tarif_kz}\" must have 5 digits.").format(block_idx=block_idx, tarif_kz=tarif_kz),
                                     "EHE",
                                     seg_index,
                                 )
@@ -139,9 +137,7 @@ class EheContentRule(RuleInterface):
                                     3,
                                     "1.3.8.8",
                                     tr(
-                                        "EHE (Block {block_idx}): Tarifbereich \"{bereich}\" aus dem "
-                                        "Tarifkennzeichen \"{tarif_kz}\" ist nach Anlage 3 Abschnitt 8.1.5.2 "
-                                        "noch nicht vergeben (belegt sind 00-25, 50-75 und 90-99)."
+                                        "EHE (block {block_idx}): Tariff area \"{bereich}\" from tariff code \"{tarif_kz}\" is not yet assigned according to Annex 3 section 8.1.5.2 (assigned are 00-25, 50-75 and 90-99)."
                                     ).format(block_idx=block_idx, bereich=bereich, tarif_kz=tarif_kz),
                                     "EHE",
                                     seg_index,
@@ -154,7 +150,7 @@ class EheContentRule(RuleInterface):
                                 ValidationError.error(
                                     3,
                                     "1.3.8.1",
-                                    tr("EHE (Block {block_idx}): Tarifkennzeichen \"{tarif_kz}\" — Sondertarifbuchstaben müssen Großbuchstaben sein.").format(block_idx=block_idx, tarif_kz=tarif_kz),
+                                    tr("EHE (block {block_idx}): Tariff code \"{tarif_kz}\" — special tariff letters must be upper case.").format(block_idx=block_idx, tarif_kz=tarif_kz),
                                     "EHE",
                                     seg_index,
                                 )
@@ -174,9 +170,7 @@ class EheContentRule(RuleInterface):
                                 3,
                                 "1.3.8.2",
                                 tr(
-                                    "EHE (Block {block_idx}): Abrechnungspositionsnummer \"{pos_nr}\" muss "
-                                    "genau 5-stellig sein (Anlage 3 Abschnitt 8.2.1), gefunden: {n_pos_nr} "
-                                    "Zeichen."
+                                    "EHE (block {block_idx}): Billing item number \"{pos_nr}\" must have exactly 5 digits (Annex 3 section 8.2.1), found: {n_pos_nr} characters."
                                 ).format(block_idx=block_idx, pos_nr=pos_nr, n_pos_nr=len(pos_nr)),
                                 "EHE",
                                 seg_index,
@@ -191,7 +185,7 @@ class EheContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.8.3",
-                                tr("EHE (Block {block_idx}): Anzahl/Menge muss > 0 sein, gefunden: {v2}.").format(block_idx=block_idx, v2=ContentHelper.get_field(seg, 2)),
+                                tr("EHE (block {block_idx}): Quantity must be > 0, found: {v2}.").format(block_idx=block_idx, v2=ContentHelper.get_field(seg, 2)),
                                 "EHE",
                                 seg_index,
                             )
@@ -205,7 +199,7 @@ class EheContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.8.4",
-                                tr("EHE (Block {block_idx}): Einzelbetrag muss >= 0 sein, gefunden: {v2}.").format(block_idx=block_idx, v2=ContentHelper.get_field(seg, 3)),
+                                tr("EHE (block {block_idx}): Unit amount must be >= 0, found: {v2}.").format(block_idx=block_idx, v2=ContentHelper.get_field(seg, 3)),
                                 "EHE",
                                 seg_index,
                             )
@@ -218,7 +212,7 @@ class EheContentRule(RuleInterface):
                                 ValidationError.error(
                                     3,
                                     "1.3.8.5",
-                                    tr("EHE (Block {block_idx}): Datum Leistungserbringung \"{datum_le}\" ist kein gültiges Datum.").format(block_idx=block_idx, datum_le=datum_le),
+                                    tr("EHE (block {block_idx}): Date of service \"{datum_le}\" is not a valid date.").format(block_idx=block_idx, datum_le=datum_le),
                                     "EHE",
                                     seg_index,
                                 )
@@ -228,7 +222,7 @@ class EheContentRule(RuleInterface):
                                 ValidationError.error(
                                     3,
                                     "1.3.8.5",
-                                    tr("EHE (Block {block_idx}): Datum Leistungserbringung \"{datum_le}\" liegt nach dem Rechnungsdatum \"{rechnungs_datum}\".").format(block_idx=block_idx, datum_le=datum_le, rechnungs_datum=rechnungs_datum),
+                                    tr("EHE (block {block_idx}): Date of service \"{datum_le}\" is after the invoice date \"{rechnungs_datum}\".").format(block_idx=block_idx, datum_le=datum_le, rechnungs_datum=rechnungs_datum),
                                     "EHE",
                                     seg_index,
                                 )
@@ -248,9 +242,7 @@ class EheContentRule(RuleInterface):
                                 3,
                                 "1.3.8.7",
                                 tr(
-                                    "INV-Block {block_idx}: Abrechnungspositionsnummer \"{pos_nr}\" "
-                                    "erscheint {count}x am Datum \"{datum}\". Gleiche Positionen am gleichen "
-                                    "Tag sollten in einem EHE zusammengefasst werden (via Anzahl)."
+                                    "INV block {block_idx}: Billing item number \"{pos_nr}\" appears {count}x on date \"{datum}\". Identical items on the same day should be merged in one EHE (via the quantity)."
                                 ).format(block_idx=block_idx, pos_nr=pos_nr, count=count, datum=datum),
                                 "EHE",
                                 None,

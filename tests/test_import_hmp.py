@@ -173,7 +173,7 @@ def test_import_bricht_bei_kaputter_xml_ab(tmp_path: Path):
 def test_import_bricht_bei_leerer_stammdatei_ab(tmp_path: Path):
     leer = tmp_path / "leer.xml"
     leer.write_text('<?xml version="1.0"?><HMPRoot/>', encoding="utf-8")
-    with pytest.raises(ValueError, match="keine <HMP>"):
+    with pytest.raises(ValueError, match="no <HMP>"):
         parse_hmp(leer)
 
 

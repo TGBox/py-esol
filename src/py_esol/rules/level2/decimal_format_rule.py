@@ -92,9 +92,7 @@ class DecimalFormatRule(RuleInterface):
                     2,
                     "1.2.2.7",
                     tr(
-                        "{tag}-Segment an Position {seg_index}: Feld \"{field_name}\" (Feld "
-                        "{field_index}) soll keine Dezimalstellen haben, enthält aber ein Komma: "
-                        "\"{value}\"."
+                        "{tag} segment at position {seg_index}: Field \"{field_name}\" (field {field_index}) should have no decimal places, but contains a comma: \"{value}\"."
                     ).format(tag=tag, seg_index=seg_index, field_name=field_name, field_index=field_index, value=value),
                     tag,
                     seg_index,
@@ -106,9 +104,7 @@ class DecimalFormatRule(RuleInterface):
                 2,
                 "1.2.2.7",
                 tr(
-                    "{tag}-Segment an Position {seg_index}: Feld \"{field_name}\" (Feld "
-                    "{field_index}) muss {expected_decimals} Nachkommastellen haben, enthält "
-                    "aber kein Komma: \"{value}\"."
+                    "{tag} segment at position {seg_index}: Field \"{field_name}\" (field {field_index}) must have {expected_decimals} decimal places, but contains no comma: \"{value}\"."
                 ).format(tag=tag, seg_index=seg_index, field_name=field_name, field_index=field_index, expected_decimals=expected_decimals, value=value),
                 tag,
                 seg_index,
@@ -122,9 +118,7 @@ class DecimalFormatRule(RuleInterface):
                 2,
                 "1.2.2.7",
                 tr(
-                    "{tag}-Segment an Position {seg_index}: Feld \"{field_name}\" (Feld "
-                    "{field_index}) muss {expected_decimals} Nachkommastellen haben, hat "
-                    "aber {actual_decimals}: \"{value}\"."
+                    "{tag} segment at position {seg_index}: Field \"{field_name}\" (field {field_index}) must have {expected_decimals} decimal places, but has {actual_decimals}: \"{value}\"."
                 ).format(tag=tag, seg_index=seg_index, field_name=field_name, field_index=field_index, expected_decimals=expected_decimals, actual_decimals=actual_decimals, value=value),
                 tag,
                 seg_index,
