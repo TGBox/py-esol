@@ -3,6 +3,7 @@ name: CI
 # Tests laufen bei jedem Push auf jeden Branch und bei Pull Requests gegen main.
 # Die EXE wird für main und für Versions-Tags (v1.2.3) gebaut (siehe Job "exe").
 # Ein Versions-Tag erzeugt zusätzlich ein GitHub-Release mit der EXE als Download:
+#   (vorher Version in pyproject.toml anheben UND "uv lock" ausführen)
 #   git tag -a v1.1.0 -m "Englische Oberfläche"
 #   git push origin v1.1.0
 on:
@@ -154,9 +155,19 @@ jobs:
         run: |
           # Fester Dateiname: der Link .../releases/latest/download/py-esol.exe
           # zeigt so immer auf die neueste Version.
-          # --generate-notes listet die Commits/PRs seit dem letzten Tag.
-          gh release create "${{ github.ref_name }}" "dist/py-esol.exe" `
-            --repo "${{ github.repository }}" `
-            --title "py-esol ${{ github.ref_name }}" `
-            --generate-notes `
-            --verify-tag
+          # Gibt es das Release schon (z. B. von Hand auf GitHub angelegt, mit
+          # eigenem Text), wird die EXE nur angehängt bzw. ersetzt. Sonst wird
+          # es neu angelegt; --generate-notes listet die Commits seit dem letzten Tag.
+          $tag = "${{ github.ref_name }}"
+          $repo = "${{ github.repository }}"
+          gh release view $tag --repo $repo *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag "dist/py-esol.exe" --repo $repo --clobber
+          } else {
+            gh release create $tag "dist/py-esol.exe" `
+              --repo $repo `
+              --title "py-esol $tag" `
+              --generate-notes `
+              --verify-tag
+          }
+          if ($LASTEXITCODE -ne 0) { throw "Release/Upload fehlgeschlagen" }
