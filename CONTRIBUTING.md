@@ -27,9 +27,11 @@ uv lock
 All code under `src/py_esol/` and `tests/` must satisfy strict linting, formatting, and static type checking:
 
 - **Linter & Formatter**: `ruff` (line length `100`, target Python `3.11`, rules `E`, `W`, `F`, `I`, `UP`, `B`, `SIM`).
-- **Type Checking**: `mypy` strict mode across `src/` (`disallow_untyped_defs = true`, `no_implicit_optional = true`).
+- **Type Checking**: `mypy` across `src/` with strict-leaning settings (`check_untyped_defs`, `disallow_untyped_defs`, `no_implicit_optional`, `warn_unused_ignores`, `warn_redundant_casts`); not the full `--strict` preset.
 - **Filesystem Paths**: Always use `pathlib.Path` rather than `os.path` or `os.walk`.
 - **Language & Docstrings**: Write identifiers, comments, CLI options, and Google-style docstrings in English. Keep official German § 302 SGB V / EDIFACT domain acronyms intact (see [docs/GLOSSARY.md](docs/GLOSSARY.md)).
+- **German data keys (intentional)**: The parsed record dictionaries (e.g. `record["belegnr"]`, `record["zuzahlungskennzeichen"]`), `data/*.json` keys, order-record field keys, and anonymizer group names (`arzt`, `versicherter`, ...) mirror the German specification and source data and are part of file/CLI formats. Code identifiers are English; these string keys stay German. See the glossary for their meaning.
+- **Line endings**: `.gitattributes` keeps ESOL files (`*.esol`, `tests/fixtures/valid_esol_smoke`) at CRLF on every OS. New extensionless ESOL fixtures need an entry there too.
 - **Data & Assets Compatibility**: Do **not** rename `data/*.json` or `assets/*` filenames without updating `py-esol.spec` and `tests/test_spec_bundle.py`. Drop-in overrides next to `py-esol.exe` rely on these filenames.
 
 ---

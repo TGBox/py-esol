@@ -7,17 +7,26 @@ All notable changes to `py-esol` are documented in this file.
 ### Changed
 
 - Migrated project layout to modern `src/py_esol/` package structure (`core/`, `parser/`, `schema/`, `rules/level1..4/`, `cli/`, `gui/`, `tools/`) using `hatchling` and `[project.scripts]` (`py-esol`, `py-esol-validate`, `py-esol-batch`).
-- Inverted internationalization (`i18n.py`): English source strings in `tr(...)` backed by `locale/de.json`, automatic OS locale detection, and CLI/GUI `--lang` override.
+- Inverted internationalization (`i18n.py`): English source strings in `tr(...)` backed by `locale/de.json`, with CLI/GUI `--lang` override. German stays the default language when nothing is configured (`--lang`, `PYESOL_LANG`, or the GUI setting).
 - Translated module names, classes, public APIs (`level` / `get_by_level` / `SingleInvoiceKindRule`), CLI options (`--level`, `--records`, `--quantity-diff`, `--copayment-indicator`, `--groups`, `--all`, `--no-companion`), comments, Google-style docstrings, and test files into English while preserving official German § 302 SGB V / EDIFACT terms.
 - Migrated filesystem access across `src/py_esol/` from `os.path` / `os.walk` to `pathlib.Path`.
-- Configured strict `ruff` (`check` + `format`) and `mypy` (`disallow_untyped_defs`, `no_implicit_optional`) checks across `src/` and enforced them in `.github/workflows/ci.yml`.
+- Configured `ruff` (`check` + `format`) and strict-leaning `mypy` (`disallow_untyped_defs`, `no_implicit_optional`) checks across `src/` and enforced them in `.github/workflows/ci.yml`.
 - Updated `py-esol.spec` (`src/py_esol/app_entry.py`, `pathex=['src']`), replaced `.github/workflows/tests.yml` with `.github/workflows/ci.yml` (including EN and DE EXE smoke tests), and replaced `hole-exe.cmd` with `scripts/download-exe.cmd`.
 - Replaced ad-hoc German documentation files with structured English documentation (`README.md`, `README.de.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `docs/ARCHITECTURE.md`, `docs/GLOSSARY.md`, `docs/compliance-report-annex1-v21.md`, `docs/roadmap.md`, `sources/README.md`, `examples/README.md`).
+- Translated the remaining German code identifiers (~320 variable, function, method, attribute, and constant names) and `tr()` format placeholders to English. String keys of the parsed record model and `data/*.json` stay German on purpose (see `CONTRIBUTING.md`).
+- `validate --format json` now uses `level` / `levelN`; the previous `stufe` / `stufeN` keys are still emitted as deprecated aliases.
+- The wheel now ships `data/`, `locale/`, and `assets/`, so a regular (non-editable) install finds its lookup tables and translations.
+- Added `.gitattributes` so ESOL fixtures and examples keep CRLF line endings on macOS and Linux too.
+- Restored the audit methodology, changed-file tables, and open items in `docs/compliance-report-annex1-v21.md`, and the former `todo.txt` backlog in `docs/roadmap.md`.
+
+### Deprecated
+
+- German CLI option names from v1.1.0 (`--stufe`, `--belege`, `--mengendifferenz`, `--zuzahlungskennzeichen`, `--gruppen`, `--alle`, `--ohne-begleitdatei`) are accepted as aliases of the English options and print a deprecation note on stderr. They and the JSON `stufe` keys will be removed in the next major release.
 
 ### Fixed
 
 - Added `--unused` verification mode to `python -m py_esol.tools.check_translations` and removed orphaned catalog entries.
-- Fixed latent `NameError`/`ImportError` paths exposed by strict Mypy analysis in `gui/cover_sheet_dialog.py` and `gui/muster13_preview.py`.
+- Fixed latent `NameError`/`ImportError` paths exposed by Mypy analysis in `gui/cover_sheet_dialog.py` and `gui/muster13_preview.py`.
 
 ## [1.1.0]
 
@@ -26,7 +35,7 @@ All notable changes to `py-esol` are documented in this file.
 - Bilingual English/German GUI and CLI localization (`--lang en|de`, `PYESOL_LANG`, and in-app language switch).
 - Automated Windows standalone PyInstaller EXE build and GitHub Release attachment in CI.
 
-### Fixed Language
+### Fixed
 
 - `uv.lock` synchronization for Python 3.14 / PyInstaller / reportlab / Pillow dependencies.
 
