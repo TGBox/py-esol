@@ -309,7 +309,7 @@
   "Erzeugt data/diagnosegruppen.json und data/verordnungsbedarf.json aus den KBV-Heilmittelstammdateien.": "Generates data/diagnosegruppen.json and data/verordnungsbedarf.json from the KBV remedy master files.",
   "Erzeugt data/heilmittelkatalog.json aus den Positionsverzeichnissen.": "Generates data/heilmittelkatalog.json from the item directories.",
   "Erzeugt data/heilmittelpreise.json aus der GKV-Heilmittelpreisstammdatei (XML).": "Generates data/heilmittelpreise.json from the GKV remedy price master file (XML).",
-  "Erzeugt data/kostentraeger.json aus den IK-Verzeichnissen in quellen/.": "Generates data/kostentraeger.json from the IK directories in quellen/.",
+  "Erzeugt data/kostentraeger.json aus den IK-Verzeichnissen in sources/.": "Generates data/kostentraeger.json from the IK directories in sources/.",
   "Erzeugt eine anonymisierte Kopie einer ESOL-Datei zur Fehleranalyse.": "Creates an anonymised copy of an ESOL file for error analysis.",
   "Es bleibt kein Beleg für eine Zuzahlungsforderung übrig:\n{zeilen}\n\nEine Zuzahlungsforderung nach § 43c SGB V setzt voraus, dass eine Zuzahlung besteht, die nicht eingezogen werden konnte.": "No record is left for a co-payment claim:\n{zeilen}\n\nA co-payment claim under § 43c SGB V requires a co-payment that could not be collected.",
   "Es ist keine geprüfte ESOL-Datei geladen, von der eine Kopie erzeugt werden könnte.": "No checked ESOL file is loaded from which a copy could be created.",

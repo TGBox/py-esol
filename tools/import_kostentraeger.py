@@ -47,7 +47,7 @@ _project_root = Path(__file__).resolve().parent.parent
 if str(_project_root) not in sys.path:
     sys.path.insert(0, str(_project_root))
 
-STANDARD_QUELLEN = _project_root / "quellen"
+STANDARD_QUELLEN = _project_root / "sources"
 STANDARD_ZIEL = _project_root / "data" / "kostentraeger.json"
 
 # Art des Trägers — steuert die Beschriftung in der Anzeige
@@ -315,7 +315,7 @@ def main() -> None:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     parser = argparse.ArgumentParser(
-        description=tr("Erzeugt data/kostentraeger.json aus den IK-Verzeichnissen in quellen/."),
+        description=tr("Erzeugt data/kostentraeger.json aus den IK-Verzeichnissen in sources/."),
     )
     add_lang_argument(parser)
     parser.add_argument(
