@@ -22,6 +22,13 @@ import os
 import sys
 from pathlib import Path
 from typing import List, Tuple
+try:
+    from i18n import add_lang_argument, tr
+except ImportError:  # Skript direkt aus tools/ gestartet
+    import sys as _sys
+    from pathlib import Path as _Path
+    _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+    from i18n import add_lang_argument, tr
 
 # Namensmuster der temporären Schreibdatei, in die convert_file zuerst schreibt
 _TMP_MARKER = ".convert-tmp-"
@@ -86,10 +93,10 @@ def convert_file(
             raise
 
         if ersetzt_original:
-            return True, f"Erfolgreich konvertiert (Original ersetzt): {dst_path}"
-        return True, f"Erfolgreich konvertiert -> {dst_path}"
+            return True, tr("Erfolgreich konvertiert (Original ersetzt): {dst_path}").format(dst_path=dst_path)
+        return True, tr("Erfolgreich konvertiert -> {dst_path}").format(dst_path=dst_path)
     except Exception as e:
-        return False, f"Fehler bei Konvertierung von {src_path}: {e}"
+        return False, tr("Fehler bei Konvertierung von {src_path}: {e}").format(src_path=src_path, e=e)
 
 
 def collect_files(path: Path, recurse: bool = True) -> List[Path]:
@@ -116,24 +123,25 @@ def main() -> None:
         sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
     parser = argparse.ArgumentParser(
-        description="ESOL Encoding Converter — Konvertiert ESOL-Dateien von UTF-8 zu ISO-8859-1"
+        description=tr("ESOL Encoding Converter — Konvertiert ESOL-Dateien von UTF-8 zu ISO-8859-1")
     )
+    add_lang_argument(parser)
     parser.add_argument(
         "paths",
         nargs="*",
-        help="Dateien oder Ordner, die konvertiert werden sollen",
+        help=tr("Dateien oder Ordner, die konvertiert werden sollen"),
     )
     parser.add_argument(
         "--dir",
         "-d",
         default=None,
-        help="Eingabeverzeichnis für Konvertierung",
+        help=tr("Eingabeverzeichnis für Konvertierung"),
     )
     parser.add_argument(
         "--out-dir",
         "-o",
         default=None,
-        help="Zielverzeichnis für konvertierte Dateien",
+        help=tr("Zielverzeichnis für konvertierte Dateien"),
     )
 
     parser.add_argument(
@@ -141,12 +149,12 @@ def main() -> None:
         "-e",
         default="iso-8859-1",
         choices=["iso-8859-1", "cp1252"],
-        help="Ziel-Kodierung (Standard: iso-8859-1)",
+        help=tr("Ziel-Kodierung (Standard: iso-8859-1)"),
     )
     parser.add_argument(
         "--source-encoding",
         default="utf-8",
-        help="Quell-Kodierung (Standard: utf-8)",
+        help=tr("Quell-Kodierung (Standard: utf-8)"),
     )
 
     args = parser.parse_args()
@@ -160,7 +168,7 @@ def main() -> None:
         input_paths.append(Path(p))
 
     if not input_paths:
-        print("Hinweis: Keine Pfade angegeben.")
+        print(tr("Hinweis: Keine Pfade angegeben."))
         parser.print_help()
         sys.exit(0)
 
@@ -169,10 +177,10 @@ def main() -> None:
         all_files.extend(collect_files(ip))
 
     if not all_files:
-        print("Keine Dateien zur Konvertierung gefunden.")
+        print(tr("Keine Dateien zur Konvertierung gefunden."))
         sys.exit(0)
 
-    print(f"Starte Konvertierung von {len(all_files)} Datei(en) nach {args.encoding.upper()}...")
+    print(tr("Starte Konvertierung von {n_all_files} Datei(en) nach {v2}...").format(n_all_files=len(all_files), v2=args.encoding.upper()))
     print("=" * 65)
 
     converted_count = 0
@@ -209,13 +217,13 @@ def main() -> None:
 
         if success:
             converted_count += 1
-            print(f"[{index}/{len(all_files)}] OK: {src_file} -> {dst_file}")
+            print(tr("[{index}/{n_all_files}] OK: {src_file} -> {dst_file}").format(index=index, n_all_files=len(all_files), src_file=src_file, dst_file=dst_file))
         else:
             error_count += 1
-            print(f"[{index}/{len(all_files)}] FEHLER: {msg}", file=sys.stderr)
+            print(tr("[{index}/{n_all_files}] FEHLER: {msg}").format(index=index, n_all_files=len(all_files), msg=msg), file=sys.stderr)
 
     print("=" * 65)
-    print(f"Abgeschlossen: {converted_count} erfolgreich konvertiert, {error_count} Fehler.")
+    print(tr("Abgeschlossen: {converted_count} erfolgreich konvertiert, {error_count} Fehler.").format(converted_count=converted_count, error_count=error_count))
 
 
 if __name__ == "__main__":

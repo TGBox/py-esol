@@ -25,6 +25,13 @@ if str(project_root) not in sys.path:
 
 from parser.segment_tokenizer import SegmentTokenizer
 from rules.level3.content_helper import ContentHelper
+try:
+    from i18n import add_lang_argument, tr
+except ImportError:  # Skript direkt aus tools/ gestartet
+    import sys as _sys
+    from pathlib import Path as _Path
+    _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+    from i18n import add_lang_argument, tr
 
 
 def create_auftragsdatei(
@@ -46,9 +53,11 @@ def create_auftragsdatei(
     kurzel = file_path.name
     if not re.fullmatch(r"[A-Z]{4}[0-9]{4}", kurzel):
         raise ValueError(
-            f"Dateiname '{kurzel}' passt nicht zum Auftragssatz: erwartet werden "
-            f"genau 8 Zeichen aus Verfahrenskennung und Transfer-Nummer, "
-            f"z. B. ESOL0156. Bitte die Datei entsprechend benennen."
+            tr(
+                "Dateiname '{kurzel}' passt nicht zum Auftragssatz: erwartet werden "
+                "genau 8 Zeichen aus Verfahrenskennung und Transfer-Nummer, z. B. "
+                "ESOL0156. Bitte die Datei entsprechend benennen."
+            ).format(kurzel=kurzel)
         )
     clean_timestamp = str(timestamp).replace(":", "").strip()
     if len(clean_timestamp) == 12:
@@ -60,7 +69,7 @@ def create_auftragsdatei(
     logischer_name_str = str(logischer_name).strip()
     if len(logischer_name_str) > 11:
         raise ValueError(
-            f"Logischer Dateiname '{logischer_name_str}' ist länger als 11 Zeichen."
+            tr("Logischer Dateiname '{logischer_name_str}' ist länger als 11 Zeichen.").format(logischer_name_str=logischer_name_str)
         )
     logischer_name_str = logischer_name_str.ljust(11)
 
@@ -104,7 +113,7 @@ def create_auftragsdatei(
 
     satz = "".join(buf)
     if len(satz) != 348:
-        raise ValueError(f"Auftragssatz hat {len(satz)} statt 348 Zeichen.")
+        raise ValueError(tr("Auftragssatz hat {n_satz} statt 348 Zeichen.").format(n_satz=len(satz)))
     return satz
 
 
@@ -124,7 +133,7 @@ def parse_esol_file(file_path: Path) -> Tuple[str, str, str, str, str, int]:
     fkt_seg = next((s for s in parsed_segments if s.get("tag") == "FKT"), None)
 
     if not unb_seg:
-        raise ValueError(f"Kein UNB-Segment in {file_path} gefunden.")
+        raise ValueError(tr("Kein UNB-Segment in {file_path} gefunden.").format(file_path=file_path))
 
     sender_ik = ContentHelper.get_field(unb_seg, 1) or ""
     recver_ik = ContentHelper.get_field(unb_seg, 2) or ""
@@ -179,30 +188,31 @@ def main() -> None:
         sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
     parser = argparse.ArgumentParser(
-        description="ESOL Auftragsdatei Generator — Generiert .auf Auftragsdateien"
+        description=tr("ESOL Auftragsdatei Generator — Generiert .auf Auftragsdateien")
     )
+    add_lang_argument(parser)
     parser.add_argument(
         "input_file",
-        help="Pfad zur ESOL Nutzdatendatei",
+        help=tr("Pfad zur ESOL Nutzdatendatei"),
     )
     parser.add_argument(
         "output_file",
         nargs="?",
         default=None,
-        help="Optionaler Pfad für die Ausgabedatei (Standard: <input_file>.auf)",
+        help=tr("Optionaler Pfad für die Ausgabedatei (Standard: <input_file>.auf)"),
     )
     parser.add_argument(
         "--out-dir",
         "-o",
         default=None,
-        help="Zielverzeichnis für generierte .auf-Datei",
+        help=tr("Zielverzeichnis für generierte .auf-Datei"),
     )
 
     args = parser.parse_args()
     input_path = Path(args.input_file)
 
     if not input_path.is_file():
-        print(f"Fehler: Datei nicht gefunden: {input_path}", file=sys.stderr)
+        print(tr("Fehler: Datei nicht gefunden: {input_path}").format(input_path=input_path), file=sys.stderr)
         sys.exit(1)
 
     output_path = Path(args.output_file) if args.output_file else None
@@ -210,9 +220,9 @@ def main() -> None:
 
     try:
         res_path = generate_auf(input_path, output_path, out_dir=out_dir)
-        print(f"Auftragsdatei erfolgreich erstellt: {res_path}")
+        print(tr("Auftragsdatei erfolgreich erstellt: {res_path}").format(res_path=res_path))
     except Exception as e:
-        print(f"Fehler beim Erstellen der Auftragsdatei: {e}", file=sys.stderr)
+        print(tr("Fehler beim Erstellen der Auftragsdatei: {e}").format(e=e), file=sys.stderr)
         sys.exit(1)
 
 

@@ -11,47 +11,48 @@ import codelisten
 import verordnung as vo
 from tools.generate_correction import format_date_german, parse_esol_belege_summary, read_esol_file_text
 from parser.segment_tokenizer import SegmentTokenizer
+from i18n import get_language, tr
 
 
 # Mapping von Regel-IDs/Schlüsselbegriffen zu lesbaren Erklärungen und Hotline-Handlungen
 ERROR_TRANSLATION_MAP: Dict[str, Dict[str, str]] = {
     "R_FKT_01": {
-        "title": "Verarbeitungskennzeichen ungültig",
-        "explanation": "Das Verarbeitungskennzeichen (FKT) entspricht nicht den Vorgaben für Erstabrechnung oder Korrektur.",
-        "action": "Kunden bitten, den Abrechnungstyp (Erstabrechnung VK 01, Nachforderung VK 02/03, Korrektur VK 04) in den Stammdaten zu überprüfen.",
+        "title": tr("Verarbeitungskennzeichen ungültig"),
+        "explanation": tr("Das Verarbeitungskennzeichen (FKT) entspricht nicht den Vorgaben für Erstabrechnung oder Korrektur."),
+        "action": tr("Kunden bitten, den Abrechnungstyp (Erstabrechnung VK 01, Nachforderung VK 02/03, Korrektur VK 04) in den Stammdaten zu überprüfen."),
     },
     "R_IK_01": {
-        "title": "Institutionskennzeichen (IK) Prüfziffer fehlerhaft",
-        "explanation": "Das Institutionskennzeichen (IK) der Krankenkasse oder des Leistungserbringers hat einen Tippfehler oder ungültige Prüfziffer.",
-        "action": "IK des Kostenträgers oder Leistungserbringers in den Kundenstammdaten auf Tippfehler prüfen und korrigieren.",
+        "title": tr("Institutionskennzeichen (IK) Prüfziffer fehlerhaft"),
+        "explanation": tr("Das Institutionskennzeichen (IK) der Krankenkasse oder des Leistungserbringers hat einen Tippfehler oder ungültige Prüfziffer."),
+        "action": tr("IK des Kostenträgers oder Leistungserbringers in den Kundenstammdaten auf Tippfehler prüfen und korrigieren."),
     },
     "R_GES_01": {
-        "title": "Gesamtsummen-Abweichung (GES)",
-        "explanation": "Die im GES-Segment angegebene Rechnungs- oder Zuzahlungssumme stimmt nicht mit der Summe der Einzelbelege (BES) überein.",
-        "action": "Datei im Korrektur-Editor öffnen oder Rechnungsbeträge/Zuzahlungen neu berechnen lassen.",
+        "title": tr("Gesamtsummen-Abweichung (GES)"),
+        "explanation": tr("Die im GES-Segment angegebene Rechnungs- oder Zuzahlungssumme stimmt nicht mit der Summe der Einzelbelege (BES) überein."),
+        "action": tr("Datei im Korrektur-Editor öffnen oder Rechnungsbeträge/Zuzahlungen neu berechnen lassen."),
     },
     "R_ZHE_01": {
-        "title": "Zuzahlungskennzeichen widersprüchlich",
-        "explanation": "Der Patient ist als zuzahlungsbefreit gekennzeichnet, es wurden jedoch Zuzahlungsbeträge berechnet (oder umgekehrt).",
-        "action": "Zuzahlungsstatus (befreit / pflichtig) auf dem Rezept prüfen und im Beleg-Editor anpassen.",
+        "title": tr("Zuzahlungskennzeichen widersprüchlich"),
+        "explanation": tr("Der Patient ist als zuzahlungsbefreit gekennzeichnet, es wurden jedoch Zuzahlungsbeträge berechnet (oder umgekehrt)."),
+        "action": tr("Zuzahlungsstatus (befreit / pflichtig) auf dem Rezept prüfen und im Beleg-Editor anpassen."),
     },
     "R_DATE_LOGIC": {
-        "title": "Unplausibles Datum",
-        "explanation": "Das Behandlungsdatum liegt nach dem Rechnungsdatum oder das Verordnungsdatum liegt in der Zukunft.",
-        "action": "Behandlungs- und Verordnungsdaten im Rezept-Formular auf Tippfehler prüfen.",
+        "title": tr("Unplausibles Datum"),
+        "explanation": tr("Das Behandlungsdatum liegt nach dem Rechnungsdatum oder das Verordnungsdatum liegt in der Zukunft."),
+        "action": tr("Behandlungs- und Verordnungsdaten im Rezept-Formular auf Tippfehler prüfen."),
     },
     "R_SEG_SYNTAX": {
-        "title": "Syntaxfehler in EDIFACT-Segment",
-        "explanation": "Ein Segment enthält eine ungültige Anzahl an Feldern oder fehlerhafte Trennzeichen.",
-        "action": "Segmentaufbau prüfen oder Datei über 'UTF-8 -> ISO' erneut konvertieren.",
+        "title": tr("Syntaxfehler in EDIFACT-Segment"),
+        "explanation": tr("Ein Segment enthält eine ungültige Anzahl an Feldern oder fehlerhafte Trennzeichen."),
+        "action": tr("Segmentaufbau prüfen oder Datei über 'UTF-8 -> ISO' erneut konvertieren."),
     },
 }
 
 # Standard-Fallback für unbekannte Fehler
 DEFAULT_ERROR_TRANSLATION: Dict[str, str] = {
-    "title": "Technische Validierungsauffälligkeit",
-    "explanation": "Eine Segment- oder Inhaltsregel wurde verletzt.",
-    "action": "Die betroffene Belegnummer und Fehlermeldung prüfen und gegebenenfalls im Korrektur-Editor anpassen.",
+    "title": tr("Technische Validierungsauffälligkeit"),
+    "explanation": tr("Eine Segment- oder Inhaltsregel wurde verletzt."),
+    "action": tr("Die betroffene Belegnummer und Fehlermeldung prüfen und gegebenenfalls im Korrektur-Editor anpassen."),
 }
 
 
@@ -70,18 +71,18 @@ def translate_error(error_msg: str) -> Dict[str, str]:
 
     if " IK" in f" {msg_upper}" or "INSTITUTION" in msg_upper:
         return ERROR_TRANSLATION_MAP["R_IK_01"]
-    if "GES" in msg_upper or "SUMME" in msg_upper or "BETRAG" in msg_upper:
+    if "GES" in msg_upper or "SUMME" in msg_upper or "BETRAG" in msg_upper or " SUM" in msg_upper or "AMOUNT" in msg_upper:
         return ERROR_TRANSLATION_MAP["R_GES_01"]
-    if "ZUZ" in msg_upper or "BEFREI" in msg_upper or "ZHE" in msg_upper:
+    if "ZUZ" in msg_upper or "BEFREI" in msg_upper or "ZHE" in msg_upper or "CO-PAY" in msg_upper or "EXEMPT" in msg_upper:
         return ERROR_TRANSLATION_MAP["R_ZHE_01"]
     if "DATUM" in msg_upper or "DATE" in msg_upper:
         return ERROR_TRANSLATION_MAP["R_DATE_LOGIC"]
 
     # Generischer Rückfallwert mit der Originalmeldung
     return {
-        "title": "Validierungsfehler",
-        "explanation": f"Technischer Detailfehler: {error_msg}",
-        "action": "Prüfen Sie die Belegdaten oder wenden Sie sich an die Second-Level-Entwicklung.",
+        "title": tr("Validierungsfehler"),
+        "explanation": tr("Technischer Detailfehler: {error_msg}").format(error_msg=error_msg),
+        "action": tr("Prüfen Sie die Belegdaten oder wenden Sie sich an die Second-Level-Entwicklung."),
     }
 
 
@@ -96,37 +97,37 @@ def generate_ticket_summary(file_name: str, validation_errors: List[str], belege
 
     lines = [
         "==================================================",
-        "          ESOL SUPPORT-TICKET BERICHT             ",
+        tr("          ESOL SUPPORT-TICKET BERICHT             "),
         "==================================================",
-        f"Erstellt am:        {now_str}",
-        f"Quelldatei:         {file_name}",
-        f"Anzahl Belege:      {total_belege}",
-        f"Gesamtsumme Brutto: {total_brutto:.2f} €".replace(".", ","),
-        f"Gesamte Zuzahlung:  {total_zuzahlung:.2f} €".replace(".", ","),
-        f"Status:             {'⚠️ FEHLERHAFT' if validation_errors else '✅ GÜLTIG'}",
+        tr("Erstellt am:        {now_str}").format(now_str=now_str),
+        tr("Quelldatei:         {file_name}").format(file_name=file_name),
+        tr("Anzahl Belege:      {total_belege}").format(total_belege=total_belege),
+        tr("Gesamtsumme Brutto: {total_brutto:.2f} €").format(total_brutto=total_brutto).replace(".", ","),
+        tr("Gesamte Zuzahlung:  {total_zuzahlung:.2f} €").format(total_zuzahlung=total_zuzahlung).replace(".", ","),
+        tr("Status:             {v2}").format(v2='⚠️ FEHLERHAFT' if validation_errors else '✅ GÜLTIG'),
         "--------------------------------------------------",
     ]
 
     if validation_errors:
-        lines.append("\n[AUFGETRETENE FEHLER & HANDLUNGSEMPFEHLUNGEN]")
+        lines.append(tr("\n[AUFGETRETENE FEHLER & HANDLUNGSEMPFEHLUNGEN]"))
         for idx, err in enumerate(validation_errors, start=1):
             trans = translate_error(err)
-            lines.append(f"\nFehler #{idx}: {trans['title']}")
-            lines.append(f"  Technical Log: {err}")
-            lines.append(f"  Was ist passiert? {trans['explanation']}")
-            lines.append(f"  👉 Was ist zu tun? {trans['action']}")
+            lines.append(tr("\nFehler #{idx}: {title}").format(idx=idx, title=trans['title']))
+            lines.append(tr("  Technical Log: {err}").format(err=err))
+            lines.append(tr("  Was ist passiert? {explanation}").format(explanation=trans['explanation']))
+            lines.append(tr("  👉 Was ist zu tun? {action}").format(action=trans['action']))
     else:
-        lines.append("\nKeine Validierungsfehler festgestellt. Die Datei entspricht allen geprüften Richtlinien.")
+        lines.append(tr("\nKeine Validierungsfehler festgestellt. Die Datei entspricht allen geprüften Richtlinien."))
 
     if belege_summary:
         lines.append("\n--------------------------------------------------")
-        lines.append("[VERORDNUNGS-ÜBERSICHT]")
+        lines.append(tr("[VERORDNUNGS-ÜBERSICHT]"))
         for b in belege_summary:
             b_nr = b.get("belegnr", "-")
             name = f"{b.get('nachname', '')}, {b.get('vorname', '')}".strip(", ")
             brutto = f"{b.get('brutto', 0.0):.2f} €".replace(".", ",")
             zuz = f"{b.get('total_zuzahlung', 0.0):.2f} €".replace(".", ",")
-            lines.append(f"\n- Beleg-Nr. {b_nr} | Patient: {name} | Brutto: {brutto} | Zuzahlung: {zuz}")
+            lines.append(tr("\n- Beleg-Nr. {b_nr} | Patient: {name} | Brutto: {brutto} | Zuzahlung: {zuz}").format(b_nr=b_nr, name=name, brutto=brutto, zuz=zuz))
             for zeile in vo.verordnung_textzeilen(b):
                 lines.append(f"    {zeile}")
             for h in b.get("verordnung_hinweise") or []:
@@ -162,19 +163,19 @@ def generate_html_report(file_name: str, validation_errors: List[str],
             f'<ul>{punkte}</ul></div>'
         )
 
-    status_text = "FEHLERHAFT" if validation_errors else "GÜLTIG"
+    status_text = tr("FEHLERHAFT") if validation_errors else tr("GÜLTIG")
 
     errors_html = ""
     if validation_errors:
-        errors_html += "<h2>Aufgetretene Fehler &amp; Handlungsempfehlungen</h2>"
+        errors_html += "<h2>" + html.escape(tr("Aufgetretene Fehler & Handlungsempfehlungen")) + "</h2>"
         for err in validation_errors:
             trans = translate_error(err)
             errors_html += f"""
             <div class="error-card">
                 <h3>⚠️ {html.escape(trans['title'])}</h3>
                 <p><strong>Log:</strong> <code>{html.escape(err)}</code></p>
-                <p><strong>Ursache:</strong> {html.escape(trans['explanation'])}</p>
-                <p class="action-box"><strong>👉 Was ist zu tun?</strong> {html.escape(trans['action'])}</p>
+                <p><strong>{html.escape(tr("Ursache:"))}</strong> {html.escape(trans['explanation'])}</p>
+                <p class="action-box"><strong>👉 {html.escape(tr("Was ist zu tun?"))}</strong> {html.escape(trans['action'])}</p>
             </div>
             """
 
@@ -210,7 +211,7 @@ def generate_html_report(file_name: str, validation_errors: List[str],
         kontext: List[str] = []
         ktr = str(b.get("kostentraeger_ik") or "").strip()
         if ktr:
-            kontext.append("Kostenträger: " + html.escape(codelisten.describe_ik(ktr)))
+            kontext.append(html.escape(tr("Kostenträger: ") + codelisten.describe_ik(ktr)))
         for d in (b.get("diagnosen") or []):
             bedarf = codelisten.verordnungsbedarf(d.get("code"))
             if bedarf["text"]:
@@ -229,17 +230,18 @@ def generate_html_report(file_name: str, validation_errors: List[str],
             f"<tr><td>{b_nr}</td><td>{name}</td><td>{vo_datum}</td><td>{vo_art}</td>"
             f"<td>{vo_grp}</td><td>{dia}</td><td class=\"nowrap\">{arzt}</td>"
             f"<td class=\"num\">{brutto}</td><td class=\"num\">{zuz}</td></tr>"
-            f"<tr class=\"sub\"><td></td><td colspan=\"8\">Behandlung: {zeitraum} "
-            f"({tage} Behandlungstage)</td></tr>"
+            f"<tr class=\"sub\"><td></td><td colspan=\"8\">"
+            + html.escape(tr("Behandlung: {zeitraum} ({tage} Behandlungstage)").format(zeitraum=zeitraum, tage=tage))
+            + "</td></tr>"
             f"{kontext_html}"
             f"{hint_html}"
         )
 
     return f"""<!DOCTYPE html>
-<html lang="de">
+<html lang="{get_language()}">
 <head>
 <meta charset="UTF-8">
-<title>ESOL Prüfbericht - {html.escape(file_name)}</title>
+<title>{html.escape(tr("ESOL Prüfbericht"))} - {html.escape(file_name)}</title>
 <style>
     body {{ font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f6f9; color: #333; margin: 20px; }}
     .container {{ max-width: 950px; margin: 0 auto; background: #fff; padding: 25px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }}
@@ -271,27 +273,27 @@ def generate_html_report(file_name: str, validation_errors: List[str],
 </head>
 <body>
 <div class="container">
-    <h1>📄 ESOL Support &amp; Prüfbericht</h1>
-    <p><strong>Quelldatei:</strong> {html.escape(file_name)} | <strong>Erstellt am:</strong> {now_str}</p>
+    <h1>📄 {html.escape(tr("ESOL Support & Prüfbericht"))}</h1>
+    <p><strong>{html.escape(tr("Quelldatei:"))}</strong> {html.escape(file_name)} | <strong>{html.escape(tr("Erstellt am:"))}</strong> {now_str}</p>
     {anon_html}
-    <p>Status: <span class="status-badge {status_class}">{status_text}</span></p>
+    <p>{html.escape(tr("Status:"))} <span class="status-badge {status_class}">{status_text}</span></p>
 
     <div class="kpi-grid">
-        <div class="kpi-card"><div>Belege</div><div class="num">{total_belege}</div></div>
-        <div class="kpi-card"><div>Gesamtsumme</div><div class="num">{total_brutto:.2f} €</div></div>
-        <div class="kpi-card"><div>Gesamte Zuzahlung</div><div class="num">{total_zuzahlung:.2f} €</div></div>
+        <div class="kpi-card"><div>{html.escape(tr("Belege"))}</div><div class="num">{total_belege}</div></div>
+        <div class="kpi-card"><div>{html.escape(tr("Gesamtsumme"))}</div><div class="num">{total_brutto:.2f} €</div></div>
+        <div class="kpi-card"><div>{html.escape(tr("Gesamte Zuzahlung"))}</div><div class="num">{total_zuzahlung:.2f} €</div></div>
     </div>
 
     {errors_html}
 
-    <h2>Verordnungs- &amp; Belegübersicht</h2>
+    <h2>{html.escape(tr("Verordnungs- & Belegübersicht"))}</h2>
     <div class="tablewrap">
     <table>
         <thead>
             <tr>
-                <th>Belegnr.</th><th>Versicherter</th><th>Verordnet am</th><th>VO-Art</th>
-                <th>Diagnosegr.</th><th>ICD-10</th><th>Arzt</th>
-                <th>Brutto (€)</th><th>Zuzahlung (€)</th>
+                <th>{tr("Belegnr.")}</th><th>{tr("Versicherter")}</th><th>{tr("Verordnet am")}</th><th>{tr("VO-Art")}</th>
+                <th>{tr("Diagnosegr.")}</th><th>ICD-10</th><th>{tr("Arzt")}</th>
+                <th>{tr("Brutto (€)")}</th><th>{tr("Zuzahlung (€)")}</th>
             </tr>
         </thead>
         <tbody>
@@ -307,41 +309,41 @@ def generate_html_report(file_name: str, validation_errors: List[str],
 
 # Fachübersetzung von EDIFACT Segmenten für den Rezept-Baum
 _SEGMENT_LABEL_MAP: Dict[str, str] = {
-    "UNB": "Nutzdaten-Kopfsegment (UNB)",
-    "UNH": "Nachricht (UNH)",
-    "FKT": "Funktionsschlüssel / Abrechnungsverfahren (FKT)",
-    "REC": "Rechnungsdaten (REC)",
-    "UST": "Umsatzsteuer (UST)",
-    "SKO": "Skonto (SKO)",
-    "GES": "Gesamtsumme nach Status (GES)",
-    "NAM": "Praxis- / Dienstleister-Name (NAM)",
-    "INV": "Verordnung / Abrechnungsbeleg (INV)",
-    "URI": "Ursprungsrechnung-Referenz (URI)",
-    "NAD": "Versichertendaten (NAD)",
-    "IMG": "Bild-/Anlagenreferenz (IMG)",
-    "EVO": "Elektronische Verordnung (EVO)",
-    "TXT": "Freitext (TXT)",
-    "MWS": "Mehrwertsteuer (MWS)",
-    "ZHE": "Verordnungsdaten Heilmittel (ZHE)",
-    "ZHI": "Verordnungsdaten Hilfsmittel (ZHI)",
-    "ZHK": "Verordnungsdaten häusliche Krankenpflege (ZHK)",
-    "ZHH": "Verordnungsdaten Haushaltshilfe (ZHH)",
-    "ZKT": "Verordnungsdaten Krankentransport (ZKT)",
-    "ZHB": "Verordnungsdaten Hebammenhilfe (ZHB)",
-    "ZSP": "Verordnungsdaten SAPV (ZSP)",
-    "EHE": "Heilmittel-Position (EHE)",
-    "ENF": "Nebenkosten / Wegegeld (ENF)",
-    "EHI": "Hilfsmittel-Position (EHI)",
-    "EHK": "Position häusliche Krankenpflege (EHK)",
-    "EKT": "Position Krankentransport (EKT)",
-    "EHB": "Position Hebammenhilfe (EHB)",
-    "ESP": "Position SAPV (ESP)",
-    "DIA": "Diagnose ICD-10 (DIA)",
-    "SKZ": "Genehmigung (SKZ)",
-    "BES": "Belegsumme & Zuzahlung (BES)",
-    "GZF": "Forderung Zuzahlung (GZF)",
-    "UNT": "Nachrichten-Trailer (UNT)",
-    "UNZ": "Nutzdaten-Trailer (UNZ)",
+    "UNB": tr("Nutzdaten-Kopfsegment (UNB)"),
+    "UNH": tr("Nachricht (UNH)"),
+    "FKT": tr("Funktionsschlüssel / Abrechnungsverfahren (FKT)"),
+    "REC": tr("Rechnungsdaten (REC)"),
+    "UST": tr("Umsatzsteuer (UST)"),
+    "SKO": tr("Skonto (SKO)"),
+    "GES": tr("Gesamtsumme nach Status (GES)"),
+    "NAM": tr("Praxis- / Dienstleister-Name (NAM)"),
+    "INV": tr("Verordnung / Abrechnungsbeleg (INV)"),
+    "URI": tr("Ursprungsrechnung-Referenz (URI)"),
+    "NAD": tr("Versichertendaten (NAD)"),
+    "IMG": tr("Bild-/Anlagenreferenz (IMG)"),
+    "EVO": tr("Elektronische Verordnung (EVO)"),
+    "TXT": tr("Freitext (TXT)"),
+    "MWS": tr("Mehrwertsteuer (MWS)"),
+    "ZHE": tr("Verordnungsdaten Heilmittel (ZHE)"),
+    "ZHI": tr("Verordnungsdaten Hilfsmittel (ZHI)"),
+    "ZHK": tr("Verordnungsdaten häusliche Krankenpflege (ZHK)"),
+    "ZHH": tr("Verordnungsdaten Haushaltshilfe (ZHH)"),
+    "ZKT": tr("Verordnungsdaten Krankentransport (ZKT)"),
+    "ZHB": tr("Verordnungsdaten Hebammenhilfe (ZHB)"),
+    "ZSP": tr("Verordnungsdaten SAPV (ZSP)"),
+    "EHE": tr("Heilmittel-Position (EHE)"),
+    "ENF": tr("Nebenkosten / Wegegeld (ENF)"),
+    "EHI": tr("Hilfsmittel-Position (EHI)"),
+    "EHK": tr("Position häusliche Krankenpflege (EHK)"),
+    "EKT": tr("Position Krankentransport (EKT)"),
+    "EHB": tr("Position Hebammenhilfe (EHB)"),
+    "ESP": tr("Position SAPV (ESP)"),
+    "DIA": tr("Diagnose ICD-10 (DIA)"),
+    "SKZ": tr("Genehmigung (SKZ)"),
+    "BES": tr("Belegsumme & Zuzahlung (BES)"),
+    "GZF": tr("Forderung Zuzahlung (GZF)"),
+    "UNT": tr("Nachrichten-Trailer (UNT)"),
+    "UNZ": tr("Nutzdaten-Trailer (UNZ)"),
 }
 
 # Segmente, die innerhalb eines INV-Blocks in Sammelknoten zusammengefasst werden
@@ -393,38 +395,38 @@ def _segment_summary(tag: str, fields: List[Any], msg_type: str = "") -> str:
 
     if tag == "UNB":
         return " | ".join(p for p in [
-            f"Absender: {codelisten.describe_ik(g(1))}" if g(1) else "",
-            f"Empfänger: {codelisten.describe_ik(g(2))}" if g(2) else "",
-            f"Erstellt: {g(3)}" if g(3) else "",
-            f"Datenaustauschreferenz: {g(4)}" if g(4) else "",
+            tr("Absender: {v2}").format(v2=codelisten.describe_ik(g(1))) if g(1) else "",
+            tr("Empfänger: {v2}").format(v2=codelisten.describe_ik(g(2))) if g(2) else "",
+            tr("Erstellt: {v2}").format(v2=g(3)) if g(3) else "",
+            tr("Datenaustauschreferenz: {v2}").format(v2=g(4)) if g(4) else "",
         ] if p)
     if tag == "FKT":
         return " | ".join(p for p in [
-            f"VK {codelisten.describe('verarbeitungskennzeichen', g(0))}" if g(0) else "",
-            f"IK Leistungserbringer: {g(2)}" if g(2) else "",
-            f"Kostenträger: {codelisten.describe_ik(g(3))}" if g(3) else "",
+            tr("VK {v2}").format(v2=codelisten.describe('verarbeitungskennzeichen', g(0))) if g(0) else "",
+            tr("IK Leistungserbringer: {v2}").format(v2=g(2)) if g(2) else "",
+            tr("Kostenträger: {v2}").format(v2=codelisten.describe_ik(g(3))) if g(3) else "",
             # Die Krankenkasse nur nennen, wenn sie vom Kostenträger abweicht —
             # in den meisten Dateien steht dort dasselbe IK.
-            f"Krankenkasse: {codelisten.describe_ik(g(4))}" if g(4) and g(4) != g(3) else "",
+            tr("Krankenkasse: {v2}").format(v2=codelisten.describe_ik(g(4))) if g(4) and g(4) != g(3) else "",
         ] if p)
     if tag == "REC":
         return " | ".join(p for p in [
-            f"Rechnungsnr.: {g(0)}" if g(0) else "",
-            f"Rechnungsdatum: {format_date_german(g(1))}" if g(1) else "",
+            tr("Rechnungsnr.: {v2}").format(v2=g(0)) if g(0) else "",
+            tr("Rechnungsdatum: {v2}").format(v2=format_date_german(g(1))) if g(1) else "",
         ] if p)
     if tag == "GES":
         return " | ".join(p for p in [
-            f"Status: {codelisten.describe('summenstatus', g(0))}" if g(0) else "",
-            f"Brutto: {vo.fmt_betrag(g(1))}" if g(1) else "",
-            f"Rechnungsbetrag: {vo.fmt_betrag(g(2))}" if g(2) else "",
-            f"Zuzahlung: {vo.fmt_betrag(g(3))}" if g(3) else "",
+            tr("Status: {v2}").format(v2=codelisten.describe('summenstatus', g(0))) if g(0) else "",
+            tr("Brutto: {v2}").format(v2=vo.fmt_betrag(g(1))) if g(1) else "",
+            tr("Rechnungsbetrag: {v2}").format(v2=vo.fmt_betrag(g(2))) if g(2) else "",
+            tr("Zuzahlung: {v2}").format(v2=vo.fmt_betrag(g(3))) if g(3) else "",
         ] if p)
     if tag == "NAM":
         return g(0)
     if tag == "NAD":
         name = ", ".join(p for p in [g(0), g(1)] if p)
         geb = format_date_german(g(2))
-        return " | ".join(p for p in [name, f"geb. {geb}" if geb else ""] if p)
+        return " | ".join(p for p in [name, tr("geb. {geb}").format(geb=geb) if geb else ""] if p)
     if tag == "DIA":
         code, text = g(0), g(1)
         zusammenfassung = f"{code}  —  {text}" if text else code
@@ -436,22 +438,22 @@ def _segment_summary(tag: str, fields: List[Any], msg_type: str = "") -> str:
         return zusammenfassung
     if tag == "SKZ":
         return " | ".join(p for p in [
-            f"Kennzeichen: {g(0)}" if g(0) else "",
-            f"vom {format_date_german(g(1))}" if g(1) else "",
-            f"Art: {g(2)}" if g(2) else "",
+            tr("Kennzeichen: {v2}").format(v2=g(0)) if g(0) else "",
+            tr("vom {v2}").format(v2=format_date_german(g(1))) if g(1) else "",
+            tr("Art: {v2}").format(v2=g(2)) if g(2) else "",
         ] if p)
     if tag == "BES":
         return " | ".join(p for p in [
-            f"Brutto: {vo.fmt_betrag(g(0))}" if g(0) else "",
-            f"Zuzahlung ges.: {vo.fmt_betrag(g(1))}" if g(1) else "",
-            f"prozentual: {vo.fmt_betrag(g(2))}" if g(2) else "",
-            f"pauschal: {vo.fmt_betrag(g(3))}" if g(3) else "",
+            tr("Brutto: {v2}").format(v2=vo.fmt_betrag(g(0))) if g(0) else "",
+            tr("Zuzahlung ges.: {v2}").format(v2=vo.fmt_betrag(g(1))) if g(1) else "",
+            tr("prozentual: {v2}").format(v2=vo.fmt_betrag(g(2))) if g(2) else "",
+            tr("pauschal: {v2}").format(v2=vo.fmt_betrag(g(3))) if g(3) else "",
         ] if p)
     if tag == "GZF":
         return " | ".join(p for p in [
-            f"Forderung ges.: {vo.fmt_betrag(g(0))}" if g(0) else "",
-            f"prozentual: {vo.fmt_betrag(g(1))}" if g(1) else "",
-            f"pauschal: {vo.fmt_betrag(g(2))}" if g(2) else "",
+            tr("Forderung ges.: {v2}").format(v2=vo.fmt_betrag(g(0))) if g(0) else "",
+            tr("prozentual: {v2}").format(v2=vo.fmt_betrag(g(1))) if g(1) else "",
+            tr("pauschal: {v2}").format(v2=vo.fmt_betrag(g(2))) if g(2) else "",
         ] if p)
     if tag in ("UNH", "UNT", "UNZ"):
         return " | ".join(x for x in (g(0), g(1)) if x)
@@ -462,16 +464,16 @@ def _segment_summary(tag: str, fields: List[Any], msg_type: str = "") -> str:
         abr = p_info.get("abr_code", "")
         tarif = p_info.get("tarif_kz", "")
         bez = codelisten.lookup_position(code, abr or tarif)
-        text_code = f"Pos. {code} — {bez}" if bez else f"Pos. {code}"
+        text_code = tr("Pos. {code} — {bez}").format(code=code, bez=bez) if bez else tr("Pos. {code}").format(code=code)
         parts = [text_code]
         if p_info.get("datum"):
-            parts.append(f"am {format_date_german(p_info['datum'])}")
+            parts.append(tr("am {v2}").format(v2=format_date_german(p_info['datum'])))
         if p_info.get("anzahl"):
-            parts.append(f"Menge: {vo.fmt_menge(p_info['anzahl'])}")
+            parts.append(tr("Menge: {v2}").format(v2=vo.fmt_menge(p_info['anzahl'])))
         if p_info.get("einzelbetrag"):
-            parts.append(f"Einzel: {vo.fmt_betrag(p_info['einzelbetrag'])}")
+            parts.append(tr("Einzel: {v2}").format(v2=vo.fmt_betrag(p_info['einzelbetrag'])))
         if p_info.get("gesamtbetrag"):
-            parts.append(f"Gesamt: {vo.fmt_betrag(p_info['gesamtbetrag'])}")
+            parts.append(tr("Gesamt: {v2}").format(v2=vo.fmt_betrag(p_info['gesamtbetrag'])))
         return " | ".join(parts)
 
     # Rückfall: alle belegten Felder benannt aneinanderreihen
@@ -490,34 +492,34 @@ def _zhe_node(ids: _IdGen, tag: str, fields: List[Any], raw: str) -> Dict[str, A
 
     z = vo.decode_zhe(fields)
     summary = " | ".join(p for p in [
-        f"Verordnung vom {z['verordnungsdatum_text']}" if z["verordnungsdatum"] else "",
+        tr("Verordnung vom {verordnungsdatum_text}").format(verordnungsdatum_text=z['verordnungsdatum_text']) if z["verordnungsdatum"] else "",
         z["arzt_text"] if z["arzt_text"] != "—" else "",
-        f"Verordnungsart {z['verordnungsart']}" if z["verordnungsart"] else "",
-        f"Diagnosegruppe {z['diagnosegruppe']}" if z["diagnosegruppe"] else "",
+        tr("Verordnungsart {verordnungsart}").format(verordnungsart=z['verordnungsart']) if z["verordnungsart"] else "",
+        tr("Diagnosegruppe {diagnosegruppe}").format(diagnosegruppe=z['diagnosegruppe']) if z["diagnosegruppe"] else "",
     ] if p)
 
     node = _node(ids, tag, label, summary, raw)
 
     zeilen: List[Tuple[str, str]] = [
-        ("Verordnungsdatum", z["verordnungsdatum_text"]),
-        ("Betriebsstättennummer (BSNR)", z["bsnr"] or "—"),
-        ("Lebenslange Arztnummer (LANR)", z["lanr"] or "—"),
-        ("Verordnungsart", z["verordnungsart_text"]),
-        ("Diagnosegruppe", z["diagnosegruppe_text"]),
-        ("Leitsymptomatik", z["leitsymptomatik_text"]),
+        (tr("Verordnungsdatum"), z["verordnungsdatum_text"]),
+        (tr("Betriebsstättennummer (BSNR)"), z["bsnr"] or "—"),
+        (tr("Lebenslange Arztnummer (LANR)"), z["lanr"] or "—"),
+        (tr("Verordnungsart"), z["verordnungsart_text"]),
+        (tr("Diagnosegruppe"), z["diagnosegruppe_text"]),
+        (tr("Leitsymptomatik"), z["leitsymptomatik_text"]),
     ]
     if z["ind_leitsymptomatik"]:
-        zeilen.append(("Individuelle Leitsymptomatik", z["ind_leitsymptomatik"]))
+        zeilen.append((tr("Individuelle Leitsymptomatik"), z["ind_leitsymptomatik"]))
     zeilen += [
-        ("Therapiefrequenz", z["therapiefrequenz_text"]),
-        ("Therapiebericht", z["therapiebericht_text"]),
-        ("Hausbesuch", z["hausbesuch_text"]),
-        ("Dringlicher Behandlungsbedarf", z["dringlich_text"]),
-        ("Heilmittel-Bereich", z["heilmittelbereich_text"]),
-        ("Verordnungsbesonderheiten", z["verordnungsbesonderheiten_text"]),
-        ("Unfallkennzeichen", z["unfallkennzeichen_text"]),
-        ("BVG / Sonstiges / SER", z["bvg_text"]),
-        ("Zuzahlungskennzeichen", z["zuzahlungskennzeichen_text"]),
+        (tr("Therapiefrequenz"), z["therapiefrequenz_text"]),
+        (tr("Therapiebericht"), z["therapiebericht_text"]),
+        (tr("Hausbesuch"), z["hausbesuch_text"]),
+        (tr("Dringlicher Behandlungsbedarf"), z["dringlich_text"]),
+        (tr("Heilmittel-Bereich"), z["heilmittelbereich_text"]),
+        (tr("Verordnungsbesonderheiten"), z["verordnungsbesonderheiten_text"]),
+        (tr("Unfallkennzeichen"), z["unfallkennzeichen_text"]),
+        (tr("BVG / Sonstiges / SER"), z["bvg_text"]),
+        (tr("Zuzahlungskennzeichen"), z["zuzahlungskennzeichen_text"]),
     ]
 
     for name, value in zeilen:
@@ -544,15 +546,17 @@ def _leistungen_node(ids: _IdGen, positions: List[Dict[str, Any]],
     leg = vo.leistungserbringergruppe(code, tarif_kz)
 
     detail = (
-        f"{uebersicht['zeitraum_text']} | {uebersicht['anzahl_behandlungstage']} Behandlungstage "
-        f"| {uebersicht['anzahl_positionen']} Einzelpositionen"
+        tr(
+            "{zeitraum_text} | {anzahl_behandlungstage} Behandlungstage | "
+            "{anzahl_positionen} Einzelpositionen"
+        ).format(zeitraum_text=uebersicht['zeitraum_text'], anzahl_behandlungstage=uebersicht['anzahl_behandlungstage'], anzahl_positionen=uebersicht['anzahl_positionen'])
     )
     if leg["text"]:
-        detail += f" | Leistungserbringergruppe: {leg['text']}"
+        detail += tr(" | Leistungserbringergruppe: {text}").format(text=leg['text'])
 
     root = _node(
         ids, "LEISTUNGEN",
-        f"Leistungen / Behandlungsverlauf ({len(gruppen)} Leistungsarten)",
+        tr("Leistungen / Behandlungsverlauf ({n_gruppen} Leistungsarten)").format(n_gruppen=len(gruppen)),
         detail,
         prefix="l",
     )
@@ -563,18 +567,18 @@ def _leistungen_node(ids: _IdGen, positions: List[Dict[str, Any]],
         g_node = _node(
             ids, g["tag"],
             f"{g['tag']} {g['code']} — {klartext}" + (f"  [{grundlage}]" if grundlage else ""),
-            f"{g['anzahl_termine']}× | {g['zeitraum_text']} | Einzel {vo.fmt_betrag(g['einzelbetrag'])} "
-            f"| Gesamt {vo.fmt_betrag(g['betrag_gesamt'])} | Zuzahlung {vo.fmt_betrag(g['zuzahlung_gesamt'])}",
+            tr(
+                "{anzahl_termine}× | {zeitraum_text} | Einzel {v2} | Gesamt {v3} | "
+                "Zuzahlung {v4}"
+            ).format(anzahl_termine=g['anzahl_termine'], zeitraum_text=g['zeitraum_text'], v2=vo.fmt_betrag(g['einzelbetrag']), v3=vo.fmt_betrag(g['betrag_gesamt']), v4=vo.fmt_betrag(g['zuzahlung_gesamt'])),
             prefix="lg",
         )
         for t in g.get("termine", []):
             g_node["children"].append(
                 _node(
                     ids, g["tag"],
-                    f"{vo.fmt_datum(t.get('datum')) or 'ohne Datum'}",
-                    f"Menge {vo.fmt_menge(t.get('anzahl'))} × {vo.fmt_betrag(t.get('einzelbetrag'))} "
-                    f"= {vo.fmt_betrag(t.get('gesamtbetrag'))} | Zuzahlung "
-                    f"{vo.fmt_betrag(t.get('zuzahlung_gesamt', t.get('zuzahlung')))}",
+                    f"{vo.fmt_datum(t.get('datum')) or tr("ohne Datum")}",
+                    tr("Menge {v2} × {v3} = {v4} | Zuzahlung {v5}").format(v2=vo.fmt_menge(t.get('anzahl')), v3=vo.fmt_betrag(t.get('einzelbetrag')), v4=vo.fmt_betrag(t.get('gesamtbetrag')), v5=vo.fmt_betrag(t.get('zuzahlung_gesamt', t.get('zuzahlung')))),
                     prefix="lt",
                 )
             )
@@ -628,7 +632,7 @@ def parse_esol_tree_nodes(raw_content: str) -> List[Dict[str, Any]]:
             inv_node["children"].append(inv_state["verordnung"])
         if inv_state.get("diagnosen"):
             dia_root = _node(
-                ids, "DIA", f"Diagnosen ({len(inv_state['diagnosen'])})",
+                ids, "DIA", tr("Diagnosen ({n_diagnosen})").format(n_diagnosen=len(inv_state['diagnosen'])),
                 " ; ".join(d["details"] for d in inv_state["diagnosen"]), prefix="d",
             )
             dia_root["children"] = inv_state["diagnosen"]
@@ -651,14 +655,14 @@ def parse_esol_tree_nodes(raw_content: str) -> List[Dict[str, Any]]:
         extra = []
         if z:
             if z.get("verordnungsdatum"):
-                extra.append(f"Verordnung vom {z['verordnungsdatum_text']}")
+                extra.append(tr("Verordnung vom {verordnungsdatum_text}").format(verordnungsdatum_text=z['verordnungsdatum_text']))
             if z.get("diagnosegruppe"):
-                extra.append(f"Diagnosegruppe {z['diagnosegruppe']}")
+                extra.append(tr("Diagnosegruppe {diagnosegruppe}").format(diagnosegruppe=z['diagnosegruppe']))
             if z.get("verordnungsart"):
-                extra.append(f"Verordnungsart {z['verordnungsart']}")
+                extra.append(tr("Verordnungsart {verordnungsart}").format(verordnungsart=z['verordnungsart']))
         if inv_state.get("positions"):
             ub = vo.behandlungsuebersicht(inv_state["positions"])
-            extra.append(f"{ub['anzahl_behandlungstage']} Behandlungstage")
+            extra.append(tr("{anzahl_behandlungstage} Behandlungstage").format(anzahl_behandlungstage=ub['anzahl_behandlungstage']))
         if extra:
             inv_node["details"] = inv_node["details"] + " | " + " | ".join(extra)
 
@@ -701,8 +705,8 @@ def parse_esol_tree_nodes(raw_content: str) -> List[Dict[str, Any]]:
             msg_type = typ
             ref = str(fields[0]) if fields else ""
             msg_node = _node(
-                ids, tag, f"Nachricht {msg_index}" + (f" — {typ}" if typ else ""),
-                f"Referenz: {ref}", raw, prefix="m",
+                ids, tag, tr("Nachricht {msg_index}{v2}").format(msg_index=msg_index, v2=f" — {typ}" if typ else ""),
+                tr("Referenz: {ref}").format(ref=ref), raw, prefix="m",
             )
             tree.append(msg_node)
             continue
@@ -722,11 +726,11 @@ def parse_esol_tree_nodes(raw_content: str) -> List[Dict[str, Any]]:
             status = str(fields[1]) if len(fields) > 1 else ""
             inv_node = _node(
                 ids, tag,
-                f"Verordnung / Beleg {belegnr or '(ohne Nr.)'}",
+                tr("Verordnung / Beleg {v2}").format(v2=belegnr or '(ohne Nr.)'),
                 " | ".join(p for p in [
-                    f"Beleg-Nr: {belegnr}" if belegnr else "",
-                    f"Versicherten-Nr: {versnr}" if versnr else "",
-                    f"Status: {status}" if status else "",
+                    tr("Beleg-Nr: {belegnr}").format(belegnr=belegnr) if belegnr else "",
+                    tr("Versicherten-Nr: {versnr}").format(versnr=versnr) if versnr else "",
+                    tr("Status: {status}").format(status=status) if status else "",
                 ] if p),
                 raw, prefix="inv",
             )
@@ -818,7 +822,7 @@ def _zusatz_children(ids: _IdGen, tag: str, fields: List[Any]) -> List[Dict[str,
     if tag == "DIA":
         zeilen = codelisten.verordnungsbedarf_zeilen(g(0))
         if zeilen:
-            knoten = _node(ids, tag, "Verordnungsbedarf", zeilen[0], "", prefix="vb")
+            knoten = _node(ids, tag, tr("Verordnungsbedarf"), zeilen[0], "", prefix="vb")
             for zeile in zeilen[1:]:
                 knoten["children"].append(_node(ids, tag, zeile, "", "", prefix="vb"))
             kinder.append(knoten)
@@ -827,9 +831,9 @@ def _zusatz_children(ids: _IdGen, tag: str, fields: List[Any]) -> List[Dict[str,
     if tag in ("FKT", "UNB"):
         # FKT: Rechnungssteller/Leistungserbringer, Kostenträger, Krankenkasse.
         # UNB: Absender und Empfänger.
-        felder = ((2, "IK Leistungserbringer"), (3, "IK Kostenträger"),
-                  (4, "IK Krankenkasse")) if tag == "FKT" else \
-                 ((1, "Absender"), (2, "Empfänger"))
+        felder = ((2, tr("IK Leistungserbringer")), (3, tr("IK Kostenträger")),
+                  (4, tr("IK Krankenkasse"))) if tag == "FKT" else \
+                 ((1, tr("Absender")), (2, tr("Empfänger")))
         gesehen: List[str] = []
         for index, beschriftung in felder:
             ik = g(index).strip()
@@ -852,12 +856,12 @@ def _zusatz_children(ids: _IdGen, tag: str, fields: List[Any]) -> List[Dict[str,
         if code:
             info = codelisten.position_info(code, abr)
             if info.get("bezeichnung"):
-                knoten = _node(ids, tag, "Leistungsbezeichnung", info["bezeichnung"], "", prefix="pos")
+                knoten = _node(ids, tag, tr("Leistungsbezeichnung"), info["bezeichnung"], "", prefix="pos")
                 if info.get("bereich"):
-                    knoten["children"].append(_node(ids, tag, "Bereich / Gruppe", info["bereich"], "", prefix="pos"))
+                    knoten["children"].append(_node(ids, tag, tr("Bereich / Gruppe"), info["bereich"], "", prefix="pos"))
                 if info.get("grundlage"):
-                    grundlage_txt = "Blankoverordnung (§ 125a)" if info["grundlage"] == "125a" else "Regelversorgung (§ 125)"
-                    knoten["children"].append(_node(ids, tag, "Versorgungsart", grundlage_txt, "", prefix="pos"))
+                    grundlage_txt = tr("Blankoverordnung (§ 125a)") if info["grundlage"] == "125a" else tr("Regelversorgung (§ 125)")
+                    knoten["children"].append(_node(ids, tag, tr("Versorgungsart"), grundlage_txt, "", prefix="pos"))
                 kinder.append(knoten)
         return kinder
 

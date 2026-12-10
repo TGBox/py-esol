@@ -4,6 +4,7 @@ from rules.level3.content_helper import ContentHelper
 from rules.rule_interface import RuleInterface
 from validation_context import ValidationContext
 from validation_error import ValidationError
+from i18n import tr
 
 
 class UniqueEheDateServiceRule(RuleInterface):
@@ -62,10 +63,12 @@ class UniqueEheDateServiceRule(RuleInterface):
                                     stufe=4,
                                     code="1.4.1",
                                     message=(
-                                        f'INV-Block {block_idx}: Abrechnungspositionsnummer "{code}" '
-                                        f'erscheint mehrfach am Datum "{datum}". Gleiche Leistung am gleichen '
-                                        f"Tag muss unterschiedliche Positionsnummern haben oder über "
-                                        f"die Anzahl zusammengefasst werden."
+                                        tr(
+                                            "INV-Block {block_idx}: Abrechnungspositionsnummer \"{code}\" erscheint "
+                                            "mehrfach am Datum \"{datum}\". Gleiche Leistung am gleichen Tag muss "
+                                            "unterschiedliche Positionsnummern haben oder über die Anzahl "
+                                            "zusammengefasst werden."
+                                        ).format(block_idx=block_idx, code=code, datum=datum)
                                     ),
                                     segment="EHE",
                                     segment_index=entry["seg_index"],

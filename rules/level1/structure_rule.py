@@ -2,6 +2,7 @@ from typing import List, Dict, Any, Optional
 from rules.rule_interface import RuleInterface
 from validation_context import ValidationContext
 from validation_error import ValidationError
+from i18n import tr
 
 
 class StructureRule(RuleInterface):
@@ -24,7 +25,7 @@ class StructureRule(RuleInterface):
         if not segments:
             errors.append(
                 context.create_validation_error(
-                    1, "1.1.2", "Datei enthält keine gültigen Segmente."
+                    1, "1.1.2", tr("Datei enthält keine gültigen Segmente.")
                 )
             )
             return errors
@@ -40,7 +41,7 @@ class StructureRule(RuleInterface):
                 context.create_validation_error(
                     1,
                     "1.1.2",
-                    "Datei endet nicht mit dem Segmentendezeichen (').",
+                    tr("Datei endet nicht mit dem Segmentendezeichen (')."),
                 )
             )
 
@@ -51,7 +52,7 @@ class StructureRule(RuleInterface):
                 context.create_validation_error(
                     1,
                     "1.1.3",
-                    f"Datei beginnt nicht mit UNB-Segment. Erstes Segment: {first_tag or '(leer)'}",
+                    tr("Datei beginnt nicht mit UNB-Segment. Erstes Segment: {v2}").format(v2=first_tag or '(leer)'),
                     "UNB",
                     "0",
                 )
@@ -65,7 +66,7 @@ class StructureRule(RuleInterface):
                 context.create_validation_error(
                     1,
                     "1.1.4",
-                    f"Datei endet nicht mit UNZ-Segment. Letztes Segment: {last_tag or '(leer)'}",
+                    tr("Datei endet nicht mit UNZ-Segment. Letztes Segment: {v2}").format(v2=last_tag or '(leer)'),
                     "UNZ",
                     f"{last_index}",
                 )
@@ -95,8 +96,10 @@ class StructureRule(RuleInterface):
                         context.create_validation_error(
                             1,
                             "1.1.5",
-                            f"UNH-Segment an Position {index} ohne vorheriges UNT-Segment "
-                            f"(verschachtelte Nachrichten sind nicht erlaubt).",
+                            tr(
+                                "UNH-Segment an Position {index} ohne vorheriges UNT-Segment "
+                                "(verschachtelte Nachrichten sind nicht erlaubt)."
+                            ).format(index=index),
                             "UNH",
                             index,
                         )
@@ -111,7 +114,7 @@ class StructureRule(RuleInterface):
                         context.create_validation_error(
                             1,
                             "1.1.5",
-                            f"UNT-Segment an Position {index} ohne vorheriges UNH-Segment.",
+                            tr("UNT-Segment an Position {index} ohne vorheriges UNH-Segment.").format(index=index),
                             "UNT",
                             index,
                         )
@@ -124,7 +127,7 @@ class StructureRule(RuleInterface):
                 context.create_validation_error(
                     1,
                     "1.1.5",
-                    f"UNH-Segment an Position {unh_index} hat kein zugehöriges UNT-Segment.",
+                    tr("UNH-Segment an Position {unh_index} hat kein zugehöriges UNT-Segment.").format(unh_index=unh_index),
                     "UNH",
                     unh_index,
                 )
@@ -135,8 +138,10 @@ class StructureRule(RuleInterface):
                 context.create_validation_error(
                     1,
                     "1.1.5",
-                    f"Anzahl UNH-Segmente ({unh_count}) stimmt nicht mit "
-                    f"Anzahl UNT-Segmente ({unt_count}) überein.",
+                    tr(
+                        "Anzahl UNH-Segmente ({unh_count}) stimmt nicht mit Anzahl UNT-Segmente "
+                        "({unt_count}) überein."
+                    ).format(unh_count=unh_count, unt_count=unt_count),
                 )
             )
 

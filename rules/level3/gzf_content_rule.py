@@ -5,6 +5,7 @@ from rules.level3.content_helper import ContentHelper
 from rules.rule_interface import RuleInterface
 from validation_context import ValidationContext
 from validation_error import ValidationError
+from i18n import tr
 
 
 # Verordnungssegmente je Leistungsbereich. Das Zuzahlungskennzeichen steht in
@@ -26,7 +27,7 @@ _ZKZ_FELD = 3
 # Bei "0" (keine gesetzliche Zuzahlung) wurde nie eine Zuzahlung abgesetzt.
 # Dann gibt es auch keinen Betrag, den § 43c SGB V zurückholen könnte.
 _ZKZ_OHNE_ZUZAHLUNG = {
-    "0": "Keine gesetzliche Zuzahlung",
+    "0": tr("Keine gesetzliche Zuzahlung"),
 }
 
 
@@ -67,7 +68,7 @@ class GzfContentRule(RuleInterface):
                         ValidationError.error(
                             3,
                             "1.3.12.1",
-                            f"GZF (Block {block_idx}): GZF-Segment darf nur bei VK 03 (Zuzahlungsforderung) vorhanden sein.",
+                            tr("GZF (Block {block_idx}): GZF-Segment darf nur bei VK 03 (Zuzahlungsforderung) vorhanden sein.").format(block_idx=block_idx),
                             "GZF",
                             gzf_seg_index,
                         )
@@ -79,7 +80,7 @@ class GzfContentRule(RuleInterface):
                         ValidationError.error(
                             3,
                             "1.3.12.1",
-                            f"INV-Block {block_idx}: GZF-Segment fehlt. Bei VK 03 muss ein GZF-Segment vorhanden sein.",
+                            tr("INV-Block {block_idx}: GZF-Segment fehlt. Bei VK 03 muss ein GZF-Segment vorhanden sein.").format(block_idx=block_idx),
                             "INV",
                             inv_seg_index,
                         )
@@ -111,11 +112,11 @@ class GzfContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.12.3",
-                                f"GZF (Block {block_idx}): Forderung über "
-                                f"{ContentHelper.format_decimal(gzf_ges)}, obwohl "
-                                f"{zhe_seg.get('tag')} das Zuzahlungskennzeichen {zkz} "
-                                f"({_ZKZ_OHNE_ZUZAHLUNG[zkz]}) trägt. Es besteht keine "
-                                f"Zuzahlung, die nachgefordert werden könnte.",
+                                tr(
+                                    "GZF (Block {block_idx}): Forderung über {v2}, obwohl {tag} das "
+                                    "Zuzahlungskennzeichen {zkz} ({v3}) trägt. Es besteht keine Zuzahlung, "
+                                    "die nachgefordert werden könnte."
+                                ).format(block_idx=block_idx, v2=ContentHelper.format_decimal(gzf_ges), tag=zhe_seg.get('tag'), zkz=zkz, v3=_ZKZ_OHNE_ZUZAHLUNG[zkz]),
                                 "GZF",
                                 gzf_seg_index,
                             )
@@ -128,9 +129,11 @@ class GzfContentRule(RuleInterface):
                         ValidationError.error(
                             3,
                             "1.3.12.4",
-                            f"GZF (Block {block_idx}): Gesamtbetrag der Forderung ist "
-                            f"0,00. Eine Zuzahlungsforderung ohne Betrag hat keinen "
-                            f"Zweck — der Beleg gehört nicht in eine VK-03-Datei.",
+                            tr(
+                                "GZF (Block {block_idx}): Gesamtbetrag der Forderung ist 0,00. Eine "
+                                "Zuzahlungsforderung ohne Betrag hat keinen Zweck — der Beleg gehört "
+                                "nicht in eine VK-03-Datei."
+                            ).format(block_idx=block_idx),
                             "GZF",
                             gzf_seg_index,
                         )
@@ -149,10 +152,10 @@ class GzfContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.12.2",
-                                f"GZF (Block {block_idx}): Gesamtbetrag Forderung {ContentHelper.format_decimal(gzf_ges)} "
-                                f"≠ prozentuale Zuzahlung {ContentHelper.format_decimal(calc_proz)} "
-                                f"+ pauschale Zuzahlung {ContentHelper.format_decimal(calc_pausch)} "
-                                f"= {ContentHelper.format_decimal(calculated)}.",
+                                tr(
+                                    "GZF (Block {block_idx}): Gesamtbetrag Forderung {v2} ≠ prozentuale "
+                                    "Zuzahlung {v3} + pauschale Zuzahlung {v4} = {v5}."
+                                ).format(block_idx=block_idx, v2=ContentHelper.format_decimal(gzf_ges), v3=ContentHelper.format_decimal(calc_proz), v4=ContentHelper.format_decimal(calc_pausch), v5=ContentHelper.format_decimal(calculated)),
                                 "GZF",
                                 gzf_seg_index,
                             )
@@ -183,8 +186,10 @@ class GzfContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.12.2",
-                                f"GZF (Block {block_idx}): Forderung prozentuale Zuzahlung {ContentHelper.format_decimal(gzf_proz_rounded)} "
-                                f"stimmt nicht mit SUM(EHE.Zuzahlung × Anzahl) = {ContentHelper.format_decimal(calculated_proz_zuz)} überein.",
+                                tr(
+                                    "GZF (Block {block_idx}): Forderung prozentuale Zuzahlung {v2} stimmt "
+                                    "nicht mit SUM(EHE.Zuzahlung × Anzahl) = {v3} überein."
+                                ).format(block_idx=block_idx, v2=ContentHelper.format_decimal(gzf_proz_rounded), v3=ContentHelper.format_decimal(calculated_proz_zuz)),
                                 "GZF",
                                 gzf_seg_index,
                             )

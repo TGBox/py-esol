@@ -2,6 +2,7 @@ from typing import List
 from rules.rule_interface import RuleInterface
 from validation_context import ValidationContext
 from validation_error import ValidationError
+from i18n import tr
 
 
 class VersionRule(RuleInterface):
@@ -61,8 +62,10 @@ class VersionRule(RuleInterface):
                     context.create_validation_error(
                         1,
                         "1.1.13",
-                        f'UNH-Segment an Position {index}: Ungültige Nachrichtenkennung "{msg_id_str}". '
-                        f'Erlaubt sind: {", ".join(all_valid_types)}.',
+                        tr(
+                            "UNH-Segment an Position {index}: Ungültige Nachrichtenkennung "
+                            "\"{msg_id_str}\". Erlaubt sind: {liste}."
+                        ).format(index=index, msg_id_str=msg_id_str, liste=", ".join(all_valid_types)),
                         "UNH",
                         f"{index}",
                     )
@@ -89,8 +92,10 @@ class VersionRule(RuleInterface):
                 context.create_validation_error(
                     1,
                     "1.1.12",
-                    f"Verschiedene TA-Versionen in einer Datei gefunden: {found}. "
-                    "Eine Datei darf nur Rechnungen einer TA-Version enthalten.",
+                    tr(
+                        "Verschiedene TA-Versionen in einer Datei gefunden: {found}. Eine Datei "
+                        "darf nur Rechnungen einer TA-Version enthalten."
+                    ).format(found=found),
                     "UNH",
                 )
             )
@@ -102,7 +107,7 @@ class VersionRule(RuleInterface):
                     context.create_validation_error(
                         1,
                         "1.1.12",
-                        f'UNH-Nachrichtenkennung referenziert Version "{version}", erwartet: {expected}.',
+                        tr("UNH-Nachrichtenkennung referenziert Version \"{version}\", erwartet: {expected}.").format(version=version, expected=expected),
                         "UNH",
                     )
                 )

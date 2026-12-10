@@ -5,6 +5,7 @@ import tkinter as tk
 from tkinter import ttk
 from pathlib import Path
 from typing import Dict, Any, Optional
+from i18n import tr
 
 CONFIG_FILE = Path.home() / ".pyesol_config.json"
 
@@ -69,7 +70,7 @@ def save_config(config: Dict[str, Any]) -> None:
         data = {**load_config(), **config}
         CONFIG_FILE.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
     except Exception as e:
-        print(f"Warning: Could not save config to {CONFIG_FILE}: {e}", file=sys.stderr)
+        print(tr("Warning: Could not save config to {CONFIG_FILE}: {e}").format(CONFIG_FILE=CONFIG_FILE, e=e), file=sys.stderr)
 
 
 def get_current_theme() -> str:

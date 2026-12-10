@@ -12,6 +12,13 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 from typing import Any, Dict, List
 from PIL import Image, ImageTk
+try:
+    from i18n import tr
+except ImportError:  # Skript direkt aus tools/ gestartet
+    import sys as _sys
+    from pathlib import Path as _Path
+    _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+    from i18n import tr
 
 # Project root setup
 project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -79,11 +86,11 @@ class Muster13CalibratorDialog(tk.Toplevel):
             super().__init__(parent)
         else:
             self.root = tk.Tk()
-            self.root.title("Muster 13 Interaktiver Feld-Kalibrator")
+            self.root.title(tr("Muster 13 Interaktiver Feld-Kalibrator"))
             self.root.geometry("1150x880")
             super().__init__(self.root)
 
-        self.title("🎯 Interaktiver Muster 13 Feld-Kalibrator")
+        self.title(tr("🎯 Interaktiver Muster 13 Feld-Kalibrator"))
         self.geometry("1150x880")
 
         self.asset_path = os.path.join(project_root, "assets", "Muster13_1280x1280.jpg")
@@ -110,7 +117,7 @@ class Muster13CalibratorDialog(tk.Toplevel):
 
         self.lbl_step_counter = ttk.Label(
             self.banner_frame,
-            text=f"Schritt 1 / {len(FIELDS_TO_CALIBRATE)}",
+            text=tr("Schritt 1 / {n_FIELDS_TO_CALIBRATE}").format(n_FIELDS_TO_CALIBRATE=len(FIELDS_TO_CALIBRATE)),
             font=("Segoe UI", 10, "bold"),
             foreground="#0275d8",
         )
@@ -127,7 +134,7 @@ class Muster13CalibratorDialog(tk.Toplevel):
         # Instructions Subtitle
         ttk.Label(
             self.banner_frame,
-            text="👉 Ziehe mit gedrückter linker Maustaste ein Rechteck über das oben beschriebene Feld im Vordruck.",
+            text=tr("👉 Ziehe mit gedrückter linker Maustaste ein Rechteck über das oben beschriebene Feld im Vordruck."),
             font=("Segoe UI", 9, "italic"),
         ).pack(side="top", anchor="w")
 
@@ -135,10 +142,10 @@ class Muster13CalibratorDialog(tk.Toplevel):
         btn_bar = ttk.Frame(self.banner_frame)
         btn_bar.pack(fill="x", side="top", pady=(8, 0))
 
-        ttk.Button(btn_bar, text="◀ Vorheriges Feld", command=self._prev_step).pack(side="left", padx=4)
-        ttk.Button(btn_bar, text="▶ Überspringen", command=self._next_step).pack(side="left", padx=4)
-        ttk.Button(btn_bar, text="🔄 Rückgängig", command=self._undo_current).pack(side="left", padx=4)
-        ttk.Button(btn_bar, text="💾 Speichern & Schließen", command=self._save_and_close).pack(side="right", padx=4)
+        ttk.Button(btn_bar, text=tr("◀ Vorheriges Feld"), command=self._prev_step).pack(side="left", padx=4)
+        ttk.Button(btn_bar, text=tr("▶ Überspringen"), command=self._next_step).pack(side="left", padx=4)
+        ttk.Button(btn_bar, text=tr("🔄 Rückgängig"), command=self._undo_current).pack(side="left", padx=4)
+        ttk.Button(btn_bar, text=tr("💾 Speichern & Schließen"), command=self._save_and_close).pack(side="right", padx=4)
 
         # Scrollable Canvas
         canvas_frame = ttk.Frame(self)
@@ -192,16 +199,16 @@ class Muster13CalibratorDialog(tk.Toplevel):
                         text_id = self.canvas.create_text(x1 + 17, y1 - 11, text=str(field["id"]), fill="#000000", font=("Segoe UI", 10, "bold"))
                         self.drawn_rectangles[idx] = [rect_id, bg_id, text_id]
         except Exception as e:
-            print(f"Fehler beim Laden existierender Koordinaten: {e}")
+            print(tr("Fehler beim Laden existierender Koordinaten: {e}").format(e=e))
 
     def _update_prompt_banner(self):
         if 0 <= self.current_step_idx < len(FIELDS_TO_CALIBRATE):
             field = FIELDS_TO_CALIBRATE[self.current_step_idx]
-            self.lbl_step_counter.config(text=f"Feld {self.current_step_idx + 1} von {len(FIELDS_TO_CALIBRATE)}")
-            self.lbl_prompt.config(text=f"Bitte markiere Feld: {field['label']}")
+            self.lbl_step_counter.config(text=tr("Feld {v2} von {n_FIELDS_TO_CALIBRATE}").format(v2=self.current_step_idx + 1, n_FIELDS_TO_CALIBRATE=len(FIELDS_TO_CALIBRATE)))
+            self.lbl_prompt.config(text=tr("Bitte markiere Feld: {label}").format(label=field['label']))
         else:
-            self.lbl_step_counter.config(text="Alle Felder kalibriert!")
-            self.lbl_prompt.config(text="🎉 Hervorragend! Klicke auf 'Speichern & Schließen' zum Übernehmen.")
+            self.lbl_step_counter.config(text=tr("Alle Felder kalibriert!"))
+            self.lbl_prompt.config(text=tr("🎉 Hervorragend! Klicke auf 'Speichern & Schließen' zum Übernehmen."))
 
     def _on_button_press(self, event):
         self.drag_start_x = int(self.canvas.canvasx(event.x))
@@ -287,7 +294,7 @@ class Muster13CalibratorDialog(tk.Toplevel):
 
     def _save_and_close(self):
         if not self.recorded_coords:
-            if not messagebox.askyesno("Keine Felder markiert", "Es wurden keine Felder markiert. Trotzdem beenden?"):
+            if not messagebox.askyesno(tr("Keine Felder markiert"), tr("Es wurden keine Felder markiert. Trotzdem beenden?")):
                 return
 
         out_data = {
@@ -299,9 +306,12 @@ class Muster13CalibratorDialog(tk.Toplevel):
             json.dump(out_data, f, indent=2, ensure_ascii=False)
 
         messagebox.showinfo(
-            "Kalibrierung Gespeichert",
-            f"Erfolgreich {len(self.recorded_coords)} Feld-Positionen in '{self.json_out_path}' gespeichert!\n"
-            "Die Muster 13 Vorschau übernimmt diese Koordinaten jetzt automatisch."
+            tr("Kalibrierung Gespeichert"),
+            tr(
+                "Erfolgreich {n_recorded_coords} Feld-Positionen in '{json_out_path}' "
+                "gespeichert!\nDie Muster 13 Vorschau übernimmt diese Koordinaten jetzt "
+                "automatisch."
+            ).format(n_recorded_coords=len(self.recorded_coords), json_out_path=self.json_out_path)
         )
 
         self.destroy()

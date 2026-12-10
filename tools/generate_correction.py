@@ -25,6 +25,13 @@ if str(project_root) not in sys.path:
 from parser.segment_tokenizer import SegmentTokenizer
 from rules.level3.content_helper import ContentHelper
 import verordnung as verordnung_mod
+try:
+    from i18n import add_lang_argument, tr
+except ImportError:  # Skript direkt aus tools/ gestartet
+    import sys as _sys
+    from pathlib import Path as _Path
+    _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+    from i18n import add_lang_argument, tr
 
 
 def read_esol_file_text(file_path: Path) -> str:
@@ -381,8 +388,8 @@ ZKZ_OHNE_ZUZAHLUNG = ("0",)
 ZKZ_EIGENER_VK03_FALL = ("1", "5")
 
 _ZKZ_TEXT = {
-    "0": "Keine gesetzliche Zuzahlung",
-    "1": "Zuzahlungsbefreit",
+    "0": tr("Keine gesetzliche Zuzahlung"),
+    "1": tr("Zuzahlungsbefreit"),
 }
 
 
@@ -539,11 +546,13 @@ def vk03_ausgeschlossene_belege(
         if zkz in ZKZ_OHNE_ZUZAHLUNG:
             text = _ZKZ_TEXT.get(zkz, "keine Zuzahlung")
             grund = (
-                f"Zuzahlungskennzeichen {zkz} ({text}) — es besteht keine Zuzahlung, "
-                f"die nachgefordert werden könnte"
+                tr(
+                    "Zuzahlungskennzeichen {zkz} ({text}) — es besteht keine Zuzahlung, die "
+                    "nachgefordert werden könnte"
+                ).format(zkz=zkz, text=text)
             )
         elif zuzahlung <= 0.005:
-            grund = "Zuzahlung 0,00 € — es gibt keinen Betrag zu fordern"
+            grund = tr("Zuzahlung 0,00 € — es gibt keinen Betrag zu fordern")
 
         if grund:
             ausgeschlossen.append({
@@ -632,16 +641,19 @@ def mengendifferenz_modifikationen(
     in die Nachforderung und steht nicht in modifications).
     """
     if differenz <= 0:
-        raise ValueError("Die nachgeforderte Menge muss größer als 0 sein.")
+        raise ValueError(tr("Die nachgeforderte Menge muss größer als 0 sein."))
 
     if zeitintervall_codes is None:
         zeitintervall_codes = _zeitintervall_codes()
     codes = {str(c).strip() for c in zeitintervall_codes}
     if not codes:
         raise ValueError(
-            "Keine Zeitintervall-Positionen bekannt — data/zeitintervall_positionen.json "
-            "fehlt oder ist leer. Ohne diese Liste lässt sich nicht entscheiden, "
-            "welche Positionen eine Mengendifferenz bekommen."
+            tr(
+                "Keine Zeitintervall-Positionen bekannt — "
+                "data/zeitintervall_positionen.json fehlt oder ist leer. Ohne diese "
+                "Liste lässt sich nicht entscheiden, welche Positionen eine "
+                "Mengendifferenz bekommen."
+            )
         )
 
     auswahl = set(selected_belegnr_list) if selected_belegnr_list else None
@@ -734,9 +746,9 @@ def vk02_unveraenderte_belege(
         if b_mod and "positions" in b_mod:
             if _positions_schluessel(b_mod["positions"]) != _positions_schluessel(original):
                 continue
-            grund = "Positionen bearbeitet, aber wieder identisch mit der Erstrechnung"
+            grund = tr("Positionen bearbeitet, aber wieder identisch mit der Erstrechnung")
         else:
-            grund = "Positionen unverändert aus der Erstrechnung übernommen"
+            grund = tr("Positionen unverändert aus der Erstrechnung übernommen")
         name = f"{beleg.get('nachname', '')}, {beleg.get('vorname', '')}".strip(", ")
         treffer.append({"belegnr": b_nr, "name": name, "grund": grund})
 
@@ -770,7 +782,7 @@ def generate_correction_esol(
     raw_segments = tokenizer.tokenize_segments(raw_content)
 
     if not raw_segments:
-        raise ValueError("Datei enthält keine gültigen EDIFACT-Segmente.")
+        raise ValueError(tr("Datei enthält keine gültigen EDIFACT-Segmente."))
 
     today_str = datetime.datetime.now().strftime("%Y%m%d")
     if not new_rec_date:
@@ -799,13 +811,14 @@ def generate_correction_esol(
 
             if not selected_set:
                 zeilen = "\n".join(
-                    f"  Beleg {e['belegnr']}: {e['grund']}" for e in ausgeschlossen
+                    tr("  Beleg {belegnr}: {grund}").format(belegnr=e['belegnr'], grund=e['grund']) for e in ausgeschlossen
                 )
                 raise ValueError(
-                    "Es bleibt kein Beleg für eine Zuzahlungsforderung übrig:\n"
-                    f"{zeilen}\n\n"
-                    "Eine Zuzahlungsforderung nach § 43c SGB V setzt voraus, dass eine "
-                    "Zuzahlung besteht, die nicht eingezogen werden konnte."
+                    tr(
+                        "Es bleibt kein Beleg für eine Zuzahlungsforderung "
+                        "übrig:\n{zeilen}\n\nEine Zuzahlungsforderung nach § 43c SGB V setzt "
+                        "voraus, dass eine Zuzahlung besteht, die nicht eingezogen werden konnte."
+                    ).format(zeilen=zeilen)
                 )
 
     # First pass: extract original header metadata and calculate per-status totals for selected Belege
@@ -1425,7 +1438,7 @@ def generate_correction_file(
     Ablagelogik bleibt dadurch an einer Stelle.
     """
     if not input_path.is_file():
-        raise FileNotFoundError(f"Datei nicht gefunden: {input_path}")
+        raise FileNotFoundError(tr("Datei nicht gefunden: {input_path}").format(input_path=input_path))
 
     if out_dir:
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -1488,66 +1501,69 @@ def main() -> None:
         sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
     parser = argparse.ArgumentParser(
-        description="ESOL Korrektur & Zuzahlungsnachforderung Generator (VKZ 02 / 03 / 04)"
+        description=tr("ESOL Korrektur & Zuzahlungsnachforderung Generator (VKZ 02 / 03 / 04)")
     )
-    parser.add_argument("input_file", help="Pfad zur ursprünglichen ESOL-Datei")
+    add_lang_argument(parser)
+    parser.add_argument("input_file", help=tr("Pfad zur ursprünglichen ESOL-Datei"))
     parser.add_argument(
         "output_file",
         nargs="?",
         default=None,
-        help="Optionaler Zielpfad für die generierte Datei",
+        help=tr("Optionaler Zielpfad für die generierte Datei"),
     )
     parser.add_argument(
         "--out-dir",
         "-o",
         default=None,
-        help="Zielverzeichnis für generierte Korrekturdatei",
+        help=tr("Zielverzeichnis für generierte Korrekturdatei"),
     )
     parser.add_argument(
         "--type",
         "-t",
         default="03",
         choices=["02", "03", "04", "10"],
-        help="Verarbeitungskennzeichen: 02 (Nachforderung), 03 (Zuzahlungsforderung), 04 (Korrekturrechnung), 10 (Wiederaufnahme Blankoverordnung)",
+        help=tr("Verarbeitungskennzeichen: 02 (Nachforderung), 03 (Zuzahlungsforderung), 04 (Korrekturrechnung), 10 (Wiederaufnahme Blankoverordnung)"),
     )
     parser.add_argument(
         "--new-rec-nr",
         default=None,
-        help="Neue Rechnungsnummer (standardmäßig automatisch)",
+        help=tr("Neue Rechnungsnummer (standardmäßig automatisch)"),
     )
     parser.add_argument(
         "--new-rec-date",
         default=None,
-        help="Neues Rechnungsdatum JJJJMMTT (standardmäßig heute)",
+        help=tr("Neues Rechnungsdatum JJJJMMTT (standardmäßig heute)"),
     )
     parser.add_argument(
         "--zuzahlungskennzeichen",
         "-z",
         default=None,
         choices=["0", "1", "2", "3", "4", "5"],
-        help="Zuzahlungskennzeichen (0=keine gesetzl. Zuzahlung, 1=befreit, 2=trotz Aufforderung nicht gezahlt, 3=pflichtig, 4=pflichtig zu befreit, 5=befreit zu pflichtig)",
+        help=tr("Zuzahlungskennzeichen (0=keine gesetzl. Zuzahlung, 1=befreit, 2=trotz Aufforderung nicht gezahlt, 3=pflichtig, 4=pflichtig zu befreit, 5=befreit zu pflichtig)"),
     )
     parser.add_argument(
         "--belege",
         nargs="*",
         default=None,
-        help="Ausgewählte Belegnummern, die übernommen werden sollen",
+        help=tr("Ausgewählte Belegnummern, die übernommen werden sollen"),
     )
     parser.add_argument(
         "--mengendifferenz",
         type=float,
         default=None,
         metavar="MENGE",
-        help="Nur mit --type=02: je Termin MENGE Zeitintervalle nachfordern "
-             "(z. B. 1). Andere Positionen und die 10-€-Zuzahlung entfallen "
-             "(Anlage 1, 7.4.1). Positionsliste: data/zeitintervall_positionen.json",
+        help=tr(
+            "Nur mit --type=02: je Termin MENGE Zeitintervalle nachfordern (z. B. "
+            "1). Andere Positionen und die 10-€-Zuzahlung entfallen (Anlage 1, "
+            "7.4.1). Positionsliste: data/zeitintervall_positionen.json"
+        ),
     )
 
     args = parser.parse_args()
     input_path = Path(args.input_file)
 
     if args.mengendifferenz is not None and args.type != "02":
-        parser.error("--mengendifferenz gibt es nur bei --type=02 (Nachforderung)")
+        parser.error(tr("--mengendifferenz gibt es nur bei --type=02 (Nachforderung)"))
 
     beleg_modifications = None
     belege = args.belege
@@ -1561,22 +1577,23 @@ def main() -> None:
                 )
                 ausgelassen = [b for b in bericht if b["ausgelassen"]]
                 belege = [b["belegnr"] for b in bericht if not b["ausgelassen"]]
-                print(f"Mengendifferenz {args.mengendifferenz:g} je Termin für "
-                      f"{len(belege)} Beleg(e).")
+                print(tr("Mengendifferenz {mengendifferenz:g} je Termin für {n_belege} Beleg(e).").format(mengendifferenz=args.mengendifferenz, n_belege=len(belege)))
                 for b in ausgelassen:
-                    print(f"  Beleg {b['belegnr']}: keine Zeitintervall-Position — nicht in der Datei")
+                    print(tr("  Beleg {belegnr}: keine Zeitintervall-Position — nicht in der Datei").format(belegnr=b['belegnr']))
                 for b in bericht:
                     if b["freitext"] and not b["ausgelassen"]:
-                        print(f"  Beleg {b['belegnr']}: enthält TXT/MWS — bitte von Hand prüfen")
+                        print(tr("  Beleg {belegnr}: enthält TXT/MWS — bitte von Hand prüfen").format(belegnr=b['belegnr']))
                 print()
                 if not belege:
-                    raise ValueError("Kein Beleg mit Zeitintervall-Positionen — es wird keine Datei erzeugt.")
+                    raise ValueError(tr("Kein Beleg mit Zeitintervall-Positionen — es wird keine Datei erzeugt."))
             else:
                 unveraendert = vk02_unveraenderte_belege(raw, selected_belegnr_list=args.belege)
                 if unveraendert:
-                    print(f"WARNUNG: {len(unveraendert)} Beleg(e) werden unverändert übernommen und "
-                          f"fordern damit bereits Abgerechnetes erneut an (Anlage 1, 7.4.1). "
-                          f"Für fehlende Mengen --mengendifferenz verwenden.")
+                    print(tr(
+                        "WARNUNG: {n_unveraendert} Beleg(e) werden unverändert übernommen und "
+                        "fordern damit bereits Abgerechnetes erneut an (Anlage 1, 7.4.1). Für "
+                        "fehlende Mengen --mengendifferenz verwenden."
+                    ).format(n_unveraendert=len(unveraendert)))
                     print()
 
         # Bei einer Zuzahlungsforderung erst benennen, welche Belege herausfallen
@@ -1589,10 +1606,12 @@ def main() -> None:
                 zuzahlungskennzeichen=args.zuzahlungskennzeichen,
             )
             if ausgeschlossen:
-                print(f"{len(ausgeschlossen)} Beleg(e) nicht forderungsfähig und "
-                      f"daher nicht in der Datei:")
+                print(tr(
+                    "{n_ausgeschlossen} Beleg(e) nicht forderungsfähig und daher nicht in "
+                    "der Datei:"
+                ).format(n_ausgeschlossen=len(ausgeschlossen)))
                 for e in ausgeschlossen:
-                    print(f"  Beleg {e['belegnr']}: {e['grund']}")
+                    print(tr("  Beleg {belegnr}: {grund}").format(belegnr=e['belegnr'], grund=e['grund']))
                 print()
 
         res_path = generate_correction_file(
@@ -1606,9 +1625,9 @@ def main() -> None:
             out_dir=Path(args.out_dir) if args.out_dir else None,
             beleg_modifications=beleg_modifications,
         )
-        print(f"Korrekturdatei (VKZ {args.type}) erfolgreich erstellt: {res_path}")
+        print(tr("Korrekturdatei (VKZ {type}) erfolgreich erstellt: {res_path}").format(type=args.type, res_path=res_path))
     except Exception as e:
-        print(f"Fehler bei Erstellung der Korrekturdatei: {e}", file=sys.stderr)
+        print(tr("Fehler bei Erstellung der Korrekturdatei: {e}").format(e=e), file=sys.stderr)
         sys.exit(1)
 
 

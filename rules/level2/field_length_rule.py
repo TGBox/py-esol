@@ -4,6 +4,7 @@ from schema.schema import SchemaFactory
 from rules.rule_interface import RuleInterface
 from validation_context import ValidationContext
 from validation_error import ValidationError
+from i18n import tr
 
 
 class FieldLengthRule(RuleInterface):
@@ -75,9 +76,11 @@ class FieldLengthRule(RuleInterface):
                             context.create_validation_error(
                                 2,
                                 "1.2.2.6",
-                                f'{tag}-Segment an Position {seg_index}: '
-                                f'Unterfeld "{sub_def.get("name")}" (Feld {i}.{sub_idx}) überschreitet '
-                                f'Maximallänge {max_len} (tatsächlich: {eff_len}, Wert: "{sub_value}").',
+                                tr(
+                                    "{tag}-Segment an Position {seg_index}: Unterfeld \"{name}\" (Feld "
+                                    "{i}.{sub_idx}) überschreitet Maximallänge {max_len} (tatsächlich: "
+                                    "{eff_len}, Wert: \"{sub_value}\")."
+                                ).format(tag=tag, seg_index=seg_index, name=sub_def.get("name"), i=i, sub_idx=sub_idx, max_len=max_len, eff_len=eff_len, sub_value=sub_value),
                                 tag,
                                 seg_index,
                             )
@@ -100,9 +103,11 @@ class FieldLengthRule(RuleInterface):
                     context.create_validation_error(
                         2,
                         "1.2.2.6",
-                        f'{tag}-Segment an Position {seg_index}: '
-                        f'Feld "{field_def.get("name")}" (Feld {i}) unterschreitet '
-                        f'Mindestlänge {min_len} (tatsächlich: {eff_len}, Wert: "{value}").',
+                        tr(
+                            "{tag}-Segment an Position {seg_index}: Feld \"{name}\" (Feld {i}) "
+                            "unterschreitet Mindestlänge {min_len} (tatsächlich: {eff_len}, Wert: "
+                            "\"{value}\")."
+                        ).format(tag=tag, seg_index=seg_index, name=field_def.get("name"), i=i, min_len=min_len, eff_len=eff_len, value=value),
                         tag,
                         seg_index,
                     )
@@ -113,9 +118,11 @@ class FieldLengthRule(RuleInterface):
                     context.create_validation_error(
                         2,
                         "1.2.2.6",
-                        f'{tag}-Segment an Position {seg_index}: '
-                        f'Feld "{field_def.get("name")}" (Feld {i}) überschreitet '
-                        f'Maximallänge {max_len} (tatsächlich: {eff_len}, Wert: "{value}").',
+                        tr(
+                            "{tag}-Segment an Position {seg_index}: Feld \"{name}\" (Feld {i}) "
+                            "überschreitet Maximallänge {max_len} (tatsächlich: {eff_len}, Wert: "
+                            "\"{value}\")."
+                        ).format(tag=tag, seg_index=seg_index, name=field_def.get("name"), i=i, max_len=max_len, eff_len=eff_len, value=value),
                         tag,
                         seg_index,
                     )

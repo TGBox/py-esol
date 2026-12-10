@@ -4,6 +4,7 @@ from rules.rule_interface import RuleInterface
 from rules.level3.content_helper import ContentHelper
 from validation_context import ValidationContext
 from validation_error import ValidationError
+from i18n import tr
 
 
 class SegmentOrderRule(RuleInterface):
@@ -102,8 +103,10 @@ class SegmentOrderRule(RuleInterface):
                     context.create_validation_error(
                         2,
                         "1.2.1.6",
-                        f"SLGA-Nachricht {msg.get('refNr')}: Segment {t} kommt "
-                        f"{ist}-mal vor, laut Segmentzusammenstellung {grenze}.",
+                        tr(
+                            "SLGA-Nachricht {refNr}: Segment {t} kommt {ist}-mal vor, laut "
+                            "Segmentzusammenstellung {grenze}."
+                        ).format(refNr=msg.get('refNr'), t=t, ist=ist, grenze=grenze),
                         t,
                         msg["start"],
                     )
@@ -143,8 +146,11 @@ class SegmentOrderRule(RuleInterface):
                         context.create_validation_error(
                             2,
                             "1.2.1.1",
-                            f"SLGA-Nachricht {msg.get('refNr')}: Segment {tag} an falscher Position "
-                            f"(Position {global_idx}). Erwartete Reihenfolge: FKT, REC, [UST], [SKO]*, GES+, NAM.",
+                            tr(
+                                "SLGA-Nachricht {refNr}: Segment {tag} an falscher Position (Position "
+                                "{global_idx}). Erwartete Reihenfolge: FKT, REC, [UST], [SKO]*, GES+, "
+                                "NAM."
+                            ).format(refNr=msg.get('refNr'), tag=tag, global_idx=global_idx),
                             tag,
                             global_idx,
                         )
@@ -154,8 +160,10 @@ class SegmentOrderRule(RuleInterface):
                         context.create_validation_error(
                             2,
                             "1.2.1.1",
-                            f"SLGA-Nachricht {msg.get('refNr')}: Unerwartetes Segment {tag} "
-                            f"(Position {global_idx}). Erlaubt in SLGA: FKT, REC, UST, SKO, GES, NAM.",
+                            tr(
+                                "SLGA-Nachricht {refNr}: Unerwartetes Segment {tag} (Position "
+                                "{global_idx}). Erlaubt in SLGA: FKT, REC, UST, SKO, GES, NAM."
+                            ).format(refNr=msg.get('refNr'), tag=tag, global_idx=global_idx),
                             tag,
                             global_idx,
                         )
@@ -174,7 +182,7 @@ class SegmentOrderRule(RuleInterface):
                 context.create_validation_error(
                     2,
                     "1.2.1.2",
-                    f"SLLA-Nachricht {msg.get('refNr')}: Zu wenige Segmente.",
+                    tr("SLLA-Nachricht {refNr}: Zu wenige Segmente.").format(refNr=msg.get('refNr')),
                     "SLLA",
                     msg["start"],
                 )
@@ -182,24 +190,24 @@ class SegmentOrderRule(RuleInterface):
             return errors
 
         if not inner_tags or inner_tags[0] != "FKT":
-            found_tag = inner_tags[0] if inner_tags else "(fehlt)"
+            found_tag = inner_tags[0] if inner_tags else tr("(fehlt)")
             errors.append(
                 context.create_validation_error(
                     2,
                     "1.2.1.2",
-                    f"SLLA-Nachricht {msg.get('refNr')}: Erstes Nutzsegment muss FKT sein, gefunden: {found_tag}.",
+                    tr("SLLA-Nachricht {refNr}: Erstes Nutzsegment muss FKT sein, gefunden: {found_tag}.").format(refNr=msg.get('refNr'), found_tag=found_tag),
                     found_tag,
                     msg["start"] + 1,
                 )
             )
 
         if len(inner_tags) < 2 or inner_tags[1] != "REC":
-            found_tag = inner_tags[1] if len(inner_tags) > 1 else "(fehlt)"
+            found_tag = inner_tags[1] if len(inner_tags) > 1 else tr("(fehlt)")
             errors.append(
                 context.create_validation_error(
                     2,
                     "1.2.1.2",
-                    f"SLLA-Nachricht {msg.get('refNr')}: Zweites Nutzsegment muss REC sein, gefunden: {found_tag}.",
+                    tr("SLLA-Nachricht {refNr}: Zweites Nutzsegment muss REC sein, gefunden: {found_tag}.").format(refNr=msg.get('refNr'), found_tag=found_tag),
                     found_tag,
                     msg["start"] + 2,
                 )
@@ -228,7 +236,7 @@ class SegmentOrderRule(RuleInterface):
                 context.create_validation_error(
                     2,
                     "1.2.1.2",
-                    f"SLLA-Nachricht {msg.get('refNr')}: Keine INV-Blöcke gefunden.",
+                    tr("SLLA-Nachricht {refNr}: Keine INV-Blöcke gefunden.").format(refNr=msg.get('refNr')),
                     "SLLA",
                     msg["start"],
                 )
@@ -240,7 +248,7 @@ class SegmentOrderRule(RuleInterface):
                 context.create_validation_error(
                     2,
                     "1.2.1.2",
-                    f"SLLA-Nachricht {msg.get('refNr')}: Nach FKT+REC wird INV erwartet, gefunden: {inv_blocks[0]['tags'][0]}.",
+                    tr("SLLA-Nachricht {refNr}: Nach FKT+REC wird INV erwartet, gefunden: {v2}.").format(refNr=msg.get('refNr'), v2=inv_blocks[0]['tags'][0]),
                     inv_blocks[0]["tags"][0],
                     inv_blocks[0]["start"],
                 )
@@ -340,7 +348,7 @@ class SegmentOrderRule(RuleInterface):
                 context.create_validation_error(
                     2,
                     "1.2.1.3",
-                    f"SLLA-Nachricht {msg_ref_nr}, INV-Block #{block_num}: Erster Segment muss INV sein, gefunden: {tags[0]}.",
+                    tr("SLLA-Nachricht {msg_ref_nr}, INV-Block #{block_num}: Erster Segment muss INV sein, gefunden: {v2}.").format(msg_ref_nr=msg_ref_nr, block_num=block_num, v2=tags[0]),
                     tags[0],
                     global_start,
                 )
@@ -355,7 +363,7 @@ class SegmentOrderRule(RuleInterface):
                     context.create_validation_error(
                         2,
                         "1.2.1.3",
-                        f"SLLA-Nachricht {msg_ref_nr}, INV-Block #{block_num}: Segment {tag} ist im Leistungsbereich '{lb}' nicht zulässig (Position {global_idx}).",
+                        tr("SLLA-Nachricht {msg_ref_nr}, INV-Block #{block_num}: Segment {tag} ist im Leistungsbereich '{lb}' nicht zulässig (Position {global_idx}).").format(msg_ref_nr=msg_ref_nr, block_num=block_num, tag=tag, lb=lb, global_idx=global_idx),
                         tag,
                         global_idx,
                     )
@@ -368,7 +376,7 @@ class SegmentOrderRule(RuleInterface):
                 context.create_validation_error(
                     2,
                     "1.2.1.3",
-                    f"SLLA-Nachricht {msg_ref_nr}, INV-Block #{block_num}: Mindestens ein {p_name}-Segment ist im Leistungsbereich '{lb}' erforderlich.",
+                    tr("SLLA-Nachricht {msg_ref_nr}, INV-Block #{block_num}: Mindestens ein {p_name}-Segment ist im Leistungsbereich '{lb}' erforderlich.").format(msg_ref_nr=msg_ref_nr, block_num=block_num, p_name=p_name, lb=lb),
                     primary_tags[0],
                     global_start,
                 )
@@ -380,7 +388,7 @@ class SegmentOrderRule(RuleInterface):
                 context.create_validation_error(
                     2,
                     "1.2.1.3",
-                    f"SLLA-Nachricht {msg_ref_nr}, INV-Block #{block_num}: Mindestens ein DIA-Segment ist erforderlich.",
+                    tr("SLLA-Nachricht {msg_ref_nr}, INV-Block #{block_num}: Mindestens ein DIA-Segment ist erforderlich.").format(msg_ref_nr=msg_ref_nr, block_num=block_num),
                     "DIA",
                     global_start,
                 )
@@ -397,7 +405,7 @@ class SegmentOrderRule(RuleInterface):
                 context.create_validation_error(
                     2,
                     "1.2.1.3",
-                    f"SLLA-Nachricht {msg_ref_nr}, INV-Block #{block_num}: Abschließendes BES- oder GZF-Segment fehlt (gefunden: {tags[-1]}).",
+                    tr("SLLA-Nachricht {msg_ref_nr}, INV-Block #{block_num}: Abschließendes BES- oder GZF-Segment fehlt (gefunden: {v2}).").format(msg_ref_nr=msg_ref_nr, block_num=block_num, v2=tags[-1]),
                     "BES",
                     global_start,
                 )
@@ -439,8 +447,10 @@ class SegmentOrderRule(RuleInterface):
                     context.create_validation_error(
                         2,
                         "1.2.1.6",
-                        f"SLLA-Nachricht {msg_ref_nr}, INV-Block #{block_num}: "
-                        f"Muss-Segment {tag} fehlt (Leistungsbereich '{lb}').",
+                        tr(
+                            "SLLA-Nachricht {msg_ref_nr}, INV-Block #{block_num}: Muss-Segment {tag} "
+                            "fehlt (Leistungsbereich '{lb}')."
+                        ).format(msg_ref_nr=msg_ref_nr, block_num=block_num, tag=tag, lb=lb),
                         tag,
                         global_start,
                     )
@@ -453,9 +463,11 @@ class SegmentOrderRule(RuleInterface):
                     context.create_validation_error(
                         2,
                         "1.2.1.6",
-                        f"SLLA-Nachricht {msg_ref_nr}, INV-Block #{block_num}: "
-                        f"Segment {tag} kommt {ist}-mal vor, höchstens {grenze}-mal "
-                        f"zulässig (Leistungsbereich '{lb}').",
+                        tr(
+                            "SLLA-Nachricht {msg_ref_nr}, INV-Block #{block_num}: Segment {tag} "
+                            "kommt {ist}-mal vor, höchstens {grenze}-mal zulässig (Leistungsbereich "
+                            "'{lb}')."
+                        ).format(msg_ref_nr=msg_ref_nr, block_num=block_num, tag=tag, ist=ist, grenze=grenze, lb=lb),
                         tag,
                         global_start,
                     )
@@ -469,10 +481,11 @@ class SegmentOrderRule(RuleInterface):
                 context.create_validation_error(
                     2,
                     "1.2.1.6",
-                    f"SLLA-Nachricht {msg_ref_nr}, INV-Block #{block_num}: "
-                    f"BES und GZF stehen beide im Block. Der Abrechnungsfall "
-                    f"schließt entweder mit BES (Verarbeitungskennzeichen 01, 02, "
-                    f"04, 10) oder mit GZF (03).",
+                    tr(
+                        "SLLA-Nachricht {msg_ref_nr}, INV-Block #{block_num}: BES und GZF stehen "
+                        "beide im Block. Der Abrechnungsfall schließt entweder mit BES "
+                        "(Verarbeitungskennzeichen 01, 02, 04, 10) oder mit GZF (03)."
+                    ).format(msg_ref_nr=msg_ref_nr, block_num=block_num),
                     "GZF",
                     global_start,
                 )
@@ -492,8 +505,10 @@ class SegmentOrderRule(RuleInterface):
                     context.create_validation_error(
                         2,
                         "1.2.1.4",
-                        f"SLLA-Nachricht {msg.get('refNr')} erscheint vor einer SLGA-Nachricht. "
-                        "Die SLGA-Nachricht muss vor den zugehörigen SLLA-Nachrichten stehen.",
+                        tr(
+                            "SLLA-Nachricht {refNr} erscheint vor einer SLGA-Nachricht. Die "
+                            "SLGA-Nachricht muss vor den zugehörigen SLLA-Nachrichten stehen."
+                        ).format(refNr=msg.get('refNr')),
                         "SLLA",
                         msg["start"],
                     )
@@ -519,8 +534,11 @@ class SegmentOrderRule(RuleInterface):
                 context.create_validation_error(
                     2,
                     "1.2.1.5",
-                    f"Verschiedene Verarbeitungskennzeichen in einer Datei gefunden: {found}. "
-                    "Alle FKT.Verarbeitungskennzeichen müssen innerhalb einer Datei identisch sein.",
+                    tr(
+                        "Verschiedene Verarbeitungskennzeichen in einer Datei gefunden: {found}. "
+                        "Alle FKT.Verarbeitungskennzeichen müssen innerhalb einer Datei "
+                        "identisch sein."
+                    ).format(found=found),
                     "FKT",
                 )
             )

@@ -20,6 +20,8 @@ from gui_recipe_tree import RecipeTreeFrame
 from auftragssatz import finde_auftragssatz
 from support_helper import generate_html_report, generate_ticket_summary
 from tools.generate_correction import parse_esol_belege_summary, read_esol_file_text
+import i18n
+from i18n import tr
 
 
 class EsolValidatorGUI(tk.Tk):
@@ -27,7 +29,7 @@ class EsolValidatorGUI(tk.Tk):
     def __init__(self):
         super().__init__()
 
-        self.title("ESOL Datei-Validator & Support-Dashboard")
+        self.title(tr("ESOL Datei-Validator & Support-Dashboard"))
         self.geometry("1100x820")
         self.minsize(900, 700)
 
@@ -57,11 +59,11 @@ class EsolValidatorGUI(tk.Tk):
 
     def _setup_ui(self):
         # Frame oben: Dateiauswahl & Einstellungen
-        top_frame = ttk.LabelFrame(self, text=" Eingabe & Optionen ", padding=10)
+        top_frame = ttk.LabelFrame(self, text=tr(" Eingabe & Optionen "), padding=10)
         top_frame.pack(fill="x", padx=10, pady=10)
 
         # 1. Zeile: Dateiauswahl
-        ttk.Label(top_frame, text="Pfad / Datei(en):").grid(
+        ttk.Label(top_frame, text=tr("Pfad / Datei(en):")).grid(
             row=0, column=0, sticky="w", pady=5
         )
 
@@ -71,17 +73,17 @@ class EsolValidatorGUI(tk.Tk):
         )
 
         btn_files = ttk.Button(
-            top_frame, text="Datei(en) wählen", command=self._select_files
+            top_frame, text=tr("Datei(en) wählen"), command=self._select_files
         )
         btn_files.grid(row=0, column=3, padx=2, pady=5)
 
         btn_dir = ttk.Button(
-            top_frame, text="Ordner wählen", command=self._select_directory
+            top_frame, text=tr("Ordner wählen"), command=self._select_directory
         )
         btn_dir.grid(row=0, column=4, padx=2, pady=5)
 
         # 2. Zeile: Ausgabeordner (Optional)
-        ttk.Label(top_frame, text="Ausgabeordner (opt.):").grid(
+        ttk.Label(top_frame, text=tr("Ausgabeordner (opt.):")).grid(
             row=1, column=0, sticky="w", pady=5
         )
 
@@ -92,12 +94,12 @@ class EsolValidatorGUI(tk.Tk):
         self.out_dir_entry.bind("<KeyRelease>", self._on_out_dir_key_release)
 
         btn_out_dir = ttk.Button(
-            top_frame, text="Ausgabeordner wählen", command=self._select_out_directory
+            top_frame, text=tr("Ausgabeordner wählen"), command=self._select_out_directory
         )
         btn_out_dir.grid(row=1, column=3, columnspan=2, sticky="ew", padx=2, pady=5)
 
         # 3. Zeile: Optionen & Ansichtssteuerung (Vollbild / Theme)
-        ttk.Label(top_frame, text="Max. Prüfstufe:").grid(
+        ttk.Label(top_frame, text=tr("Max. Prüfstufe:")).grid(
             row=2, column=0, sticky="w", pady=5
         )
 
@@ -109,7 +111,7 @@ class EsolValidatorGUI(tk.Tk):
 
         self.warnings_var = tk.BooleanVar(value=True)
         chk_warnings = ttk.Checkbutton(
-            top_frame, text="Warnungen anzeigen (-w)", variable=self.warnings_var
+            top_frame, text=tr("Warnungen anzeigen (-w)"), variable=self.warnings_var
         )
         chk_warnings.grid(row=2, column=2, sticky="w", padx=5, pady=5)
 
@@ -117,14 +119,22 @@ class EsolValidatorGUI(tk.Tk):
         view_btn_box.grid(row=2, column=3, columnspan=2, sticky="e", padx=2, pady=5)
 
         self.btn_fullscreen = ttk.Button(
-            view_btn_box, text="⛶ Vollbild (F11)", command=self._toggle_fullscreen
+            view_btn_box, text=tr("⛶ Vollbild (F11)"), command=self._toggle_fullscreen
         )
         self.btn_fullscreen.pack(side="left", padx=2)
 
         self.btn_theme = ttk.Button(
-            view_btn_box, text="🌙 Dark Mode", command=self._toggle_theme
+            view_btn_box, text=tr("🌙 Dark Mode"), command=self._toggle_theme
         )
         self.btn_theme.pack(side="left", padx=2)
+
+        # Sprachumschaltung: der Button nennt immer die ANDERE Sprache, damit
+        # ihn auch findet, wer die aktuelle Sprache nicht liest.
+        andere = "en" if i18n.get_language() == "de" else "de"
+        self.btn_lang = ttk.Button(
+            view_btn_box, text=f"🌐 {i18n.LANGUAGE_NAMES[andere]}", command=self._toggle_language
+        )
+        self.btn_lang.pack(side="left", padx=2)
 
         # Grid-Weight für Anpassung bei Fenstergrößenänderung
         top_frame.columnconfigure(1, weight=1)
@@ -135,7 +145,7 @@ class EsolValidatorGUI(tk.Tk):
 
         # Gruppe 1: Validierung (Primary Action)
         self.btn_run = ttk.Button(
-            btn_frame, text="▶ Validieren", style="Accent.TButton", command=self._start_validation
+            btn_frame, text=tr("▶ Validieren"), style="Accent.TButton", command=self._start_validation
         )
         self.btn_run.pack(side="left", fill="x", expand=True, padx=2)
 
@@ -144,17 +154,17 @@ class EsolValidatorGUI(tk.Tk):
 
         # Gruppe 2: Dateikonvertierung & Bereinigung
         self.btn_convert = ttk.Button(
-            btn_frame, text="🔄 UTF-8 ➔ ISO", command=self._start_conversion
+            btn_frame, text=tr("🔄 UTF-8 ➔ ISO"), command=self._start_conversion
         )
         self.btn_convert.pack(side="left", fill="x", expand=True, padx=2)
 
         self.btn_auf = ttk.Button(
-            btn_frame, text="📄 .auf erstellen", command=self._start_generate_auf
+            btn_frame, text=tr("📄 .auf erstellen"), command=self._start_generate_auf
         )
         self.btn_auf.pack(side="left", fill="x", expand=True, padx=2)
 
         self.btn_ehe = ttk.Button(
-            btn_frame, text="🧩 EHE zusammenfassen", command=self._start_ehe_zusammenfassen
+            btn_frame, text=tr("🧩 EHE zusammenfassen"), command=self._start_ehe_zusammenfassen
         )
         self.btn_ehe.pack(side="left", fill="x", expand=True, padx=2)
 
@@ -163,12 +173,12 @@ class EsolValidatorGUI(tk.Tk):
 
         # Gruppe 3: Korrekturabrechnung & Belege
         self.btn_correction = ttk.Button(
-            btn_frame, text="🛠️ Korrektur / Zuzahlung", command=self._start_correction_dialog
+            btn_frame, text=tr("🛠️ Korrektur / Zuzahlung"), command=self._start_correction_dialog
         )
         self.btn_correction.pack(side="left", fill="x", expand=True, padx=2)
 
         self.btn_begleitzettel = ttk.Button(
-            btn_frame, text="📄 Begleitzettel PDF", command=self._start_begleitzettel_dialog
+            btn_frame, text=tr("📄 Begleitzettel PDF"), command=self._start_begleitzettel_dialog
         )
         self.btn_begleitzettel.pack(side="left", fill="x", expand=True, padx=2)
 
@@ -181,7 +191,7 @@ class EsolValidatorGUI(tk.Tk):
 
         # Tab 1: Validierungs-Log & Ausgabe
         self.tab_log = ttk.Frame(self.main_notebook, padding=5)
-        self.main_notebook.add(self.tab_log, text=" 📋 Validierung & Log ")
+        self.main_notebook.add(self.tab_log, text=tr(" 📋 Validierung & Log "))
 
         self.log_text = ScrolledText(
             self.tab_log, wrap="word", font=("Consolas", 10)
@@ -190,7 +200,7 @@ class EsolValidatorGUI(tk.Tk):
 
         # Tab 2: Beleg-Dashboard & Rezept-Baum (Master-Detail Split)
         self.tab_dashboard = ttk.Frame(self.main_notebook, padding=5)
-        self.main_notebook.add(self.tab_dashboard, text=" 📊 Beleg-Dashboard & Rezept-Baum ")
+        self.main_notebook.add(self.tab_dashboard, text=tr(" 📊 Beleg-Dashboard & Rezept-Baum "))
 
         dash_paned = ttk.PanedWindow(self.tab_dashboard, orient="vertical")
         dash_paned.pack(fill="both", expand=True)
@@ -207,7 +217,7 @@ class EsolValidatorGUI(tk.Tk):
 
         # Tab 3: Virtuelles Verordnungsblatt (Muster 13/18)
         self.tab_muster13 = ttk.Frame(self.main_notebook, padding=5)
-        self.main_notebook.add(self.tab_muster13, text=" 📜 Virtuelles Verordnungsblatt (Muster 13/18) ")
+        self.main_notebook.add(self.tab_muster13, text=tr(" 📜 Virtuelles Verordnungsblatt (Muster 13/18) "))
 
         self.muster13_view = Muster13PreviewFrame(self.tab_muster13)
         self.muster13_view.pack(fill="both", expand=True)
@@ -217,27 +227,27 @@ class EsolValidatorGUI(tk.Tk):
         footer_frame.pack(fill="x", side="bottom")
 
         btn_ticket = ttk.Button(
-            footer_frame, text="📋 Support-Bericht kopieren", command=self._copy_ticket_summary
+            footer_frame, text=tr("📋 Support-Bericht kopieren"), command=self._copy_ticket_summary
         )
         btn_ticket.pack(side="left", padx=3)
 
         btn_html = ttk.Button(
-            footer_frame, text="🌐 HTML-Bericht exportieren", command=self._export_html_report
+            footer_frame, text=tr("🌐 HTML-Bericht exportieren"), command=self._export_html_report
         )
         btn_html.pack(side="left", padx=3)
 
         btn_anonym = ttk.Button(
-            footer_frame, text="🕶 Anonyme Kopie der Datei", command=self._export_anonyme_datei
+            footer_frame, text=tr("🕶 Anonyme Kopie der Datei"), command=self._export_anonyme_datei
         )
         btn_anonym.pack(side="left", padx=3)
 
         btn_copy_log = ttk.Button(
-            footer_frame, text="📋 Log kopieren", command=self._copy_to_clipboard
+            footer_frame, text=tr("📋 Log kopieren"), command=self._copy_to_clipboard
         )
         btn_copy_log.pack(side="right", padx=3)
 
         btn_clear = ttk.Button(
-            footer_frame, text="Löschen", command=self._clear_log
+            footer_frame, text=tr("Löschen"), command=self._clear_log
         )
         btn_clear.pack(side="right", padx=3)
 
@@ -248,17 +258,37 @@ class EsolValidatorGUI(tk.Tk):
             self._saved_geometry = self.geometry()
             self.attributes("-fullscreen", True)
             if hasattr(self, "btn_fullscreen"):
-                self.btn_fullscreen.config(text="🗗 Fenstermodus (F11)")
+                self.btn_fullscreen.config(text=tr("🗗 Fenstermodus (F11)"))
         else:
             self.attributes("-fullscreen", False)
             self.geometry(self._saved_geometry)
             if hasattr(self, "btn_fullscreen"):
-                self.btn_fullscreen.config(text="⛶ Vollbild (F11)")
+                self.btn_fullscreen.config(text=tr("⛶ Vollbild (F11)"))
 
     def _exit_fullscreen(self):
         """Exits fullscreen mode when pressing Escape."""
         if self.is_fullscreen:
             self._toggle_fullscreen()
+
+    def _toggle_language(self):
+        """Sprache wechseln, speichern und auf Wunsch neu starten."""
+        neu = "en" if i18n.get_language() == "de" else "de"
+        i18n.set_language(neu)
+        # Zweisprachig, weil die Oberfläche noch in der alten Sprache läuft.
+        if messagebox.askyesno(
+            "Sprache / Language",
+            "Die Sprache wird nach einem Neustart aktiv. Jetzt neu starten?\n\n"
+            "The new language takes effect after a restart. Restart now?",
+        ):
+            self._restart_app()
+
+    def _restart_app(self):
+        if getattr(sys, "frozen", False):
+            cmd = [sys.executable]
+        else:
+            cmd = [sys.executable, os.path.abspath(__file__)]
+        subprocess.Popen(cmd, close_fds=True)
+        self.destroy()
 
     def _toggle_theme(self):
         current = theme_manager.get_current_theme()
@@ -271,9 +301,9 @@ class EsolValidatorGUI(tk.Tk):
         colors = theme_manager.get_theme_colors(mode)
 
         if mode == "dark":
-            self.btn_theme.config(text="☀️ Light Mode")
+            self.btn_theme.config(text=tr("☀️ Light Mode"))
         else:
-            self.btn_theme.config(text="🌙 Dark Mode")
+            self.btn_theme.config(text=tr("🌙 Dark Mode"))
 
         self.log_text.config(
             bg=colors["log_bg"],
@@ -295,8 +325,8 @@ class EsolValidatorGUI(tk.Tk):
 
     def _select_files(self):
         files = filedialog.askopenfilenames(
-            title="ESOL-Dateien auswählen",
-            filetypes=[("Alle Dateien", "*.*")]
+            title=tr("ESOL-Dateien auswählen"),
+            filetypes=[(tr("Alle Dateien"), "*.*")]
         )
         if files:
             # Pfade durch Semikolon getrennt eintragen
@@ -314,7 +344,7 @@ class EsolValidatorGUI(tk.Tk):
                     self.out_dir_entry.icursor(tk.END)
 
     def _select_directory(self):
-        directory = filedialog.askdirectory(title="Batch-Ordner auswählen")
+        directory = filedialog.askdirectory(title=tr("Batch-Ordner auswählen"))
         if directory:
             self.path_entry.delete(0, tk.END)
             self.path_entry.insert(0, directory)
@@ -328,7 +358,7 @@ class EsolValidatorGUI(tk.Tk):
                 self.out_dir_entry.icursor(tk.END)
 
     def _select_out_directory(self):
-        directory = filedialog.askdirectory(title="Ausgabeordner auswählen")
+        directory = filedialog.askdirectory(title=tr("Ausgabeordner auswählen"))
         if directory:
             self.out_dir_entry.delete(0, tk.END)
             self.out_dir_entry.insert(0, directory)
@@ -343,7 +373,7 @@ class EsolValidatorGUI(tk.Tk):
         content = self.log_text.get("1.0", tk.END)
         self.clipboard_clear()
         self.clipboard_append(content)
-        messagebox.showinfo("Erfolg", "Ergebnisse wurden in die Zwischenablage kopiert!")
+        messagebox.showinfo(tr("Erfolg"), tr("Ergebnisse wurden in die Zwischenablage kopiert!"))
 
     def _set_buttons_state(self, state: str):
         self.btn_run.config(state=state)
@@ -357,7 +387,7 @@ class EsolValidatorGUI(tk.Tk):
         raw_path = self.path_entry.get().strip()
 
         if not raw_path:
-            messagebox.showwarning("Fehler", "Bitte wählen Sie eine Datei oder einen Ordner aus!")
+            messagebox.showwarning(tr("Fehler"), tr("Bitte wählen Sie eine Datei oder einen Ordner aus!"))
             return
 
         self._set_buttons_state("disabled")
@@ -372,7 +402,7 @@ class EsolValidatorGUI(tk.Tk):
         raw_path = self.path_entry.get().strip()
 
         if not raw_path:
-            messagebox.showwarning("Fehler", "Bitte wählen Sie eine Datei oder einen Ordner aus!")
+            messagebox.showwarning(tr("Fehler"), tr("Bitte wählen Sie eine Datei oder einen Ordner aus!"))
             return
 
         self._set_buttons_state("disabled")
@@ -386,7 +416,7 @@ class EsolValidatorGUI(tk.Tk):
         raw_path = self.path_entry.get().strip()
 
         if not raw_path:
-            messagebox.showwarning("Fehler", "Bitte wählen Sie eine Datei oder einen Ordner aus!")
+            messagebox.showwarning(tr("Fehler"), tr("Bitte wählen Sie eine Datei oder einen Ordner aus!"))
             return
 
         self._set_buttons_state("disabled")
@@ -400,7 +430,7 @@ class EsolValidatorGUI(tk.Tk):
         raw_path = self.path_entry.get().strip()
 
         if not raw_path:
-            messagebox.showwarning("Fehler", "Bitte wählen Sie eine Datei oder einen Ordner aus!")
+            messagebox.showwarning(tr("Fehler"), tr("Bitte wählen Sie eine Datei oder einen Ordner aus!"))
             return
 
         self._set_buttons_state("disabled")
@@ -433,11 +463,11 @@ class EsolValidatorGUI(tk.Tk):
                     files.append(path)
 
             if not files:
-                self._append_log("Keine ESOL-Dateien gefunden.\n", tag="ERROR")
+                self._append_log(tr("Keine ESOL-Dateien gefunden.\n"), tag="ERROR")
                 return
 
             self._append_log(
-                f"Fasse gleiche EHE-Positionen in {len(files)} Datei(en) zusammen...\n\n", tag="HEADER"
+                tr("Fasse gleiche EHE-Positionen in {n_files} Datei(en) zusammen...\n\n").format(n_files=len(files)), tag="HEADER"
             )
             out_dir = self.out_dir_entry.get().strip()
 
@@ -446,7 +476,7 @@ class EsolValidatorGUI(tk.Tk):
                 if out_dir:
                     cmd.extend(["--out-dir", out_dir])
 
-                self._append_log(f"=== EHE zusammenfassen: {os.path.basename(file_path)} ===\n", tag="HEADER")
+                self._append_log(tr("=== EHE zusammenfassen: {name} ===\n").format(name=os.path.basename(file_path)), tag="HEADER")
                 start = time.time()
                 self._execute_cmd(cmd)
 
@@ -454,7 +484,7 @@ class EsolValidatorGUI(tk.Tk):
                 # nicht eine ältere Kopie aus einem früheren Lauf.
                 ziel = zielpfad(Path(file_path), Path(out_dir) if out_dir else None)
                 if ziel.is_file() and ziel.stat().st_mtime >= start - 1:
-                    self._append_log("\nNachvalidierung der bereinigten Datei:\n", tag="HEADER")
+                    self._append_log(tr("\nNachvalidierung der bereinigten Datei:\n"), tag="HEADER")
                     cmd = [sys.executable, self.validate_script, str(ziel), f"--stufe={self.stufe_var.get()}"]
                     if self.warnings_var.get():
                         cmd.append("--warnings")
@@ -470,7 +500,7 @@ class EsolValidatorGUI(tk.Tk):
     def _open_correction_dialog(self, default_vk: str):
         raw_path = self.path_entry.get().strip()
         if not raw_path:
-            messagebox.showwarning("Fehler", "Bitte wählen Sie eine Datei aus!")
+            messagebox.showwarning(tr("Fehler"), tr("Bitte wählen Sie eine Datei aus!"))
             return
 
         # Take first file if multiple selected
@@ -490,15 +520,15 @@ class EsolValidatorGUI(tk.Tk):
                         break
 
         if not first_file:
-            messagebox.showwarning("Fehler", "Keine gültige ESOL-Datei gefunden.")
+            messagebox.showwarning(tr("Fehler"), tr("Keine gültige ESOL-Datei gefunden."))
             return
 
         from gui_correction_dialog import CorrectionSelectionDialog
 
         def on_generated(generated_path: str):
             self._clear_log()
-            self._append_log(f"=== Korrekturdatei generiert: {os.path.basename(generated_path)} ===\n", tag="HEADER")
-            self._append_log(f"Pfad: {generated_path}\n\n", tag="OK")
+            self._append_log(tr("=== Korrekturdatei generiert: {name} ===\n").format(name=os.path.basename(generated_path)), tag="HEADER")
+            self._append_log(tr("Pfad: {generated_path}\n\n").format(generated_path=generated_path), tag="OK")
             # Automatically validate generated file
             cmd = [
                 sys.executable,
@@ -508,7 +538,7 @@ class EsolValidatorGUI(tk.Tk):
             ]
             if self.warnings_var.get():
                 cmd.append("--warnings")
-            self._append_log("=== Validierung der generierten Datei ===\n", tag="HEADER")
+            self._append_log(tr("=== Validierung der generierten Datei ===\n"), tag="HEADER")
             self._execute_cmd(cmd)
 
         out_dir = self.out_dir_entry.get().strip() or None
@@ -562,10 +592,10 @@ class EsolValidatorGUI(tk.Tk):
                         files_to_validate.append(path)
 
             if not files_to_validate:
-                self._append_log("Keine gültigen ESOL-Dateien zur Validierung gefunden.\n", tag="ERROR")
+                self._append_log(tr("Keine gültigen ESOL-Dateien zur Validierung gefunden.\n"), tag="ERROR")
                 return
 
-            self._append_log(f"Starte Validierung von {len(files_to_validate)} Datei(en)...\n\n", tag="HEADER")
+            self._append_log(tr("Starte Validierung von {n_files_to_validate} Datei(en)...\n\n").format(n_files_to_validate=len(files_to_validate)), tag="HEADER")
 
             for file_path in files_to_validate:
                 cmd = [
@@ -577,13 +607,13 @@ class EsolValidatorGUI(tk.Tk):
                 if self.warnings_var.get():
                     cmd.append("--warnings")
 
-                self._append_log(f"=== Datei: {os.path.basename(file_path)} ===\n", tag="HEADER")
+                self._append_log(tr("=== Datei: {name} ===\n").format(name=os.path.basename(file_path)), tag="HEADER")
                 self._execute_cmd(cmd)
 
                 # Liegt der Auftragssatz daneben, gleich mitprüfen: Fehler darin
                 # führen zur Abweisung, bevor der Inhalt angesehen wird.
                 if finde_auftragssatz(Path(file_path)):
-                    self._append_log("\n--- Auftragssatz und Versandweg ---\n", tag="HEADER")
+                    self._append_log(tr("\n--- Auftragssatz und Versandweg ---\n"), tag="HEADER")
                     self._execute_cmd([sys.executable, self.auftragssatz_script, file_path])
                 self._append_log("\n" + "-" * 60 + "\n\n")
 
@@ -606,10 +636,10 @@ class EsolValidatorGUI(tk.Tk):
                         files_to_convert.append(path)
 
             if not files_to_convert:
-                self._append_log("Keine Dateien zur Konvertierung gefunden.\n", tag="ERROR")
+                self._append_log(tr("Keine Dateien zur Konvertierung gefunden.\n"), tag="ERROR")
                 return
 
-            self._append_log(f"Starte Konvertierung von {len(files_to_convert)} Datei(en) nach ISO-8859-1...\n\n", tag="HEADER")
+            self._append_log(tr("Starte Konvertierung von {n_files_to_convert} Datei(en) nach ISO-8859-1...\n\n").format(n_files_to_convert=len(files_to_convert)), tag="HEADER")
 
             out_dir = self.out_dir_entry.get().strip()
 
@@ -622,7 +652,7 @@ class EsolValidatorGUI(tk.Tk):
                 if out_dir:
                     cmd.extend(["--out-dir", out_dir])
 
-                self._append_log(f"=== Konvertiere: {os.path.basename(file_path)} ===\n", tag="HEADER")
+                self._append_log(tr("=== Konvertiere: {name} ===\n").format(name=os.path.basename(file_path)), tag="HEADER")
                 self._execute_cmd(cmd)
                 self._append_log("\n" + "-" * 60 + "\n\n")
 
@@ -645,10 +675,10 @@ class EsolValidatorGUI(tk.Tk):
                         files_to_process.append(path)
 
             if not files_to_process:
-                self._append_log("Keine ESOL-Dateien zur Erstellung von Auftragsdateien gefunden.\n", tag="ERROR")
+                self._append_log(tr("Keine ESOL-Dateien zur Erstellung von Auftragsdateien gefunden.\n"), tag="ERROR")
                 return
 
-            self._append_log(f"Erstelle Auftragsdateien (.auf) für {len(files_to_process)} Datei(en)...\n\n", tag="HEADER")
+            self._append_log(tr("Erstelle Auftragsdateien (.auf) für {n_files_to_process} Datei(en)...\n\n").format(n_files_to_process=len(files_to_process)), tag="HEADER")
 
             out_dir = self.out_dir_entry.get().strip()
 
@@ -661,7 +691,7 @@ class EsolValidatorGUI(tk.Tk):
                 if out_dir:
                     cmd.extend(["--out-dir", out_dir])
 
-                self._append_log(f"=== Generiere .auf: {os.path.basename(file_path)} ===\n", tag="HEADER")
+                self._append_log(tr("=== Generiere .auf: {name} ===\n").format(name=os.path.basename(file_path)), tag="HEADER")
                 self._execute_cmd(cmd)
                 self._append_log("\n" + "-" * 60 + "\n\n")
 
@@ -684,11 +714,11 @@ class EsolValidatorGUI(tk.Tk):
                         files_to_process.append(path)
 
             if not files_to_process:
-                self._append_log("Keine ESOL-Dateien zur Korrektur-Generierung gefunden.\n", tag="ERROR")
+                self._append_log(tr("Keine ESOL-Dateien zur Korrektur-Generierung gefunden.\n"), tag="ERROR")
                 return
 
             label = "Zuzahlungsforderung (VKZ 03)" if target_vk == "03" else "Korrekturrechnung (VKZ 04)"
-            self._append_log(f"Erstelle {label} für {len(files_to_process)} Datei(en)...\n\n", tag="HEADER")
+            self._append_log(tr("Erstelle {label} für {n_files_to_process} Datei(en)...\n\n").format(label=label, n_files_to_process=len(files_to_process)), tag="HEADER")
 
             out_dir = self.out_dir_entry.get().strip()
 
@@ -702,7 +732,7 @@ class EsolValidatorGUI(tk.Tk):
                 if out_dir:
                     cmd.extend(["--out-dir", out_dir])
 
-                self._append_log(f"=== Generiere VKZ {target_vk}: {os.path.basename(file_path)} ===\n", tag="HEADER")
+                self._append_log(tr("=== Generiere VKZ {target_vk}: {name} ===\n").format(target_vk=target_vk, name=os.path.basename(file_path)), tag="HEADER")
                 self._execute_cmd(cmd)
                 self._append_log("\n" + "-" * 60 + "\n\n")
 
@@ -713,6 +743,8 @@ class EsolValidatorGUI(tk.Tk):
         # PYTHONIOENCODING erzwingt UTF-8 für die Standard-Streams (stdout/stderr) der GUI
         env = os.environ.copy()
         env["PYTHONIOENCODING"] = "utf-8"
+        # Werkzeuge in derselben Sprache laufen lassen wie die GUI
+        env["PYESOL_LANG"] = i18n.get_language()
 
         proc = subprocess.Popen(
             cmd,
@@ -727,9 +759,10 @@ class EsolValidatorGUI(tk.Tk):
         if proc.stdout:
             for line in proc.stdout:
                 tag: Optional[str] = None
-                if "FEHLER" in line or "UNGÜLTIG" in line or "PARSE-FEHLER" in line:
+                if ("FEHLER" in line or "UNGÜLTIG" in line or "PARSE-FEHLER" in line
+                        or "ERROR" in line or "INVALID" in line):
                     tag = "ERROR"
-                elif "GÜLTIG" in line or "OK" in line:
+                elif "GÜLTIG" in line or "VALID" in line or "OK" in line:
                     tag = "OK"
 
                 self._append_log(line, tag)
@@ -758,8 +791,8 @@ class EsolValidatorGUI(tk.Tk):
 
             def on_done(out_path: str):
                 self._clear_log()
-                self._append_log(f"=== Korrekturdatei generiert: {os.path.basename(out_path)} ===\n", tag="HEADER")
-                self._append_log(f"Pfad: {out_path}\n\n", tag="OK")
+                self._append_log(tr("=== Korrekturdatei generiert: {name} ===\n").format(name=os.path.basename(out_path)), tag="HEADER")
+                self._append_log(tr("Pfad: {out_path}\n\n").format(out_path=out_path), tag="OK")
                 self._populate_support_tabs(out_path, [])
 
             VKZCorrectionEditorDialog(
@@ -802,25 +835,31 @@ class EsolValidatorGUI(tk.Tk):
         """
         if not self.last_processed_file or not os.path.isfile(self.last_processed_file):
             messagebox.showwarning(
-                "Keine Datei",
-                "Es ist keine geprüfte ESOL-Datei geladen, von der eine Kopie "
-                "erzeugt werden könnte.",
+                tr("Keine Datei"),
+                tr(
+                    "Es ist keine geprüfte ESOL-Datei geladen, von der eine Kopie erzeugt "
+                    "werden könnte."
+                ),
             )
             return
 
         gruppen = frage_anonymisierung(
             self,
-            "Anonyme Kopie der ESOL-Datei",
-            "Die Kopie behält Struktur, Zähler und Summen und lässt sich "
-            "genauso prüfen wie das Original. Was soll ersetzt werden?",
+            tr("Anonyme Kopie der ESOL-Datei"),
+            tr(
+                "Die Kopie behält Struktur, Zähler und Summen und lässt sich genauso "
+                "prüfen wie das Original. Was soll ersetzt werden?"
+            ),
         )
         if gruppen is None:
             return
         if not gruppen:
             messagebox.showinfo(
-                "Nichts zu tun",
-                "Ohne gewählte Feldgruppen wäre die Kopie mit dem Original "
-                "identisch. Es wurde keine Datei erzeugt.",
+                tr("Nichts zu tun"),
+                tr(
+                    "Ohne gewählte Feldgruppen wäre die Kopie mit dem Original identisch. Es "
+                    "wurde keine Datei erzeugt."
+                ),
             )
             return
 
@@ -836,7 +875,7 @@ class EsolValidatorGUI(tk.Tk):
                 quelle, ziel, gruppen, begleitdatei=True
             )
         except Exception as e:
-            messagebox.showerror("Fehler", f"Die anonyme Kopie konnte nicht erzeugt werden:\n{e}")
+            messagebox.showerror(tr("Fehler"), tr("Die anonyme Kopie konnte nicht erzeugt werden:\n{e}").format(e=e))
             return
 
         # Die Kopie gegenprüfen: wird sie durch die Ersetzung ungültig, ist der
@@ -849,7 +888,7 @@ class EsolValidatorGUI(tk.Tk):
         nachher = validator.validate_string(ziel.read_text(encoding="iso-8859-1"))
         neue = {str(e) for e in nachher.get_errors()} - {str(e) for e in vorher.get_errors()}
 
-        text = f"Anonyme Kopie erzeugt:\n\n{ziel}\n\n" + "\n".join(anon.bericht())
+        text = tr("Anonyme Kopie erzeugt:\n\n{ziel}\n\n{liste}").format(ziel=ziel, liste="\n".join(anon.bericht()))
         if neue:
             # Kann zwei Ursachen haben: ein unpassender Ersatzwert, oder ein
             # vorher VERDECKTER Fehler. Die Prüfung bricht nach einer Stufe ab —
@@ -857,31 +896,36 @@ class EsolValidatorGUI(tk.Tk):
             # läuft Stufe 3 erstmals durch und meldet, was dahinter lag.
             stufe12 = [e for e in vorher.get_errors()
                        if str(e).startswith(("ERROR [1.1", "ERROR [1.2"))]
-            text += ("\n\nDie Kopie zeigt Fehler, die das Original nicht zeigte:\n"
-                     + "\n".join(sorted(neue)[:5]))
-            text += ("\n\nDas Original hatte Fehler auf Stufe 1/2 — die Prüfung brach "
-                     "dort ab. Die Meldungen waren daher vermutlich schon vorher "
-                     "vorhanden, nur verdeckt."
+            text += (tr("\n\nDie Kopie zeigt Fehler, die das Original nicht zeigte:\n{liste}").format(liste="\n".join(sorted(neue)[:5])))
+            text += (tr(
+                "\n\nDas Original hatte Fehler auf Stufe 1/2 — die Prüfung brach dort "
+                "ab. Die Meldungen waren daher vermutlich schon vorher vorhanden, nur "
+                "verdeckt."
+            )
                      if stufe12 else
-                     "\n\nDas Original war auf Stufe 1/2 fehlerfrei — hier ist eher ein "
-                     "Ersatzwert schuld. Die Kopie vor der Weitergabe prüfen.")
-            messagebox.showwarning("Anonyme Kopie mit Auffälligkeiten", text)
+                     tr(
+                         "\n\nDas Original war auf Stufe 1/2 fehlerfrei — hier ist eher ein "
+                         "Ersatzwert schuld. Die Kopie vor der Weitergabe prüfen."
+                     ))
+            messagebox.showwarning(tr("Anonyme Kopie mit Auffälligkeiten"), text)
         else:
-            text += "\n\nDie Kopie darf NICHT abgerechnet werden."
-            messagebox.showinfo("Anonyme Kopie", text)
+            text += tr("\n\nDie Kopie darf NICHT abgerechnet werden.")
+            messagebox.showinfo(tr("Anonyme Kopie"), text)
 
     def _copy_ticket_summary(self, gruppen=None):
         daten = self._anonymisierte_daten(
-            "Support-Bericht kopieren",
-            "Der Bericht landet in der Zwischenablage und von dort meist im "
-            "Ticketsystem. Was soll ersetzt werden?",
+            tr("Support-Bericht kopieren"),
+            tr(
+                "Der Bericht landet in der Zwischenablage und von dort meist im "
+                "Ticketsystem. Was soll ersetzt werden?"
+            ),
             gruppen,
         )
         if daten is None:
             return
         belege, fehler, kopf = daten
 
-        file_name = os.path.basename(self.last_processed_file) if self.last_processed_file else "ESOL-Datei"
+        file_name = os.path.basename(self.last_processed_file) if self.last_processed_file else tr("ESOL-Datei")
         ticket_text = generate_ticket_summary(
             file_name=file_name,
             validation_errors=fehler,
@@ -894,22 +938,24 @@ class EsolValidatorGUI(tk.Tk):
         self.clipboard_clear()
         self.clipboard_append(ticket_text)
         messagebox.showinfo(
-            "Support-Bericht",
-            "Der Support-Bericht wurde in die Zwischenablage kopiert.\n\n" + "\n".join(kopf),
+            tr("Support-Bericht"),
+            tr("Der Support-Bericht wurde in die Zwischenablage kopiert.\n\n{liste}").format(liste="\n".join(kopf)),
         )
 
     def _export_html_report(self, gruppen=None):
         daten = self._anonymisierte_daten(
-            "HTML-Prüfbericht exportieren",
-            "Der Bericht wird als Datei gespeichert und weitergegeben. "
-            "Was soll ersetzt werden?",
+            tr("HTML-Prüfbericht exportieren"),
+            tr(
+                "Der Bericht wird als Datei gespeichert und weitergegeben. Was soll "
+                "ersetzt werden?"
+            ),
             gruppen,
         )
         if daten is None:
             return
         belege, fehler, kopf = daten
 
-        file_name = os.path.basename(self.last_processed_file) if self.last_processed_file else "ESOL-Datei"
+        file_name = os.path.basename(self.last_processed_file) if self.last_processed_file else tr("ESOL-Datei")
         html_content = generate_html_report(
             file_name=file_name,
             validation_errors=fehler,
@@ -924,15 +970,15 @@ class EsolValidatorGUI(tk.Tk):
             out_path = os.path.join(out_dir, default_name)
         else:
             out_path = filedialog.asksaveasfilename(
-                title="HTML-Prüfbericht speichern",
+                title=tr("HTML-Prüfbericht speichern"),
                 initialfile=default_name,
                 defaultextension=".html",
-                filetypes=[("HTML-Dateien", "*.html"), ("Alle Dateien", "*.*")],
+                filetypes=[(tr("HTML-Dateien"), "*.html"), (tr("Alle Dateien"), "*.*")],
             )
 
         if out_path:
             Path(out_path).write_text(html_content, encoding="utf-8")
-            messagebox.showinfo("Export Erfolgreich", f"Der HTML-Prüfbericht wurde erfolgreich gespeichert:\n\n{out_path}")
+            messagebox.showinfo(tr("Export Erfolgreich"), tr("Der HTML-Prüfbericht wurde erfolgreich gespeichert:\n\n{out_path}").format(out_path=out_path))
 
     def _populate_support_tabs(self, file_path: str, errors: List[str]):
         if not os.path.isfile(file_path):
@@ -956,7 +1002,7 @@ class EsolValidatorGUI(tk.Tk):
             if belege:
                 self.muster13_view.load_beleg(belege[0], errors)
         except Exception as e:
-            self._append_log(f"Konnte Support-Tabs für {file_path} nicht befüllen: {e}\n", tag="ERROR")
+            self._append_log(tr("Konnte Support-Tabs für {file_path} nicht befüllen: {e}\n").format(file_path=file_path, e=e), tag="ERROR")
 
     def _finish_process(self):
         self.progress.stop()
@@ -974,7 +1020,9 @@ class EsolValidatorGUI(tk.Tk):
                     errors = [
                         line.strip()
                         for line in log_content.splitlines()
-                        if ("FEHLER" in line or "UNGÜLTIG" in line or "Stufe" in line) and not line.startswith("===")
+                        if ("FEHLER" in line or "UNGÜLTIG" in line or "Stufe" in line
+                            or "ERROR" in line or "INVALID" in line)
+                        and not line.startswith("===")
                     ]
                     self._populate_support_tabs(p, errors)
                     break
@@ -1011,7 +1059,7 @@ if __name__ == "__main__":
             from tools import pruefe_auftragssatz
             pruefe_auftragssatz.main()
         else:
-            print(f"Unbekanntes CLI-Skript: {target_script}", file=sys.stderr)
+            print(tr("Unbekanntes CLI-Skript: {target_script}").format(target_script=target_script), file=sys.stderr)
             sys.exit(1)
     else:
         app = EsolValidatorGUI()

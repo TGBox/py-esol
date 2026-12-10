@@ -35,14 +35,15 @@ import re
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+from i18n import tr
 
 # Marker, der in der GUI erscheint, wenn zu einem Code kein Klartext hinterlegt ist.
-KEIN_KLARTEXT = "kein Klartext hinterlegt"
+KEIN_KLARTEXT = tr("kein Klartext hinterlegt")
 
 # Marker für ein Institutionskennzeichen, das in keinem Verzeichnis steht.
 # Das ist der Normalfall bei Leistungserbringer-IKs: die Verzeichnisse führen
 # Kostenträger, nicht Praxen.
-KEIN_IK_EINTRAG = "kein Eintrag im IK-Verzeichnis"
+KEIN_IK_EINTRAG = tr("kein Eintrag im IK-Verzeichnis")
 
 _CODELIST_FILENAME = "codelisten.json"
 _HMP_FILENAME = "heilmittelpreise.json"
@@ -65,19 +66,19 @@ _ENV_ZEITINTERVALL = "PY_ESOL_ZEITINTERVALL"
 # Ein schlichtes Abschneiden von "Maßnahmen der " liefert beim zweiten Kapitel
 # den Genitiv ("Podologischen Therapie"), deshalb die ausgeschriebene Zuordnung.
 _BEREICH_KURZ = {
-    "Maßnahmen der Physiotherapie": "Physiotherapie",
-    "Maßnahmen der Podologischen Therapie": "Podologie",
+    "Maßnahmen der Physiotherapie": tr("Physiotherapie"),
+    "Maßnahmen der Podologischen Therapie": tr("Podologie"),
     "Maßnahmen der Stimm-, Sprech-, Sprach- und Schlucktherapie":
-        "Stimm-/Sprech-/Sprach-/Schlucktherapie",
-    "Maßnahmen der Ergotherapie": "Ergotherapie",
-    "Maßnahmen der Ernährungstherapie": "Ernährungstherapie",
+        tr("Stimm-/Sprech-/Sprach-/Schlucktherapie"),
+    "Maßnahmen der Ergotherapie": tr("Ergotherapie"),
+    "Maßnahmen der Ernährungstherapie": tr("Ernährungstherapie"),
 }
 
 # Art des Kostenträgers -> Beschriftung in der Anzeige
 _ART_TEXT = {
-    "gkv": "Krankenkasse / Kostenträger",
-    "uv": "Unfallversicherungsträger",
-    "heilfuersorge": "Heilfürsorge",
+    "gkv": tr("Krankenkasse / Kostenträger"),
+    "uv": tr("Unfallversicherungsträger"),
+    "heilfuersorge": tr("Heilfürsorge"),
 }
 
 # ICD-10-Code mit optionalem Zusatzkennzeichen der Diagnosesicherheit.
@@ -139,7 +140,7 @@ class _Quelle:
                 with pfad.open("r", encoding="utf-8") as fh:
                     daten = json.load(fh)
                 if not isinstance(daten, dict):
-                    raise ValueError("Wurzelelement ist kein JSON-Objekt")
+                    raise ValueError(tr("Wurzelelement ist kein JSON-Objekt"))
                 self._daten = daten
                 self._pfad = pfad
                 return self._daten
@@ -282,11 +283,10 @@ def hmp_beschreibung() -> str:
     """Einzeiler über den geladenen HMP-Stand, für die Statuszeile der GUI."""
     info = hmp_info()
     if not info:
-        return "Keine Heilmittelpreis-Bezeichnungen geladen"
-    staende = ", ".join(info.get("gueltigkeitsstaende", {})) or "ohne Datum"
+        return tr("Keine Heilmittelpreis-Bezeichnungen geladen")
+    staende = ", ".join(info.get("gueltigkeitsstaende", {})) or tr("ohne Datum")
     return (
-        f"{info.get('anzahl_positionen', 0)} Positionsbezeichnungen "
-        f"aus {info.get('datei', 'HMP-Stammdatei')} (Stand {staende})"
+        tr("{anzahl_positionen} Positionsbezeichnungen aus {datei} (Stand {staende})").format(anzahl_positionen=info.get('anzahl_positionen', 0), datei=info.get('datei', 'HMP-Stammdatei'), staende=staende)
     )
 
 
@@ -305,22 +305,19 @@ def quellen_beschreibung() -> List[str]:
 
     katalog = _quelle_info(_katalog)
     if _katalog.pfad and katalog:
-        zeilen.append(f"{katalog.get('anzahl_positionen', 0)} Positionen aus dem "
-                      f"Heilmittelkatalog / BG / HP")
+        zeilen.append(tr("{anzahl_positionen} Positionen aus dem Heilmittelkatalog / BG / HP").format(anzahl_positionen=katalog.get('anzahl_positionen', 0)))
 
     ktr = _quelle_info(_kostentraeger)
     if _kostentraeger.pfad and ktr:
-        zeilen.append(f"{ktr.get('anzahl_ik', 0)} Institutionskennzeichen")
+        zeilen.append(tr("{anzahl_ik} Institutionskennzeichen").format(anzahl_ik=ktr.get('anzahl_ik', 0)))
 
     dg = _quelle_info(_diagnosegruppen)
     if _diagnosegruppen.pfad and dg:
-        zeilen.append(f"{dg.get('anzahl_diagnosegruppen', 0)} Diagnosegruppen "
-                      f"({dg.get('datei', 'KBV-Stammdatei')})")
+        zeilen.append(tr("{anzahl_diagnosegruppen} Diagnosegruppen ({datei})").format(anzahl_diagnosegruppen=dg.get('anzahl_diagnosegruppen', 0), datei=dg.get('datei', 'KBV-Stammdatei')))
 
     vb = _quelle_info(_verordnungsbedarf)
     if _verordnungsbedarf.pfad and vb:
-        zeilen.append(f"{vb.get('anzahl_icd', 0)} ICD-Codes mit Verordnungsbedarf "
-                      f"(gültig {vb.get('gueltig', '?')})")
+        zeilen.append(tr("{anzahl_icd} ICD-Codes mit Verordnungsbedarf (gültig {gueltig})").format(anzahl_icd=vb.get('anzahl_icd', 0), gueltig=vb.get('gueltig', '?')))
 
     return zeilen
 
@@ -381,13 +378,16 @@ def lookup(liste: str, code: Any, default: str = "") -> str:
 # Der letzte Bereich ist der interessante: das in den Echtdateien durchgehend
 # verwendete "501" fällt darunter. Vorher stand dazu nichts in der Anzeige,
 # weil eine Codetabelle Bereiche nicht abbilden kann.
-_SONDERTARIF_OHNE = "ohne Besonderheiten"
-_SONDERTARIF_FREI = ("nicht besetzt (Belegung durch die Verbände der "
-                     "Krankenkassen auf Bundesebene)")
-_SONDERTARIF_KVA = ("Leistung ohne preisliche Regelung, Abrechnung nach "
-                    "genehmigtem Kostenvoranschlag")
-_SONDERTARIF_VEREINBARUNG = ("Sondertarifvereinbarung zwischen Leistungserbringern "
-                             "und Kostenträgern")
+_SONDERTARIF_OHNE = tr("ohne Besonderheiten")
+_SONDERTARIF_FREI = (tr(
+    "nicht besetzt (Belegung durch die Verbände der Krankenkassen auf "
+    "Bundesebene)"
+))
+_SONDERTARIF_KVA = (tr(
+    "Leistung ohne preisliche Regelung, Abrechnung nach genehmigtem "
+    "Kostenvoranschlag"
+))
+_SONDERTARIF_VEREINBARUNG = (tr("Sondertarifvereinbarung zwischen Leistungserbringern und Kostenträgern"))
 
 
 def sondertarif_bereich(code: Any) -> str:
@@ -768,7 +768,7 @@ def ik_zeilen(ik: Any) -> List[str]:
 
     zeilen = [describe_ik(ik)]
     if eintrag.get("art_text"):
-        zeilen.append(f"Art: {eintrag['art_text']}")
+        zeilen.append(tr("Art: {art_text}").format(art_text=eintrag['art_text']))
 
     anschrift = " ".join(p for p in [
         str(eintrag.get("strasse", "")).strip(),
@@ -780,17 +780,17 @@ def ik_zeilen(ik: Any) -> List[str]:
         zeilen.append(str(eintrag["email"]))
 
     if eintrag.get("nachfolge_ik"):
-        zeilen.append(f"Nachfolge-IK: {describe_ik(eintrag['nachfolge_ik'])}")
-    gueltig = " bis ".join(p for p in [
+        zeilen.append(tr("Nachfolge-IK: {v2}").format(v2=describe_ik(eintrag['nachfolge_ik'])))
+    gueltig = tr(" bis ").join(p for p in [
         str(eintrag.get("gueltig_ab", "")).strip(),
         str(eintrag.get("gueltig_bis", "")).strip(),
     ] if p)
     if gueltig:
-        zeilen.append(f"Gültig ab {gueltig}")
+        zeilen.append(tr("Gültig ab {gueltig}").format(gueltig=gueltig))
 
-    for name, beschriftung in (("dfu", "Datenannahmestelle (DFÜ)"),
-                               ("papier", "Papierannahmestelle"),
-                               ("zahlung", "Zahlung an")):
+    for name, beschriftung in (("dfu", tr("Datenannahmestelle (DFÜ)")),
+                               ("papier", tr("Papierannahmestelle")),
+                               ("zahlung", tr("Zahlung an"))):
         stelle = (eintrag.get("annahmestelle") or {}).get(name)
         if not isinstance(stelle, dict) or not stelle.get("ik"):
             continue
@@ -951,13 +951,15 @@ def _bedarf_text(ergebnis: Dict[str, Any]) -> str:
     text = " / ".join(anlagentexte)
 
     if ergebnis["treffer"] and not ergebnis["genau"]:
-        text += f" — Eintrag zur Oberform {ergebnis['quelle_code']}"
+        text += tr(" — Eintrag zur Oberform {quelle_code}").format(quelle_code=ergebnis['quelle_code'])
     elif ergebnis["unterformen"]:
         anzahl = len(ergebnis["unterformen"])
         beispiele = ", ".join(sorted(ergebnis["unterformen"])[:4])
-        text += (f" — nicht für {ergebnis['icd']} selbst, aber für "
-                 f"{anzahl} Unterform{'en' if anzahl != 1 else ''} ({beispiele}"
-                 f"{', ...' if anzahl > 4 else ''})")
+        vorlage = (tr(" — nicht für {icd} selbst, aber für {anzahl} Unterformen ({beispiele})")
+                   if anzahl != 1 else
+                   tr(" — nicht für {icd} selbst, aber für {anzahl} Unterform ({beispiele})"))
+        text += vorlage.format(icd=ergebnis['icd'], anzahl=anzahl,
+                               beispiele=beispiele + (", ..." if anzahl > 4 else ""))
     return text
 
 
@@ -981,24 +983,23 @@ def verordnungsbedarf_zeilen(code: Any) -> List[str]:
             if bereich and gruppen:
                 zeilen.append(f"{bereich}: {gruppen}")
             elif gruppen:
-                zeilen.append(f"Diagnosegruppen: {gruppen}")
+                zeilen.append(tr("Diagnosegruppen: {gruppen}").format(gruppen=gruppen))
         if eintrag.get("alter_ab") or eintrag.get("alter_bis"):
             grenzen = " ".join(p for p in [
-                f"ab {eintrag['alter_ab']}" if eintrag.get("alter_ab") else "",
-                f"bis {eintrag['alter_bis']}" if eintrag.get("alter_bis") else "",
+                tr("ab {alter_ab}").format(alter_ab=eintrag['alter_ab']) if eintrag.get("alter_ab") else "",
+                tr("bis {alter_bis}").format(alter_bis=eintrag['alter_bis']) if eintrag.get("alter_bis") else "",
             ] if p)
-            zeilen.append(f"Altersgrenze: {grenzen}")
+            zeilen.append(tr("Altersgrenze: {grenzen}").format(grenzen=grenzen))
         if eintrag.get("zeitraum_akutereignis"):
-            zeilen.append(f"Zeitraum nach Akutereignis: {eintrag['zeitraum_akutereignis']}")
+            zeilen.append(tr("Zeitraum nach Akutereignis: {zeitraum_akutereignis}").format(zeitraum_akutereignis=eintrag['zeitraum_akutereignis']))
         if eintrag.get("sekundaercode"):
-            zeilen.append("Sekundärcode: " + ", ".join(eintrag["sekundaercode"]))
+            zeilen.append(tr("Sekundärcode: {liste}").format(liste=", ".join(eintrag["sekundaercode"])))
         if eintrag.get("geltungsbereich_kv"):
-            zeilen.append("Nur in KV-Bereich "
-                          + ", ".join(eintrag["geltungsbereich_kv"]))
+            zeilen.append(tr("Nur in KV-Bereich {liste}").format(liste=", ".join(eintrag["geltungsbereich_kv"])))
 
     stand = _quelle_info(_verordnungsbedarf).get("gueltig", "")
     if stand:
-        zeilen.append(f"Stand der Stammdatei: {stand}")
+        zeilen.append(tr("Stand der Stammdatei: {stand}").format(stand=stand))
     return zeilen
 
 

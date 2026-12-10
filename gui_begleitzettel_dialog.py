@@ -21,6 +21,7 @@ if str(project_root) not in sys.path:
 from parser.segment_tokenizer import SegmentTokenizer
 from tools.generate_begleitzettel import generate_begleitzettel_pdf
 from tools.generate_correction import parse_segment_fields, read_esol_file_text, format_date_german
+from i18n import tr
 
 CONFIG_KEY = "begleitzettel"
 
@@ -154,7 +155,7 @@ def extract_begleitzettel_defaults(file_path: Path) -> Dict[str, str]:
             defaults["anzahl_urbelege"] = str(len(beleg_numbers))
 
     except Exception as e:
-        print(f"Warning: Could not extract ESOL defaults: {e}")
+        print(tr("Warning: Could not extract ESOL defaults: {e}").format(e=e))
 
     return defaults
 
@@ -168,7 +169,7 @@ class BegleitzettelDialog(tk.Toplevel):
         super().__init__(parent)
 
         self.esol_file_path = Path(esol_file_path) if esol_file_path else None
-        self.title("Begleitzettel PDF erstellen")
+        self.title(tr("Begleitzettel PDF erstellen"))
         self.geometry("750x700")
         self.minsize(700, 620)
 
@@ -187,79 +188,79 @@ class BegleitzettelDialog(tk.Toplevel):
         main_frame.pack(fill="both", expand=True)
 
         # --- Section 1: Absender (Praxis-Informationen) ---
-        sec_absender = ttk.LabelFrame(main_frame, text=" 1. Absender (Praxis-Informationen) ", padding=8)
+        sec_absender = ttk.LabelFrame(main_frame, text=tr(" 1. Absender (Praxis-Informationen) "), padding=8)
         sec_absender.pack(fill="x", padx=5, pady=4)
 
         sec_absender.columnconfigure(1, weight=1)
         sec_absender.columnconfigure(3, weight=1)
 
-        ttk.Label(sec_absender, text="Name / Praxis:").grid(row=0, column=0, sticky="w", pady=2)
+        ttk.Label(sec_absender, text=tr("Name / Praxis:")).grid(row=0, column=0, sticky="w", pady=2)
         self.ent_abs_name = ttk.Entry(sec_absender)
         self.ent_abs_name.grid(row=0, column=1, sticky="ew", padx=4, pady=2)
 
-        ttk.Label(sec_absender, text="Straße & Hausnr.:").grid(row=0, column=2, sticky="w", pady=2)
+        ttk.Label(sec_absender, text=tr("Straße & Hausnr.:")).grid(row=0, column=2, sticky="w", pady=2)
         self.ent_abs_strasse = ttk.Entry(sec_absender)
         self.ent_abs_strasse.grid(row=0, column=3, sticky="ew", padx=4, pady=2)
 
-        ttk.Label(sec_absender, text="PLZ & Ort:").grid(row=1, column=0, sticky="w", pady=2)
+        ttk.Label(sec_absender, text=tr("PLZ & Ort:")).grid(row=1, column=0, sticky="w", pady=2)
         self.ent_abs_plz_ort = ttk.Entry(sec_absender)
         self.ent_abs_plz_ort.grid(row=1, column=1, sticky="ew", padx=4, pady=2)
 
-        ttk.Label(sec_absender, text="Telefon:").grid(row=1, column=2, sticky="w", pady=2)
+        ttk.Label(sec_absender, text=tr("Telefon:")).grid(row=1, column=2, sticky="w", pady=2)
         self.ent_abs_telefon = ttk.Entry(sec_absender)
         self.ent_abs_telefon.grid(row=1, column=3, sticky="ew", padx=4, pady=2)
 
-        ttk.Label(sec_absender, text="E-Mail:").grid(row=2, column=0, sticky="w", pady=2)
+        ttk.Label(sec_absender, text=tr("E-Mail:")).grid(row=2, column=0, sticky="w", pady=2)
         self.ent_abs_email = ttk.Entry(sec_absender)
         self.ent_abs_email.grid(row=2, column=1, columnspan=3, sticky="ew", padx=4, pady=2)
 
         # --- Section 2: Fenster-Absenderzeile (Kurzadresse) ---
-        sec_fenster = ttk.LabelFrame(main_frame, text=" 2. Absenderzeile (im Brieffenster oben) ", padding=8)
+        sec_fenster = ttk.LabelFrame(main_frame, text=tr(" 2. Absenderzeile (im Brieffenster oben) "), padding=8)
         sec_fenster.pack(fill="x", padx=5, pady=4)
         sec_fenster.columnconfigure(1, weight=1)
 
-        ttk.Label(sec_fenster, text="Kurzadresse:").grid(row=0, column=0, sticky="w", pady=2)
+        ttk.Label(sec_fenster, text=tr("Kurzadresse:")).grid(row=0, column=0, sticky="w", pady=2)
         self.ent_fensterzeile = ttk.Entry(sec_fenster)
         self.ent_fensterzeile.grid(row=0, column=1, sticky="ew", padx=4, pady=2)
 
         # Sync button to generate window line from absender details
-        btn_sync = ttk.Button(sec_fenster, text="Aus Absender erzeugen", command=self._generate_fensterzeile)
+        btn_sync = ttk.Button(sec_fenster, text=tr("Aus Absender erzeugen"), command=self._generate_fensterzeile)
         btn_sync.grid(row=0, column=2, padx=4, pady=2)
 
         # --- Section 3: Empfänger (DLZ / Annahmestelle) ---
-        sec_empf = ttk.LabelFrame(main_frame, text=" 3. Empfänger (Anschriftfeld) ", padding=8)
+        sec_empf = ttk.LabelFrame(main_frame, text=tr(" 3. Empfänger (Anschriftfeld) "), padding=8)
         sec_empf.pack(fill="x", padx=5, pady=4)
         sec_empf.columnconfigure(1, weight=1)
 
-        ttk.Label(sec_empf, text="Name / Zeile 1:").grid(row=0, column=0, sticky="w", pady=2)
+        ttk.Label(sec_empf, text=tr("Name / Zeile 1:")).grid(row=0, column=0, sticky="w", pady=2)
         self.ent_empf_1 = ttk.Entry(sec_empf)
         self.ent_empf_1.grid(row=0, column=1, sticky="ew", padx=4, pady=2)
 
-        ttk.Label(sec_empf, text="Straße / Zeile 2:").grid(row=1, column=0, sticky="w", pady=2)
+        ttk.Label(sec_empf, text=tr("Straße / Zeile 2:")).grid(row=1, column=0, sticky="w", pady=2)
         self.ent_empf_2 = ttk.Entry(sec_empf)
         self.ent_empf_2.grid(row=1, column=1, sticky="ew", padx=4, pady=2)
 
-        ttk.Label(sec_empf, text="PLZ Ort / Zeile 3:").grid(row=2, column=0, sticky="w", pady=2)
+        ttk.Label(sec_empf, text=tr("PLZ Ort / Zeile 3:")).grid(row=2, column=0, sticky="w", pady=2)
         self.ent_empf_3 = ttk.Entry(sec_empf)
         self.ent_empf_3.grid(row=2, column=1, sticky="ew", padx=4, pady=2)
 
         # --- Section 4: Abrechnungsdaten ---
-        sec_daten = ttk.LabelFrame(main_frame, text=" 4. Abrechnungs- & Belegdaten ", padding=8)
+        sec_daten = ttk.LabelFrame(main_frame, text=tr(" 4. Abrechnungs- & Belegdaten "), padding=8)
         sec_daten.pack(fill="x", padx=5, pady=4)
 
         sec_daten.columnconfigure(1, weight=1)
         sec_daten.columnconfigure(3, weight=1)
 
         fields_meta = [
-            ("IK Kostenträger:", "ik_kostentraeger", 0, 0),
-            ("Name der Krankenkasse:", "name_krankenkasse", 0, 2),
-            ("IK Rechnungssteller:", "ik_rechnungssteller", 1, 0),
-            ("Name d. Rechnungsstellers:", "name_rechnungssteller", 1, 2),
-            ("Rechnungsnummer:", "rechnungsnummer", 2, 0),
-            ("Rechnungsdatum:", "rechnungsdatum", 2, 2),
-            ("erste Belegnummer:", "erste_belegnummer", 3, 0),
-            ("letzte Belegnummer:", "letzte_belegnummer", 3, 2),
-            ("Anzahl Urbelege:", "anzahl_urbelege", 4, 0),
+            (tr("IK Kostenträger:"), "ik_kostentraeger", 0, 0),
+            (tr("Name der Krankenkasse:"), "name_krankenkasse", 0, 2),
+            (tr("IK Rechnungssteller:"), "ik_rechnungssteller", 1, 0),
+            (tr("Name d. Rechnungsstellers:"), "name_rechnungssteller", 1, 2),
+            (tr("Rechnungsnummer:"), "rechnungsnummer", 2, 0),
+            (tr("Rechnungsdatum:"), "rechnungsdatum", 2, 2),
+            (tr("erste Belegnummer:"), "erste_belegnummer", 3, 0),
+            (tr("letzte Belegnummer:"), "letzte_belegnummer", 3, 2),
+            (tr("Anzahl Urbelege:"), "anzahl_urbelege", 4, 0),
         ]
 
         self.entries_daten = {}
@@ -273,10 +274,10 @@ class BegleitzettelDialog(tk.Toplevel):
         btn_bar = ttk.Frame(main_frame, padding=(0, 10))
         btn_bar.pack(fill="x", side="bottom")
 
-        btn_cancel = ttk.Button(btn_bar, text="Abbrechen", command=self.destroy)
+        btn_cancel = ttk.Button(btn_bar, text=tr("Abbrechen"), command=self.destroy)
         btn_cancel.pack(side="right", padx=4)
 
-        btn_generate = ttk.Button(btn_bar, text="📄 PDF erstellen & speichern", command=self._on_generate_pdf)
+        btn_generate = ttk.Button(btn_bar, text=tr("📄 PDF erstellen & speichern"), command=self._on_generate_pdf)
         btn_generate.pack(side="right", padx=4)
 
     def _load_defaults(self):
@@ -373,10 +374,10 @@ class BegleitzettelDialog(tk.Toplevel):
         # Show Save As file dialog
         output_file = filedialog.asksaveasfilename(
             parent=self,
-            title="Begleitzettel PDF speichern unter",
+            title=tr("Begleitzettel PDF speichern unter"),
             initialfile=default_filename,
             defaultextension=".pdf",
-            filetypes=[("PDF Datei", "*.pdf"), ("Alle Dateien", "*.*")],
+            filetypes=[(tr("PDF Datei"), "*.pdf"), (tr("Alle Dateien"), "*.*")],
         )
 
         if not output_file:
@@ -386,8 +387,8 @@ class BegleitzettelDialog(tk.Toplevel):
             generated_path = generate_begleitzettel_pdf(data, output_file)
             save_gemerkte_werte(data)
             messagebox.showinfo(
-                "PDF erfolgreich erstellt",
-                f"Der Begleitzettel wurde erfolgreich gespeichert unter:\n{generated_path}",
+                tr("PDF erfolgreich erstellt"),
+                tr("Der Begleitzettel wurde erfolgreich gespeichert unter:\n{generated_path}").format(generated_path=generated_path),
                 parent=self,
             )
 
@@ -401,4 +402,4 @@ class BegleitzettelDialog(tk.Toplevel):
             self.destroy()
 
         except Exception as e:
-            messagebox.showerror("Fehler bei PDF-Erstellung", f"Konnte PDF nicht erstellen:\n{e}", parent=self)
+            messagebox.showerror(tr("Fehler bei PDF-Erstellung"), tr("Konnte PDF nicht erstellen:\n{e}").format(e=e), parent=self)

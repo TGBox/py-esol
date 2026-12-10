@@ -5,6 +5,7 @@ from rules.level3.content_helper import ContentHelper
 from rules.rule_interface import RuleInterface
 from validation_context import ValidationContext
 from validation_error import ValidationError
+from i18n import tr
 
 
 class UriContentRule(RuleInterface):
@@ -42,7 +43,7 @@ class UriContentRule(RuleInterface):
                         ValidationError.error(
                             3,
                             "1.3.6.1",
-                            f"URI (INV-Block {block_idx}): URI-Segment darf bei VK 01 (Erstrechnung) nicht vorhanden sein.",
+                            tr("URI (INV-Block {block_idx}): URI-Segment darf bei VK 01 (Erstrechnung) nicht vorhanden sein.").format(block_idx=block_idx),
                             "URI",
                             uri_seg_index
                             if uri_seg_index is not None
@@ -56,7 +57,7 @@ class UriContentRule(RuleInterface):
                         ValidationError.error(
                             3,
                             "1.3.6.1",
-                            f"INV-Block {block_idx}: URI-Segment fehlt. Bei VK {vk} muss ein URI-Segment vorhanden sein.",
+                            tr("INV-Block {block_idx}: URI-Segment fehlt. Bei VK {vk} muss ein URI-Segment vorhanden sein.").format(block_idx=block_idx, vk=vk),
                             "INV",
                             inv_seg_index,
                         )
@@ -83,7 +84,7 @@ class UriContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.6.2",
-                    f'URI (Block {block_idx}): IK "{ik}" ist kein gültiges 9-stelliges IK.',
+                    tr("URI (Block {block_idx}): IK \"{ik}\" ist kein gültiges 9-stelliges IK.").format(block_idx=block_idx, ik=ik),
                     "URI",
                     seg_index,
                 )
@@ -99,7 +100,7 @@ class UriContentRule(RuleInterface):
                     ValidationError.error(
                         3,
                         "1.3.6.3",
-                        f'URI (Block {block_idx}): Sammel-Rechnungsnummer "{sammel_nr}" überschreitet 14 Zeichen.',
+                        tr("URI (Block {block_idx}): Sammel-Rechnungsnummer \"{sammel_nr}\" überschreitet 14 Zeichen.").format(block_idx=block_idx, sammel_nr=sammel_nr),
                         "URI",
                         seg_index,
                     )
@@ -109,7 +110,7 @@ class UriContentRule(RuleInterface):
                     ValidationError.error(
                         3,
                         "1.3.6.3",
-                        f'URI (Block {block_idx}): Sammel-Rechnungsnummer "{sammel_nr}" hat ungültiges Format.',
+                        tr("URI (Block {block_idx}): Sammel-Rechnungsnummer \"{sammel_nr}\" hat ungültiges Format.").format(block_idx=block_idx, sammel_nr=sammel_nr),
                         "URI",
                         seg_index,
                     )
@@ -120,7 +121,7 @@ class UriContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.6.3",
-                    f'URI (Block {block_idx}): Einzel-Rechnungsnummer "{einzel_nr}" überschreitet 6 Zeichen.',
+                    tr("URI (Block {block_idx}): Einzel-Rechnungsnummer \"{einzel_nr}\" überschreitet 6 Zeichen.").format(block_idx=block_idx, einzel_nr=einzel_nr),
                     "URI",
                     seg_index,
                 )
@@ -133,7 +134,7 @@ class UriContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.6.4",
-                    f'URI (Block {block_idx}): Rechnungsdatum "{datum}" ist kein gültiges Datum (JJJJMMTT).',
+                    tr("URI (Block {block_idx}): Rechnungsdatum \"{datum}\" ist kein gültiges Datum (JJJJMMTT).").format(block_idx=block_idx, datum=datum),
                     "URI",
                     seg_index,
                 )
@@ -146,7 +147,7 @@ class UriContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.6.5",
-                    f'URI (Block {block_idx}): Belegnummer "{beleg_nr}" überschreitet 10 Zeichen.',
+                    tr("URI (Block {block_idx}): Belegnummer \"{beleg_nr}\" überschreitet 10 Zeichen.").format(block_idx=block_idx, beleg_nr=beleg_nr),
                     "URI",
                     seg_index,
                 )

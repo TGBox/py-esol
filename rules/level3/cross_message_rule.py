@@ -5,6 +5,7 @@ from rules.level3.content_helper import ContentHelper
 from rules.rule_interface import RuleInterface
 from validation_context import ValidationContext
 from validation_error import ValidationError
+from i18n import tr
 
 
 class CrossMessageRule(RuleInterface):
@@ -64,7 +65,7 @@ class CrossMessageRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.15.1",
-                                f'SLLA.FKT: IK Kostenträger "{slla_ik_kt}" stimmt nicht mit SLGA.FKT "{slga_ik_kt}" überein.',
+                                tr("SLLA.FKT: IK Kostenträger \"{slla_ik_kt}\" stimmt nicht mit SLGA.FKT \"{slga_ik_kt}\" überein.").format(slla_ik_kt=slla_ik_kt, slga_ik_kt=slga_ik_kt),
                                 "FKT",
                                 fkt_index,
                             )
@@ -76,7 +77,7 @@ class CrossMessageRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.15.1",
-                                f'SLLA.FKT: IK Krankenkasse "{slla_ik_kk}" stimmt nicht mit SLGA.FKT "{slga_ik_kk}" überein.',
+                                tr("SLLA.FKT: IK Krankenkasse \"{slla_ik_kk}\" stimmt nicht mit SLGA.FKT \"{slga_ik_kk}\" überein.").format(slla_ik_kk=slla_ik_kk, slga_ik_kk=slga_ik_kk),
                                 "FKT",
                                 fkt_index,
                             )
@@ -99,7 +100,7 @@ class CrossMessageRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.15.2",
-                                "SLLA.REC stimmt nicht mit SLGA.REC überein.",
+                                tr("SLLA.REC stimmt nicht mit SLGA.REC überein."),
                                 "REC",
                                 rec_index,
                             )
@@ -115,8 +116,10 @@ class CrossMessageRule(RuleInterface):
                                 ValidationError.error(
                                     3,
                                     "1.3.15.4",
-                                    f'INV: Belegnummer "{beleg_nr}" ist nicht eindeutig innerhalb der Gesamtrechnung '
-                                    f"(erstmals an Position {all_belegnummern[beleg_nr]}).",
+                                    tr(
+                                        "INV: Belegnummer \"{beleg_nr}\" ist nicht eindeutig innerhalb der "
+                                        "Gesamtrechnung (erstmals an Position {v2})."
+                                    ).format(beleg_nr=beleg_nr, v2=all_belegnummern[beleg_nr]),
                                     "INV",
                                     inv_seg_index,
                                 )

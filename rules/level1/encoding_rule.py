@@ -2,6 +2,7 @@ from typing import List, Union
 from rules.rule_interface import RuleInterface
 from validation_context import ValidationContext
 from validation_error import ValidationError
+from i18n import tr
 
 
 class EncodingRule(RuleInterface):
@@ -30,7 +31,7 @@ class EncodingRule(RuleInterface):
                 context.create_validation_error(
                     1,
                     "1.1.1",
-                    "Datei enthält UTF-8 BOM. Die Datei muss ISO-8859-1 kodiert sein.",
+                    tr("Datei enthält UTF-8 BOM. Die Datei muss ISO-8859-1 kodiert sein."),
                 )
             )
             return errors
@@ -41,7 +42,7 @@ class EncodingRule(RuleInterface):
                 context.create_validation_error(
                     1,
                     "1.1.1",
-                    "Datei enthält UTF-16 LE BOM. Die Datei muss ISO-8859-1 kodiert sein.",
+                    tr("Datei enthält UTF-16 LE BOM. Die Datei muss ISO-8859-1 kodiert sein."),
                 )
             )
             return errors
@@ -52,7 +53,7 @@ class EncodingRule(RuleInterface):
                 context.create_validation_error(
                     1,
                     "1.1.1",
-                    "Datei enthält UTF-16 BE BOM. Die Datei muss ISO-8859-1 kodiert sein.",
+                    tr("Datei enthält UTF-16 BE BOM. Die Datei muss ISO-8859-1 kodiert sein."),
                 )
             )
             return errors
@@ -63,8 +64,10 @@ class EncodingRule(RuleInterface):
                 context.create_validation_error(
                     1,
                     "1.1.1",
-                    "Datei scheint UTF-8 kodiert zu sein (Multibyte-Sequenzen erkannt). "
-                    "Die Datei muss ISO-8859-1 kodiert sein.",
+                    tr(
+                        "Datei scheint UTF-8 kodiert zu sein (Multibyte-Sequenzen erkannt). Die "
+                        "Datei muss ISO-8859-1 kodiert sein."
+                    ),
                 )
             )
 

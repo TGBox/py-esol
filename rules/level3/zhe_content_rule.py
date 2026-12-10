@@ -6,6 +6,7 @@ from rules.level3.content_helper import ContentHelper
 from rules.rule_interface import RuleInterface
 from validation_context import ValidationContext
 from validation_error import ValidationError
+from i18n import tr
 
 
 class ZheContentRule(RuleInterface):
@@ -73,7 +74,7 @@ class ZheContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.9.1",
-                    f'ZHE (Block {block_idx}): BSNR "{bsnr}" muss numerisch sein (max 9 Stellen).',
+                    tr("ZHE (Block {block_idx}): BSNR \"{bsnr}\" muss numerisch sein (max 9 Stellen).").format(block_idx=block_idx, bsnr=bsnr),
                     "ZHE",
                     seg_index,
                 )
@@ -86,7 +87,7 @@ class ZheContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.9.2",
-                    f'ZHE (Block {block_idx}): LANR "{lanr}" muss numerisch sein (max 9 Stellen).',
+                    tr("ZHE (Block {block_idx}): LANR \"{lanr}\" muss numerisch sein (max 9 Stellen).").format(block_idx=block_idx, lanr=lanr),
                     "ZHE",
                     seg_index,
                 )
@@ -101,7 +102,7 @@ class ZheContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.9.3",
-                    f'ZHE (Block {block_idx}): Verordnungsdatum "{verordnungs_datum}" ist kein gültiges Datum.',
+                    tr("ZHE (Block {block_idx}): Verordnungsdatum \"{verordnungs_datum}\" ist kein gültiges Datum.").format(block_idx=block_idx, verordnungs_datum=verordnungs_datum),
                     "ZHE",
                     seg_index,
                 )
@@ -114,7 +115,7 @@ class ZheContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.9.4",
-                    f'ZHE (Block {block_idx}): Zuzahlungskennzeichen "{zuz_kz}" ist ungültig per Schlüssel 8.1.3.',
+                    tr("ZHE (Block {block_idx}): Zuzahlungskennzeichen \"{zuz_kz}\" ist ungültig per Schlüssel 8.1.3.").format(block_idx=block_idx, zuz_kz=zuz_kz),
                     "ZHE",
                     seg_index,
                 )
@@ -128,7 +129,7 @@ class ZheContentRule(RuleInterface):
                     ValidationError.error(
                         3,
                         "1.3.9.5",
-                        f'ZHE (Block {block_idx}): Diagnosegruppe "{diag_gruppe}" überschreitet 4 Zeichen.',
+                        tr("ZHE (Block {block_idx}): Diagnosegruppe \"{diag_gruppe}\" überschreitet 4 Zeichen.").format(block_idx=block_idx, diag_gruppe=diag_gruppe),
                         "ZHE",
                         seg_index,
                     )
@@ -138,7 +139,7 @@ class ZheContentRule(RuleInterface):
                     ValidationError.error(
                         3,
                         "1.3.9.5",
-                        f'ZHE (Block {block_idx}): Diagnosegruppe "{diag_gruppe}" darf nur Ziffern und Buchstaben enthalten (keine Umlaute, keine Leerzeichen).',
+                        tr("ZHE (Block {block_idx}): Diagnosegruppe \"{diag_gruppe}\" darf nur Ziffern und Buchstaben enthalten (keine Umlaute, keine Leerzeichen).").format(block_idx=block_idx, diag_gruppe=diag_gruppe),
                         "ZHE",
                         seg_index,
                     )
@@ -151,7 +152,7 @@ class ZheContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.9.6",
-                    f'ZHE (Block {block_idx}): Verordnungsart "{verordnungsart}" muss 2-stellig numerisch sein.',
+                    tr("ZHE (Block {block_idx}): Verordnungsart \"{verordnungsart}\" muss 2-stellig numerisch sein.").format(block_idx=block_idx, verordnungsart=verordnungsart),
                     "ZHE",
                     seg_index,
                 )
@@ -161,10 +162,10 @@ class ZheContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.9.6",
-                    f'ZHE (Block {block_idx}): Verordnungsart "{verordnungsart}" ist '
-                    f"kein Schlüsselwert nach Anlage 3 Abschnitt 8.1.12. Zulässig: "
-                    + ", ".join(self.VALID_VERORDNUNGSART)
-                    + ".",
+                    tr(
+                        "ZHE (Block {block_idx}): Verordnungsart \"{verordnungsart}\" ist kein "
+                        "Schlüsselwert nach Anlage 3 Abschnitt 8.1.12. Zulässig: {liste}."
+                    ).format(block_idx=block_idx, verordnungsart=verordnungsart, liste=", ".join(self.VALID_VERORDNUNGSART)),
                     "ZHE",
                     seg_index,
                 )
@@ -177,11 +178,11 @@ class ZheContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.9.12",
-                    f'ZHE (Block {block_idx}): Kennzeichen Verordnungsbesonderheiten '
-                    f'"{besonderheit}" ist kein Schlüsselwert nach Anlage 3 Abschnitt '
-                    f"8.1.11. Zulässig: "
-                    + ", ".join(self.VALID_VERORDNUNGSBESONDERHEIT)
-                    + ".",
+                    tr(
+                        "ZHE (Block {block_idx}): Kennzeichen Verordnungsbesonderheiten "
+                        "\"{besonderheit}\" ist kein Schlüsselwert nach Anlage 3 Abschnitt "
+                        "8.1.11. Zulässig: {liste}."
+                    ).format(block_idx=block_idx, besonderheit=besonderheit, liste=", ".join(self.VALID_VERORDNUNGSBESONDERHEIT)),
                     "ZHE",
                     seg_index,
                 )
@@ -194,10 +195,10 @@ class ZheContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.9.13",
-                    f'ZHE (Block {block_idx}): Unfallkennzeichen "{unfall}" ist kein '
-                    f"Schlüsselwert nach Anlage 3 Abschnitt 8.1.2. Zulässig: "
-                    + ", ".join(self.VALID_UNFALLKENNZEICHEN)
-                    + ".",
+                    tr(
+                        "ZHE (Block {block_idx}): Unfallkennzeichen \"{unfall}\" ist kein "
+                        "Schlüsselwert nach Anlage 3 Abschnitt 8.1.2. Zulässig: {liste}."
+                    ).format(block_idx=block_idx, unfall=unfall, liste=", ".join(self.VALID_UNFALLKENNZEICHEN)),
                     "ZHE",
                     seg_index,
                 )
@@ -210,9 +211,11 @@ class ZheContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.9.14",
-                    f'ZHE (Block {block_idx}): Kennzeichen BVG/Sonstiges/SER "{bvg}" '
-                    f"ist kein Schlüsselwert nach Anlage 3 Abschnitt 8.1.2.1. Zulässig "
-                    f"ist allein die 6.",
+                    tr(
+                        "ZHE (Block {block_idx}): Kennzeichen BVG/Sonstiges/SER \"{bvg}\" ist "
+                        "kein Schlüsselwert nach Anlage 3 Abschnitt 8.1.2.1. Zulässig ist allein "
+                        "die 6."
+                    ).format(block_idx=block_idx, bvg=bvg),
                     "ZHE",
                     seg_index,
                 )
@@ -227,9 +230,11 @@ class ZheContentRule(RuleInterface):
                 ValidationError.warning(
                     3,
                     "1.3.9.15",
-                    f'ZHE (Block {block_idx}): Das Feld Behandlungsbeginn ist mit '
-                    f'"{behandlungsbeginn}" gefüllt. Laut Anlage 1 wird es nicht mehr '
-                    f"gefüllt und als Leerfeld übermittelt.",
+                    tr(
+                        "ZHE (Block {block_idx}): Das Feld Behandlungsbeginn ist mit "
+                        "\"{behandlungsbeginn}\" gefüllt. Laut Anlage 1 wird es nicht mehr "
+                        "gefüllt und als Leerfeld übermittelt."
+                    ).format(block_idx=block_idx, behandlungsbeginn=behandlungsbeginn),
                     "ZHE",
                     seg_index,
                 )
@@ -243,7 +248,7 @@ class ZheContentRule(RuleInterface):
                     ValidationError.error(
                         3,
                         "1.3.9.7",
-                        f'ZHE (Block {block_idx}): Leitsymptomatik "{leitsym}" muss 4-stellig sein.',
+                        tr("ZHE (Block {block_idx}): Leitsymptomatik \"{leitsym}\" muss 4-stellig sein.").format(block_idx=block_idx, leitsym=leitsym),
                         "ZHE",
                         seg_index,
                     )
@@ -253,7 +258,7 @@ class ZheContentRule(RuleInterface):
                     ValidationError.error(
                         3,
                         "1.3.9.7",
-                        f'ZHE (Block {block_idx}): Leitsymptomatik "{leitsym}" muss aus 0 und 1 bestehen (oder 9999).',
+                        tr("ZHE (Block {block_idx}): Leitsymptomatik \"{leitsym}\" muss aus 0 und 1 bestehen (oder 9999).").format(block_idx=block_idx, leitsym=leitsym),
                         "ZHE",
                         seg_index,
                     )
@@ -273,7 +278,7 @@ class ZheContentRule(RuleInterface):
                         ValidationError.warning(
                             3,
                             "1.3.9.8",
-                            f'ZHE (Block {block_idx}): Individuelle Leitsymptomatik fehlt (Pflicht wenn Leitsymptomatik="{leitsym}").',
+                            tr("ZHE (Block {block_idx}): Individuelle Leitsymptomatik fehlt (Pflicht wenn Leitsymptomatik=\"{leitsym}\").").format(block_idx=block_idx, leitsym=leitsym),
                             "ZHE",
                             seg_index,
                         )
@@ -286,7 +291,7 @@ class ZheContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.9.9",
-                    f'ZHE (Block {block_idx}): Dringlicher Behandlungsbedarf "{dringend}" muss 0 oder 1 sein.',
+                    tr("ZHE (Block {block_idx}): Dringlicher Behandlungsbedarf \"{dringend}\" muss 0 oder 1 sein.").format(block_idx=block_idx, dringend=dringend),
                     "ZHE",
                     seg_index,
                 )
@@ -299,7 +304,7 @@ class ZheContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.9.10",
-                    f'ZHE (Block {block_idx}): Heilmittel-Bereich "{hm_bereich}" muss 1-5 sein.',
+                    tr("ZHE (Block {block_idx}): Heilmittel-Bereich \"{hm_bereich}\" muss 1-5 sein.").format(block_idx=block_idx, hm_bereich=hm_bereich),
                     "ZHE",
                     seg_index,
                 )
@@ -312,7 +317,7 @@ class ZheContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.9.11",
-                    f'ZHE (Block {block_idx}): Therapiefrequenz "{therapie_freq}" muss einstellig numerisch sein.',
+                    tr("ZHE (Block {block_idx}): Therapiefrequenz \"{therapie_freq}\" muss einstellig numerisch sein.").format(block_idx=block_idx, therapie_freq=therapie_freq),
                     "ZHE",
                     seg_index,
                 )

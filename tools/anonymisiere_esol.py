@@ -35,6 +35,13 @@ if str(_project_root) not in sys.path:
 import anonymisierung  # noqa: E402
 from esol_validator import EsolValidator  # noqa: E402
 from tools.generate_correction import read_esol_file_text  # noqa: E402
+try:
+    from i18n import add_lang_argument, tr
+except ImportError:  # Skript direkt aus tools/ gestartet
+    import sys as _sys
+    from pathlib import Path as _Path
+    _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+    from i18n import add_lang_argument, tr
 
 
 def anonymisiere_datei(
@@ -78,24 +85,24 @@ def main() -> None:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     parser = argparse.ArgumentParser(
-        description="Erzeugt eine anonymisierte Kopie einer ESOL-Datei zur Fehleranalyse.",
+        description=tr("Erzeugt eine anonymisierte Kopie einer ESOL-Datei zur Fehleranalyse."),
     )
-    parser.add_argument("input_file", help="Die ESOL-Datei")
-    parser.add_argument("--out-dir", help="Zielverzeichnis (Standard: neben der Quelldatei)")
+    add_lang_argument(parser)
+    parser.add_argument("input_file", help=tr("Die ESOL-Datei"))
+    parser.add_argument("--out-dir", help=tr("Zielverzeichnis (Standard: neben der Quelldatei)"))
     parser.add_argument(
         "--gruppen", nargs="+", choices=sorted(anonymisierung.FELDGRUPPEN),
-        help="Welche Feldgruppen ersetzt werden (Standard: "
-             + ", ".join(sorted(anonymisierung.standard_gruppen())) + ")",
+        help=tr("Welche Feldgruppen ersetzt werden (Standard: {liste})").format(liste=", ".join(sorted(anonymisierung.standard_gruppen()))),
     )
     parser.add_argument("--alle", action="store_true",
-                        help="Alle Feldgruppen ersetzen")
+                        help=tr("Alle Feldgruppen ersetzen"))
     parser.add_argument("--ohne-begleitdatei", action="store_true",
-                        help="Keine .anonym.txt neben der Kopie schreiben")
+                        help=tr("Keine .anonym.txt neben der Kopie schreiben"))
     args = parser.parse_args()
 
     quelle = Path(args.input_file)
     if not quelle.is_file():
-        print(f"Fehler: Datei nicht gefunden: {quelle}", file=sys.stderr)
+        print(tr("Fehler: Datei nicht gefunden: {quelle}").format(quelle=quelle), file=sys.stderr)
         sys.exit(2)
 
     if args.alle:
@@ -114,12 +121,11 @@ def main() -> None:
     )
     nachher = _pruefe(ziel.read_text(encoding="iso-8859-1"))
 
-    print(f"Anonymisierte Kopie: {ziel}")
+    print(tr("Anonymisierte Kopie: {ziel}").format(ziel=ziel))
     for zeile in anon.bericht():
         print(f"  {zeile}")
 
-    print(f"\nPrüfung: Original {vorher.error_count()} Fehler, "
-          f"Kopie {nachher.error_count()} Fehler")
+    print(tr("\nPrüfung: Original {v2} Fehler, Kopie {v3} Fehler").format(v2=vorher.error_count(), v3=nachher.error_count()))
     neue = {str(e) for e in nachher.get_errors()} - {str(e) for e in vorher.get_errors()}
     if neue:
         # Zwei Ursachen sind möglich und von hier aus nicht zu unterscheiden:
@@ -130,26 +136,26 @@ def main() -> None:
         #      (häufig eine verstümmelte Umlaut-Kodierung), verschwindet der
         #      Syntaxfehler mit dem Namen — und die Inhaltsprüfung meldet, was
         #      dahinter lag. Belegt an testdata/in/ESOL0167.
-        print("\nHinweis: die Kopie zeigt Fehler, die das Original nicht zeigte:",
+        print(tr("\nHinweis: die Kopie zeigt Fehler, die das Original nicht zeigte:"),
               file=sys.stderr)
         for e in sorted(neue):
             print(f"  {e}", file=sys.stderr)
         stufe12 = [e for e in vorher.get_errors() if str(e).startswith(("ERROR [1.1", "ERROR [1.2"))]
         if stufe12:
-            print("\nDas Original hatte Fehler auf Stufe 1/2 — die Prüfung brach dort ab.",
+            print(tr("\nDas Original hatte Fehler auf Stufe 1/2 — die Prüfung brach dort ab."),
                   file=sys.stderr)
-            print("Die Meldungen oben waren daher vermutlich schon vorher vorhanden,",
+            print(tr("Die Meldungen oben waren daher vermutlich schon vorher vorhanden,"),
                   file=sys.stderr)
-            print("nur von der abgebrochenen Prüfung verdeckt.", file=sys.stderr)
+            print(tr("nur von der abgebrochenen Prüfung verdeckt."), file=sys.stderr)
         else:
-            print("\nDas Original war auf Stufe 1/2 fehlerfrei — hier ist eher ein",
+            print(tr("\nDas Original war auf Stufe 1/2 fehlerfrei — hier ist eher ein"),
                   file=sys.stderr)
-            print("Ersatzwert schuld. Die Kopie vor der Weitergabe prüfen.", file=sys.stderr)
+            print(tr("Ersatzwert schuld. Die Kopie vor der Weitergabe prüfen."), file=sys.stderr)
         sys.exit(1)
 
     if not args.ohne_begleitdatei:
-        print(f"Begleitdatei:        {ziel.with_suffix(ziel.suffix + '.anonym.txt')}")
-    print("\nDiese Kopie ist zur Fehleranalyse gedacht und darf NICHT abgerechnet werden.")
+        print(tr("Begleitdatei:        {v2}").format(v2=ziel.with_suffix(ziel.suffix + '.anonym.txt')))
+    print(tr("\nDiese Kopie ist zur Fehleranalyse gedacht und darf NICHT abgerechnet werden."))
 
 
 if __name__ == "__main__":

@@ -3,6 +3,7 @@ from typing import Any, Dict, List
 from rules.level3.content_helper import ContentHelper
 from rules.rule_interface import RuleInterface
 from validation_error import ValidationError
+from i18n import tr
 
 
 class SkzContentRule(RuleInterface):
@@ -81,8 +82,10 @@ class SkzContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.14.1",
-                    f"SKZ (Block {block_idx}): Genehmigungskennzeichen "
-                    f'"{kennzeichen}" überschreitet 20 Zeichen.',
+                    tr(
+                        "SKZ (Block {block_idx}): Genehmigungskennzeichen \"{kennzeichen}\" "
+                        "überschreitet 20 Zeichen."
+                    ).format(block_idx=block_idx, kennzeichen=kennzeichen),
                     "SKZ",
                     seg_index,
                 )
@@ -94,8 +97,10 @@ class SkzContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.14.2",
-                    f'SKZ (Block {block_idx}): Datum der Genehmigung "{datum}" ist '
-                    f"kein gültiges Datum (JJJJMMTT erwartet).",
+                    tr(
+                        "SKZ (Block {block_idx}): Datum der Genehmigung \"{datum}\" ist kein "
+                        "gültiges Datum (JJJJMMTT erwartet)."
+                    ).format(block_idx=block_idx, datum=datum),
                     "SKZ",
                     seg_index,
                 )
@@ -105,8 +110,10 @@ class SkzContentRule(RuleInterface):
                 ValidationError.warning(
                     3,
                     "1.3.14.2",
-                    f'SKZ (Block {block_idx}): Datum der Genehmigung "{datum}" liegt '
-                    f"in der Zukunft.",
+                    tr(
+                        "SKZ (Block {block_idx}): Datum der Genehmigung \"{datum}\" liegt in der "
+                        "Zukunft."
+                    ).format(block_idx=block_idx, datum=datum),
                     "SKZ",
                     seg_index,
                 )
@@ -121,8 +128,10 @@ class SkzContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.14.3",
-                    f'SKZ (Block {block_idx}): Art der Genehmigung "{art}" ist kein '
-                    f"Schlüsselwert nach Anlage 3 Abschnitt 8.1.17.",
+                    tr(
+                        "SKZ (Block {block_idx}): Art der Genehmigung \"{art}\" ist kein "
+                        "Schlüsselwert nach Anlage 3 Abschnitt 8.1.17."
+                    ).format(block_idx=block_idx, art=art),
                     "SKZ",
                     seg_index,
                 )
@@ -134,8 +143,10 @@ class SkzContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.14.3",
-                    f'SKZ (Block {block_idx}): Art der Genehmigung "{art}" führt die '
-                    f"Anlage 3 (Abschnitt 8.1.17) als nicht belegt.",
+                    tr(
+                        "SKZ (Block {block_idx}): Art der Genehmigung \"{art}\" führt die Anlage "
+                        "3 (Abschnitt 8.1.17) als nicht belegt."
+                    ).format(block_idx=block_idx, art=art),
                     "SKZ",
                     seg_index,
                 )
@@ -149,9 +160,11 @@ class SkzContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.14.4",
-                    f'SKZ (Block {block_idx}): Art der Genehmigung "{art}" gehört zum '
-                    f"Leistungsbereich '{art[0]}', die Datei weist im UNB-Segment aber "
-                    f"'{leistungsbereich}' aus.",
+                    tr(
+                        "SKZ (Block {block_idx}): Art der Genehmigung \"{art}\" gehört zum "
+                        "Leistungsbereich '{v2}', die Datei weist im UNB-Segment aber "
+                        "'{leistungsbereich}' aus."
+                    ).format(block_idx=block_idx, art=art, v2=art[0], leistungsbereich=leistungsbereich),
                     "SKZ",
                     seg_index,
                 )
