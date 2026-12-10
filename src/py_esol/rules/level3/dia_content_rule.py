@@ -1,12 +1,11 @@
 import re
-from typing import Any, Dict, List
+from typing import Any
 
-from py_esol.core.error import ValidationError
-from py_esol.rules.level3.content_helper import ContentHelper
-from py_esol.rules.base import RuleInterface
 from py_esol.core.context import ValidationContext
 from py_esol.core.error import ValidationError
 from py_esol.i18n import tr
+from py_esol.rules.base import RuleInterface
+from py_esol.rules.level3.content_helper import ContentHelper
 
 
 class DiaContentRule(RuleInterface):
@@ -15,8 +14,8 @@ class DiaContentRule(RuleInterface):
     def get_level(self) -> int:
         return 3
 
-    def validate(self, context: Any) -> List[Any]:
-        errors = []
+    def validate(self, context: ValidationContext) -> list[ValidationError]:
+        errors: list[ValidationError] = []
         messages = context.get_messages()
 
         for msg in messages:
@@ -40,7 +39,9 @@ class DiaContentRule(RuleInterface):
                         ValidationError.error(
                             3,
                             "1.3.10.3",
-                            tr("INV block {block_idx}: At least one DIA segment per ZHE required.").format(block_idx=block_idx),
+                            tr(
+                                "INV block {block_idx}: At least one DIA segment per ZHE required."
+                            ).format(block_idx=block_idx),
                             "DIA",
                             msg["start"],
                         )
@@ -57,7 +58,10 @@ class DiaContentRule(RuleInterface):
                                 ValidationError.error(
                                     3,
                                     "1.3.10.1",
-                                    tr("DIA (block {block_idx}): Diagnosis code \"{diag_code}\" exceeds 12 characters.").format(block_idx=block_idx, diag_code=diag_code),
+                                    tr(
+                                        'DIA (block {block_idx}): Diagnosis code "{diag_code}" '
+                                        "exceeds 12 characters."
+                                    ).format(block_idx=block_idx, diag_code=diag_code),
                                     "DIA",
                                     seg_index,
                                 )
@@ -72,7 +76,10 @@ class DiaContentRule(RuleInterface):
                                 ValidationError.warning(
                                     3,
                                     "1.3.10.1",
-                                    tr("DIA (block {block_idx}): Diagnosis code \"{diag_code}\" does not match the usual ICD-10 format.").format(block_idx=block_idx, diag_code=diag_code),
+                                    tr(
+                                        'DIA (block {block_idx}): Diagnosis code "{diag_code}" '
+                                        "does not match the usual ICD-10 format."
+                                    ).format(block_idx=block_idx, diag_code=diag_code),
                                     "DIA",
                                     seg_index,
                                 )
@@ -83,7 +90,10 @@ class DiaContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.10.2",
-                                tr("DIA (block {block_idx}): Neither diagnosis code nor diagnosis text given. At least one must be filled.").format(block_idx=block_idx),
+                                tr(
+                                    "DIA (block {block_idx}): Neither diagnosis code nor "
+                                    "diagnosis text given. At least one must be filled."
+                                ).format(block_idx=block_idx),
                                 "DIA",
                                 seg_index,
                             )
@@ -94,7 +104,9 @@ class DiaContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.10.2",
-                                tr("DIA (block {block_idx}): Diagnosis text exceeds 70 characters.").format(block_idx=block_idx),
+                                tr(
+                                    "DIA (block {block_idx}): Diagnosis text exceeds 70 characters."
+                                ).format(block_idx=block_idx),
                                 "DIA",
                                 seg_index,
                             )
@@ -102,9 +114,7 @@ class DiaContentRule(RuleInterface):
 
         return errors
 
-    def _find_global_index(
-        self, msg: Dict[str, Any], target_seg: Dict[str, Any]
-    ) -> int:
+    def _find_global_index(self, msg: dict[str, Any], target_seg: dict[str, Any]) -> int:
         for idx, seg in enumerate(msg.get("segments", [])):
             if seg == target_seg:
                 return msg["start"] + idx

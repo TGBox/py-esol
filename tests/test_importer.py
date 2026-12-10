@@ -12,37 +12,57 @@ from pathlib import Path
 
 import pytest
 
-from py_esol.tools import (
-    import_hmp as hmp,
-    import_kbv_master_data as kbv,
-    import_payers as ktr,
-    import_remedy_catalog as kat,
-)
-
+from py_esol.tools import import_hmp as hmp
+from py_esol.tools import import_kbv_master_data as kbv
+from py_esol.tools import import_payers as ktr
+from py_esol.tools import import_remedy_catalog as kat
 
 # =========================================================== Payers
+
 
 def _payer_sources(tmp_path: Path) -> Path:
     sources = tmp_path / "sources"
     sources.mkdir()
 
-    (sources / "ktr_parsed.json").write_text(json.dumps({
-        "101777502": {
-            "IK": "101777502", "Name": "Musterkasse", "eMail": "da@muster.de",
-            "VKGDFU": {"Art": "03", "IK": "661430035", "Tarifkennzeichen": "99"},
-            "VKGANS": {}, "VKGZIEL": {"Art": "01", "IK": "101777502"},
-            "ANS": {"PLZ": "22305", "Ort": "Hamburg", "StrassePostfach": "Musterweg 1"},
-        },
-        "kopfzeile": {"Name": "wird ignoriert"},
-    }), encoding="utf-8")
+    (sources / "ktr_parsed.json").write_text(
+        json.dumps(
+            {
+                "101777502": {
+                    "IK": "101777502",
+                    "Name": "Musterkasse",
+                    "eMail": "da@muster.de",
+                    "VKGDFU": {"Art": "03", "IK": "661430035", "Tarifkennzeichen": "99"},
+                    "VKGANS": {},
+                    "VKGZIEL": {"Art": "01", "IK": "101777502"},
+                    "ANS": {"PLZ": "22305", "Ort": "Hamburg", "StrassePostfach": "Musterweg 1"},
+                },
+                "kopfzeile": {"Name": "wird ignoriert"},
+            }
+        ),
+        encoding="utf-8",
+    )
 
-    (sources / "ktr_heilfuersorge.json").write_text(json.dumps({
-        "999999901": {
-            "IK": "999999901", "Name": "Ärztlicher Dienst", "Bundesland": "BY",
-            "eMail": "", "VKGDFU": {}, "VKGANS": {}, "VKGZIEL": {},
-            "ANS": {"PLZ": "81669", "Ort": "München", "StrassePostfach": "Rosenheimer Str. 130"},
-        },
-    }), encoding="utf-8")
+    (sources / "ktr_heilfuersorge.json").write_text(
+        json.dumps(
+            {
+                "999999901": {
+                    "IK": "999999901",
+                    "Name": "Ärztlicher Dienst",
+                    "Bundesland": "BY",
+                    "eMail": "",
+                    "VKGDFU": {},
+                    "VKGANS": {},
+                    "VKGZIEL": {},
+                    "ANS": {
+                        "PLZ": "81669",
+                        "Ort": "München",
+                        "StrassePostfach": "Rosenheimer Str. 130",
+                    },
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
 
     # gkvliste lists the accident insurance carrier too, but without a type
     # marker and with a different name — the exact case bgliste must fix.
@@ -54,7 +74,7 @@ def _payer_sources(tmp_path: Path) -> Path:
     )
 
     (sources / "bgliste.txt").write_text(
-        'IK;Nachfolge IK;Gültig ab;Gültig bis;Name1;Name2;Strasse;Land;PLZ;Ort-BG;'
+        "IK;Nachfolge IK;Gültig ab;Gültig bis;Name1;Name2;Strasse;Land;PLZ;Ort-BG;"
         'Vorwahl;Tel-Nr;Fax-Nr;IK-UNIDAV;"KIM UNI-DAV"\n'
         "121192344;;01.01.2016;;BG der Bauwirtschaft;Hauptverwaltung;"
         "Hildegardstr. 29;DE;10715;Berlin;030;857810;85781500;120591481;"
@@ -208,13 +228,16 @@ def _write_utf8(tmp_path: Path, name: str, content: str) -> Path:
 # sequences produced when UTF-8 bytes are decoded as ISO-8859-15: sharp s is
 # UTF-8 C3 9F and becomes C3 + 9F. Writing mojibake by eye with U+0178 hits
 # different bytes and tests something that never occurs in real files.
-@pytest.mark.parametrize("garbled,expected", [
-    ("MaÃnahmen", "Maßnahmen"),
-    ("WirbelsÃ¤ulenerkrankungen", "Wirbelsäulenerkrankungen"),
-    ("StÃ¶rung", "Störung"),
-    ("NervenlÃ¤sionen", "Nervenläsionen"),
-    ("AussprÃ¤gung", "Aussprägung"),
-])
+@pytest.mark.parametrize(
+    "garbled,expected",
+    [
+        ("MaÃnahmen", "Maßnahmen"),
+        ("WirbelsÃ¤ulenerkrankungen", "Wirbelsäulenerkrankungen"),
+        ("StÃ¶rung", "Störung"),
+        ("NervenlÃ¤sionen", "Nervenläsionen"),
+        ("AussprÃ¤gung", "Aussprägung"),
+    ],
+)
 def test_repair_encoding(garbled, expected):
     assert kbv.repair_encoding(garbled) == expected
 
@@ -281,13 +304,19 @@ def test_sdhma_raises_on_wrong_file(tmp_path):
 
 def test_age_limit_units(tmp_path):
     import xml.etree.ElementTree as ET
-    for value, unit, expected in (("18", "a", "18 Jahre"), ("6", "mo", "6 Monate"),
-                                  ("3", "wk", "3 Wochen"), ("", "a", "")):
+
+    for value, unit, expected in (
+        ("18", "a", "18 Jahre"),
+        ("6", "mo", "6 Monate"),
+        ("3", "wk", "3 Wochen"),
+        ("", "a", ""),
+    ):
         el = ET.Element("x", {"V": value, "U": unit})
         assert kbv._format_age_limit(el) == expected
 
 
 # ========================================================= Remedy catalog
+
 
 def _catalog_sources(tmp_path: Path) -> Path:
     sources = tmp_path / "sources"
@@ -312,8 +341,7 @@ def _catalog_sources(tmp_path: Path) -> Path:
         encoding="utf-8",
     )
     (sources / "bgleistungen.csv").write_text(
-        "bezeichnung;code;einzelpreis;gruppe;hmcode\n"
-        "Massage;8401;22.47;BG-Leistung Physio;1\n",
+        "bezeichnung;code;einzelpreis;gruppe;hmcode\nMassage;8401;22.47;BG-Leistung Physio;1\n",
         encoding="utf-8",
     )
     (sources / "heilmittelleistungen_heilpraktiker.csv").write_text(
@@ -388,8 +416,9 @@ def test_catalog_reads_iso_8859_15(tmp_path):
 
 # ==================================================== HMP: multiple files
 
-_HMP_HEADER = ('<?xml version="1.0" encoding="UTF-8"?>'
-               '<HMPRoot HMP_Version="3.0" Schema_Version="3.2">')
+_HMP_HEADER = (
+    '<?xml version="1.0" encoding="UTF-8"?><HMPRoot HMP_Version="3.0" Schema_Version="3.2">'
+)
 
 
 def _hmp_file(tmp_path: Path, name: str, entries: str) -> Path:
@@ -399,16 +428,22 @@ def _hmp_file(tmp_path: Path, name: str, entries: str) -> Path:
 
 
 def test_hmp_multiple_files_first_wins(tmp_path):
-    new_file = _hmp_file(tmp_path, "neu.xml",
-                         "<HMP><HMP4>54142</HMP4><Heilmittelbereich>Ergotherapie</Heilmittelbereich>"
-                         "<Bezeichnung>Neue Fassung zum Vertrag nach § 125a SGB V</Bezeichnung>"
-                         "<Gueltig_ab>2026-07-01</Gueltig_ab></HMP>")
-    old_file = _hmp_file(tmp_path, "alt.xml",
-                         "<HMP><HMP4>54142</HMP4><Heilmittelbereich>Ergotherapie</Heilmittelbereich>"
-                         "<Bezeichnung>Alte Fassung</Bezeichnung>"
-                         "<Gueltig_ab>2025-08-01</Gueltig_ab></HMP>"
-                         "<HMP><HMP4>54999</HMP4><Heilmittelbereich>Ergotherapie</Heilmittelbereich>"
-                         "<Bezeichnung>Nur in der alten Datei</Bezeichnung></HMP>")
+    new_file = _hmp_file(
+        tmp_path,
+        "neu.xml",
+        "<HMP><HMP4>54142</HMP4><Heilmittelbereich>Ergotherapie</Heilmittelbereich>"
+        "<Bezeichnung>Neue Fassung zum Vertrag nach § 125a SGB V</Bezeichnung>"
+        "<Gueltig_ab>2026-07-01</Gueltig_ab></HMP>",
+    )
+    old_file = _hmp_file(
+        tmp_path,
+        "alt.xml",
+        "<HMP><HMP4>54142</HMP4><Heilmittelbereich>Ergotherapie</Heilmittelbereich>"
+        "<Bezeichnung>Alte Fassung</Bezeichnung>"
+        "<Gueltig_ab>2025-08-01</Gueltig_ab></HMP>"
+        "<HMP><HMP4>54999</HMP4><Heilmittelbereich>Ergotherapie</Heilmittelbereich>"
+        "<Bezeichnung>Nur in der alten Datei</Bezeichnung></HMP>",
+    )
 
     data = hmp.parse_multiple([new_file, old_file])
     positions = data["positionen"]
@@ -421,9 +456,12 @@ def test_hmp_multiple_files_first_wins(tmp_path):
 
 
 def test_hmp_single_file_remains_compatible(tmp_path):
-    single = _hmp_file(tmp_path, "eine.xml",
-                       "<HMP><HMP4>X4103</HMP4><Heilmittelbereich>Ergotherapie</Heilmittelbereich>"
-                       "<Bezeichnung>Sensomotorisch-perzeptive Behandlung</Bezeichnung></HMP>")
+    single = _hmp_file(
+        tmp_path,
+        "eine.xml",
+        "<HMP><HMP4>X4103</HMP4><Heilmittelbereich>Ergotherapie</Heilmittelbereich>"
+        "<Bezeichnung>Sensomotorisch-perzeptive Behandlung</Bezeichnung></HMP>",
+    )
     data = hmp.parse_multiple([single])
     assert data["_quelle"]["datei"] == "eine.xml"
     assert data["_quelle"]["hmp_version"] == "3.0"

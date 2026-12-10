@@ -4,7 +4,6 @@
 import argparse
 import sys
 from pathlib import Path
-from typing import List
 
 from py_esol.core.encoding_converter import collect_files, convert_file
 from py_esol.i18n import add_lang_argument, tr
@@ -53,7 +52,7 @@ def main() -> None:
 
     args = parser.parse_args()
 
-    input_paths: List[Path] = []
+    input_paths: list[Path] = []
 
     if args.dir:
         input_paths.append(Path(args.dir))
@@ -66,7 +65,7 @@ def main() -> None:
         parser.print_help()
         sys.exit(0)
 
-    all_files: List[Path] = []
+    all_files: list[Path] = []
     for ip in input_paths:
         all_files.extend(collect_files(ip))
 
@@ -74,7 +73,11 @@ def main() -> None:
         print(tr("No files found for conversion."))
         sys.exit(0)
 
-    print(tr("Starting conversion of {n_all_files} file(s) to {v2}...").format(n_all_files=len(all_files), v2=args.encoding.upper()))
+    print(
+        tr("Starting conversion of {n_all_files} file(s) to {v2}...").format(
+            n_all_files=len(all_files), v2=args.encoding.upper()
+        )
+    )
     print("=" * 65)
 
     converted_count = 0
@@ -106,13 +109,26 @@ def main() -> None:
 
         if success:
             converted_count += 1
-            print(tr("[{index}/{n_all_files}] OK: {src_file} -> {dst_file}").format(index=index, n_all_files=len(all_files), src_file=src_file, dst_file=dst_file))
+            print(
+                tr("[{index}/{n_all_files}] OK: {src_file} -> {dst_file}").format(
+                    index=index, n_all_files=len(all_files), src_file=src_file, dst_file=dst_file
+                )
+            )
         else:
             error_count += 1
-            print(tr("[{index}/{n_all_files}] ERROR: {msg}").format(index=index, n_all_files=len(all_files), msg=msg), file=sys.stderr)
+            print(
+                tr("[{index}/{n_all_files}] ERROR: {msg}").format(
+                    index=index, n_all_files=len(all_files), msg=msg
+                ),
+                file=sys.stderr,
+            )
 
     print("=" * 65)
-    print(tr("Finished: {converted_count} converted successfully, {error_count} errors.").format(converted_count=converted_count, error_count=error_count))
+    print(
+        tr("Finished: {converted_count} converted successfully, {error_count} errors.").format(
+            converted_count=converted_count, error_count=error_count
+        )
+    )
 
 
 if __name__ == "__main__":

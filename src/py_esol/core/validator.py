@@ -1,6 +1,12 @@
-import os
-from typing import Any, Dict, List, Optional
+from pathlib import Path
+from typing import Any
 
+from py_esol.core.context import ValidationContext
+from py_esol.core.error import ValidationError
+from py_esol.core.result import ValidationResult
+from py_esol.i18n import tr
+from py_esol.parser.segment_tokenizer import SegmentTokenizer
+from py_esol.rules.base import RuleInterface
 from py_esol.rules.level1.encoding_rule import EncodingRule
 from py_esol.rules.level1.msg_count_rule import MessageCountRule
 from py_esol.rules.level1.reference_number_rule import ReferenceNumberRule
@@ -26,17 +32,10 @@ from py_esol.rules.level3.nam_content_rule import NamContentRule
 from py_esol.rules.level3.rec_content_rule import RecContentRule
 from py_esol.rules.level3.skz_content_rule import SkzContentRule
 from py_esol.rules.level3.unb_content_rule import UnbContentRule
+from py_esol.rules.level3.unt_content_rule import UntContentRule
 from py_esol.rules.level3.uri_content_rule import UriContentRule
 from py_esol.rules.level3.zhe_content_rule import ZheContentRule
-from py_esol.rules.level3.unt_content_rule import UntContentRule
 from py_esol.rules.level4.unique_ehe_date_service_rule import UniqueEheDateServiceRule
-
-from py_esol.parser.segment_tokenizer import SegmentTokenizer
-from py_esol.rules.base import RuleInterface
-from py_esol.core.context import ValidationContext
-from py_esol.core.error import ValidationError
-from py_esol.core.result import ValidationResult
-from py_esol.i18n import tr
 
 
 class EsolValidator:
@@ -54,7 +53,7 @@ class EsolValidator:
     """
 
     def __init__(self, max_level: int = 4, include_warnings: bool = True) -> None:
-        self._rules: List[RuleInterface] = []
+        self._rules: list[RuleInterface] = []
         self._tokenizer = SegmentTokenizer()
         self._max_level: int = max_level
         self._include_warnings: bool = include_warnings
@@ -71,7 +70,8 @@ class EsolValidator:
         """Validate an ESOL file by path."""
         result = ValidationResult()
 
-        if not os.path.exists(file_path) or not os.path.isfile(file_path):
+        path = Path(file_path)
+        if not path.is_file():
             result.add_error(
                 ValidationError.error(
                     level=1,
@@ -83,8 +83,7 @@ class EsolValidator:
 
         try:
             # ESOL payload files use ISO-8859-1 (Latin-1), which decodes every byte
-            with open(file_path, "r", encoding="iso-8859-1", errors="replace") as f:
-                content = f.read()
+            content = path.read_text(encoding="iso-8859-1", errors="replace")
         except Exception:
             result.add_error(
                 ValidationError.error(
@@ -114,15 +113,11 @@ class EsolValidator:
     ) -> ValidationResult:
         """Core validation pipeline."""
         # Tokenize segments
-        raw_segments = self._tokenizer.tokenize_segments(
-            context.get_raw_content()
-        )
+        raw_segments = self._tokenizer.tokenize_segments(context.get_raw_content())
         context.set_raw_segments(raw_segments)
 
         # Parse all segments
-        parsed = [
-            self._tokenizer.parse_segment(raw) for raw in raw_segments
-        ]
+        parsed = [self._tokenizer.parse_segment(raw) for raw in raw_segments]
         context.set_parsed_segments(parsed)
 
         # Build message list (UNH..UNT blocks)
@@ -145,9 +140,9 @@ class EsolValidator:
     def _build_messages(self, context: ValidationContext) -> None:
         """Build UNH..UNT message blocks from parsed segments."""
         segments = context.get_parsed_segments()
-        messages: List[Dict[str, Any]] = []
+        messages: list[dict[str, Any]] = []
 
-        current_start: Optional[int] = None
+        current_start: int | None = None
         current_ref_nr: str = ""
         current_type: str = ""
 
@@ -159,10 +154,7 @@ class EsolValidator:
                 current_start = index
 
                 # Reference number from field 0 (if present)
-                if len(fields) > 0 and isinstance(fields[0], str):
-                    current_ref_nr = fields[0]
-                else:
-                    current_ref_nr = ""
+                current_ref_nr = fields[0] if len(fields) > 0 and isinstance(fields[0], str) else ""
 
                 # Message type from field 1 (e.g., SLGA or SLLA)
                 msg_id = fields[1] if len(fields) > 1 else ""

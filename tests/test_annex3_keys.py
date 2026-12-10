@@ -12,9 +12,6 @@ incorporated — in both cases it should be caught.
 """
 
 import pytest
-
-from py_esol.core import code_lists
-from py_esol.rules.level3.content_helper import ContentHelper
 from tests.annex_base import (
     basis_zeilen,
     codes,
@@ -24,7 +21,10 @@ from tests.annex_base import (
     warnungen,
     zusammensetzen,
 )
+
+from py_esol.core import code_lists
 from py_esol.core.correction import generate_correction_esol, read_esol_file_text
+from py_esol.rules.level3.content_helper import ContentHelper
 
 
 def test_base_file_is_error_free():
@@ -40,13 +40,9 @@ def test_copayment_indicator_only_0_to_5():
     values 6 through 9 do not exist, yet passed validation.
     """
     for value in ("0", "1", "2", "3", "4", "5"):
-        assert "1.3.9.4" not in codes(
-            ersetzt("+20250528+0+EN1", f"+20250528+{value}+EN1")
-        ), value
+        assert "1.3.9.4" not in codes(ersetzt("+20250528+0+EN1", f"+20250528+{value}+EN1")), value
     for value in ("6", "7", "8", "9"):
-        assert "1.3.9.4" in codes(
-            ersetzt("+20250528+0+EN1", f"+20250528+{value}+EN1")
-        ), value
+        assert "1.3.9.4" in codes(ersetzt("+20250528+0+EN1", f"+20250528+{value}+EN1")), value
 
 
 # --- 8.1.12 Prescription type indicator for remedies ------------------------
@@ -70,13 +66,9 @@ def test_prescription_type_only_valid_key_values():
 def test_special_prescription_only_valid_key_values():
     """Defined values are 1, 2, 3, 4, 7, 8, and 9 — there is no 0, 5, or 6."""
     for value in ("1", "2", "3", "4", "7", "8", "9"):
-        assert "1.3.9.12" not in codes(
-            ersetzt("+EN1+04+++++1", f"+EN1+04+{value}++++1")
-        ), value
+        assert "1.3.9.12" not in codes(ersetzt("+EN1+04+++++1", f"+EN1+04+{value}++++1")), value
     for value in ("0", "5", "6"):
-        assert "1.3.9.12" in codes(
-            ersetzt("+EN1+04+++++1", f"+EN1+04+{value}++++1")
-        ), value
+        assert "1.3.9.12" in codes(ersetzt("+EN1+04+++++1", f"+EN1+04+{value}++++1")), value
 
 
 # --- 8.1.2 and 8.1.2.1 ------------------------------------------------------
@@ -84,21 +76,15 @@ def test_special_prescription_only_valid_key_values():
 
 def test_accident_indicator_only_1_to_3():
     for value in ("1", "2", "3"):
-        assert "1.3.9.13" not in codes(
-            ersetzt("+EN1+04+++++1", f"+EN1+04++{value}+++1")
-        ), value
+        assert "1.3.9.13" not in codes(ersetzt("+EN1+04+++++1", f"+EN1+04++{value}+++1")), value
     for value in ("0", "4", "9"):
-        assert "1.3.9.13" in codes(
-            ersetzt("+EN1+04+++++1", f"+EN1+04++{value}+++1")
-        ), value
+        assert "1.3.9.13" in codes(ersetzt("+EN1+04+++++1", f"+EN1+04++{value}+++1")), value
 
 
 def test_bvg_ser_only_six():
     assert "1.3.9.14" not in codes(ersetzt("+EN1+04+++++1", "+EN1+04+++6++1"))
     for value in ("1", "5", "7"):
-        assert "1.3.9.14" in codes(
-            ersetzt("+EN1+04+++++1", f"+EN1+04+++{value}++1")
-        ), value
+        assert "1.3.9.14" in codes(ersetzt("+EN1+04+++++1", f"+EN1+04+++{value}++1")), value
 
 
 def test_treatment_start_only_raises_warning():
@@ -121,14 +107,10 @@ def test_billing_code_must_match_service_area():
     The fixture declares "B" (remedies) in UNB; 21-29 and 71-74 are valid there.
     """
     for value in ("21", "22", "26", "29", "71", "74"):
-        assert "1.3.8.7" not in codes(
-            ersetzt("EHE+26:00501+", f"EHE+{value}:00501+")
-        ), value
+        assert "1.3.8.7" not in codes(ersetzt("EHE+26:00501+", f"EHE+{value}:00501+")), value
     # 15 is medical aids (A), 50 midwives (F), B1 pilot projects (S)
     for value in ("15", "50", "B1"):
-        assert "1.3.8.7" in codes(
-            ersetzt("EHE+26:00501+", f"EHE+{value}:00501+")
-        ), value
+        assert "1.3.8.7" in codes(ersetzt("EHE+26:00501+", f"EHE+{value}:00501+")), value
 
 
 # --- 8.2.1 Billing item number for remedies ---------------------------------
@@ -141,15 +123,11 @@ def test_item_number_must_be_five_digits():
     number must be transmitted." Previously only the upper bound was checked.
     """
     for value in ("597", "5970"):
-        assert "1.3.8.2" in codes(
-            ersetzt("EHE+26:00501+59702+", f"EHE+26:00501+{value}+")
-        ), value
+        assert "1.3.8.2" in codes(ersetzt("EHE+26:00501+59702+", f"EHE+26:00501+{value}+")), value
 
     # Too long is already caught at level 2 (field length, rule 1.2.2.6).
     # Validation stops there and level 3 does not run — hence 1.3.8.2 is absent.
-    assert "1.2.2.6" in codes(
-        ersetzt("EHE+26:00501+59702+", "EHE+26:00501+597020+")
-    )
+    assert "1.2.2.6" in codes(ersetzt("EHE+26:00501+59702+", "EHE+26:00501+597020+"))
 
 
 # --- 8.1.5.2 Tariff area ----------------------------------------------------
@@ -161,13 +139,9 @@ def test_tariff_area_must_be_assigned():
     listed as "still to be assigned" in the annex.
     """
     for value in ("00", "08", "25", "50", "75", "90", "99"):
-        assert "1.3.8.8" not in codes(
-            ersetzt("EHE+26:00501+", f"EHE+26:{value}501+")
-        ), value
+        assert "1.3.8.8" not in codes(ersetzt("EHE+26:00501+", f"EHE+26:{value}501+")), value
     for value in ("26", "30", "49", "76", "89"):
-        assert "1.3.8.8" in codes(
-            ersetzt("EHE+26:00501+", f"EHE+26:{value}501+")
-        ), value
+        assert "1.3.8.8" in codes(ersetzt("EHE+26:00501+", f"EHE+26:{value}501+")), value
 
 
 # --- 8.1.17 Approval type (SKZ) ---------------------------------------------
@@ -194,13 +168,9 @@ def test_voucher_info_only_0_to_2():
     Previously the rule allowed 0 through 9.
     """
     for value in ("0", "1", "2"):
-        assert "1.3.5.3" not in codes(
-            ersetzt("+30000+1+00001", f"+30000+{value}+00001")
-        ), value
+        assert "1.3.5.3" not in codes(ersetzt("+30000+1+00001", f"+30000+{value}+00001")), value
     for value in ("3", "5", "9"):
-        assert "1.3.5.3" in codes(
-            ersetzt("+30000+1+00001", f"+30000+{value}+00001")
-        ), value
+        assert "1.3.5.3" in codes(ersetzt("+30000+1+00001", f"+30000+{value}+00001")), value
 
 
 # --- 8.1.6 Total status -----------------------------------------------------
@@ -230,33 +200,35 @@ def test_total_status_must_be_valid_key_value():
 # Two records with different insured statuses: a dependent (30000) and a
 # pensioner (50000), both for 100.00 EUR gross and 10.00 EUR co-payment.
 # SLGA intentionally lists only GES+00 and GES+31 — no GES+51.
-TWO_STATUSES = "\n".join([
-    "UNB+UNOC:3+480512931+661430035+20260323:1040+00118+B+SL030179S03+2'",
-    "UNH+00001+SLGA:21:0:0'",
-    "FKT+01++480512931+101777502+101777502+480512931'",
-    "REC+51:0+20260122+1'",
-    "GES+00+180,00+200,00+20,00'",
-    "GES+31+180,00+200,00+20,00'",
-    "NAM+Physio Praxis+++info@physio.de'",
-    "UNT+000007+00001'",
-    "UNH+00002+SLLA:21:0:0'",
-    "FKT+01++480512931+101777502+101777502'",
-    "REC+51:0+20260122+1'",
-    "INV+A480512931+30000+1+00001'",
-    "NAD+Muster+Max+19900101'",
-    "EHE+26:00501+59702+1,00+100,00+20260115+10,00'",
-    "ZHE+110178400+906716934+20250528+3+EN1+04+++++1++1110++0+1+2'",
-    "DIA+F98.9'",
-    "BES+100,00+10,00+10,00+0,00'",
-    "INV+B480512931+50000+1+00002'",
-    "NAD+Rentner+Rita+19400101'",
-    "EHE+26:00501+59702+1,00+100,00+20260115+10,00'",
-    "ZHE+110178400+906716934+20250528+3+EN1+04+++++1++1110++0+1+2'",
-    "DIA+F98.9'",
-    "BES+100,00+10,00+10,00+0,00'",
-    "UNT+000016+00002'",
-    "UNZ+000002+00118'",
-])
+TWO_STATUSES = "\n".join(
+    [
+        "UNB+UNOC:3+480512931+661430035+20260323:1040+00118+B+SL030179S03+2'",
+        "UNH+00001+SLGA:21:0:0'",
+        "FKT+01++480512931+101777502+101777502+480512931'",
+        "REC+51:0+20260122+1'",
+        "GES+00+180,00+200,00+20,00'",
+        "GES+31+180,00+200,00+20,00'",
+        "NAM+Physio Praxis+++info@physio.de'",
+        "UNT+000007+00001'",
+        "UNH+00002+SLLA:21:0:0'",
+        "FKT+01++480512931+101777502+101777502'",
+        "REC+51:0+20260122+1'",
+        "INV+A480512931+30000+1+00001'",
+        "NAD+Muster+Max+19900101'",
+        "EHE+26:00501+59702+1,00+100,00+20260115+10,00'",
+        "ZHE+110178400+906716934+20250528+3+EN1+04+++++1++1110++0+1+2'",
+        "DIA+F98.9'",
+        "BES+100,00+10,00+10,00+0,00'",
+        "INV+B480512931+50000+1+00002'",
+        "NAD+Rentner+Rita+19400101'",
+        "EHE+26:00501+59702+1,00+100,00+20260115+10,00'",
+        "ZHE+110178400+906716934+20250528+3+EN1+04+++++1++1110++0+1+2'",
+        "DIA+F98.9'",
+        "BES+100,00+10,00+10,00+0,00'",
+        "UNT+000016+00002'",
+        "UNZ+000002+00118'",
+    ]
+)
 
 
 def test_ges_status_line_against_records():

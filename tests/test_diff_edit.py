@@ -7,15 +7,15 @@ but only if it passes validation. A manually edited correction file
 must never go out silently invalid.
 """
 
+import contextlib
 import shutil
 from pathlib import Path
 
 import pytest
 
 from py_esol.core.correction import (
-    generate_correction_file,
     check_iso_8859_1,
-    read_esol_file_text,
+    generate_correction_file,
 )
 
 FIXTURE = Path(__file__).parent / "fixtures" / "valid_esol_smoke"
@@ -25,8 +25,9 @@ FIXTURE = Path(__file__).parent / "fixtures" / "valid_esol_smoke"
 # Pure logic — runs without Tk as well
 # ---------------------------------------------------------------------------
 
+
 def test_iso_check_detects_typographic_characters():
-    text = 'NAD+Praxis „Neu"+Max+19900101\''
+    text = "NAD+Praxis „Neu\"+Max+19900101'"
     hits = check_iso_8859_1(text)
     chars = {h[2] for h in hits}
     assert "„" in chars or "“" in chars
@@ -91,6 +92,7 @@ def test_without_content_override_is_generated(tmp_path: Path):
 # ---------------------------------------------------------------------------
 # Dialog behavior — requires Tk
 # ---------------------------------------------------------------------------
+
 
 def _create_editor_dialog(tmp_path: Path, target_vk: str = "03"):
     """Build the correction editor on a copy of the fixture."""
@@ -204,10 +206,8 @@ def test_changed_invoice_number_updates_rec_and_filename(tmp_path: Path):
         assert "REC+400:0+" in content
         assert "+00400+" in content.split("'")[0]  # Interchange reference in UNB
     finally:
-        try:
+        with contextlib.suppress(Exception):
             editor.destroy()
-        except Exception:
-            pass
         root.destroy()
 
 
@@ -322,6 +322,7 @@ def test_generate_writes_manual_edit(editor, tmp_path: Path):
 
 # ----------------------------------- VKZ 03: Total gross amount 0,00 (1.3.13.5)
 
+
 def test_editor_shows_zeroed_total_gross_amount(editor):
     """
     For VKZ 03, GES has 0,00 as the total gross amount (rule 1.3.13.5). The
@@ -378,8 +379,7 @@ def test_no_gross_amount_warning_dialog_before_saving(editor, dialog_log):
     assert "1.3.13.5" not in texts
 
 
-def test_generate_writes_nothing_on_invalid_manual_edit(editor, tmp_path: Path,
-                                                        dialog_log):
+def test_generate_writes_nothing_on_invalid_manual_edit(editor, tmp_path: Path, dialog_log):
     original = editor.txt_mod.get("1.0", "end-1c")
     _type_text(editor, original.replace("UNT+000007", "UNT+000099"))
 

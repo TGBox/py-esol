@@ -1,12 +1,10 @@
 import re
-from typing import Any, List
 
-from py_esol.core.error import ValidationError
-from py_esol.rules.level3.content_helper import ContentHelper
-from py_esol.rules.base import RuleInterface
 from py_esol.core.context import ValidationContext
 from py_esol.core.error import ValidationError
 from py_esol.i18n import tr
+from py_esol.rules.base import RuleInterface
+from py_esol.rules.level3.content_helper import ContentHelper
 
 
 class UnbContentRule(RuleInterface):
@@ -37,8 +35,8 @@ class UnbContentRule(RuleInterface):
     def get_level(self) -> int:
         return 3
 
-    def validate(self, context: Any) -> List[Any]:
-        errors = []
+    def validate(self, context: ValidationContext) -> list[ValidationError]:
+        errors: list[ValidationError] = []
         unb = context.find_first_segment("UNB")
 
         if unb is None:
@@ -55,7 +53,9 @@ class UnbContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.1.1",
-                    tr("UNB: Syntax identifier must be \"UNOC:3\", found: \"{actual}\".").format(actual=actual),
+                    tr('UNB: Syntax identifier must be "UNOC:3", found: "{actual}".').format(
+                        actual=actual
+                    ),
                     "UNB",
                     seg_index,
                 )
@@ -69,7 +69,9 @@ class UnbContentRule(RuleInterface):
                     ValidationError.error(
                         3,
                         "1.3.1.2",
-                        tr("UNB: Sender IK \"{absender_ik}\" is not a valid 9-digit IK.").format(absender_ik=sender_ik),
+                        tr('UNB: Sender IK "{absender_ik}" is not a valid 9-digit IK.').format(
+                            absender_ik=sender_ik
+                        ),
                         "UNB",
                         seg_index,
                     )
@@ -79,15 +81,15 @@ class UnbContentRule(RuleInterface):
                     ValidationError.warning(
                         3,
                         "1.3.1.2",
-                        tr("UNB: Sender IK \"{absender_ik}\" has an invalid check digit.").format(absender_ik=sender_ik),
+                        tr('UNB: Sender IK "{absender_ik}" has an invalid check digit.').format(
+                            absender_ik=sender_ik
+                        ),
                         "UNB",
                         seg_index,
                     )
                 )
 
-            self._check_sender_match(
-                context, sender_ik, seg_index, errors
-            )
+            self._check_sender_match(context, sender_ik, seg_index, errors)
 
         # 1.3.1.3: Recipient IK
         recipient_ik = ContentHelper.get_field(unb, 2)
@@ -97,7 +99,9 @@ class UnbContentRule(RuleInterface):
                     ValidationError.error(
                         3,
                         "1.3.1.3",
-                        tr("UNB: Recipient IK \"{empfaenger_ik}\" is not a valid 9-digit IK.").format(empfaenger_ik=recipient_ik),
+                        tr('UNB: Recipient IK "{empfaenger_ik}" is not a valid 9-digit IK.').format(
+                            empfaenger_ik=recipient_ik
+                        ),
                         "UNB",
                         seg_index,
                     )
@@ -107,7 +111,9 @@ class UnbContentRule(RuleInterface):
                     ValidationError.warning(
                         3,
                         "1.3.1.3",
-                        tr("UNB: Recipient IK \"{empfaenger_ik}\" has an invalid check digit.").format(empfaenger_ik=recipient_ik),
+                        tr(
+                            'UNB: Recipient IK "{empfaenger_ik}" has an invalid check digit.'
+                        ).format(empfaenger_ik=recipient_ik),
                         "UNB",
                         seg_index,
                     )
@@ -122,7 +128,9 @@ class UnbContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.1.4",
-                    tr("UNB: Creation date \"{datum}\" is not a valid date (YYYYMMDD).").format(datum=creation_date),
+                    tr('UNB: Creation date "{datum}" is not a valid date (YYYYMMDD).').format(
+                        datum=creation_date
+                    ),
                     "UNB",
                     seg_index,
                 )
@@ -133,7 +141,9 @@ class UnbContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.1.4",
-                    tr("UNB: Creation time \"{uhrzeit}\" is not a valid time (HHMM).").format(uhrzeit=creation_time),
+                    tr('UNB: Creation time "{uhrzeit}" is not a valid time (HHMM).').format(
+                        uhrzeit=creation_time
+                    ),
                     "UNB",
                     seg_index,
                 )
@@ -147,7 +157,10 @@ class UnbContentRule(RuleInterface):
                     ValidationError.error(
                         3,
                         "1.3.1.5",
-                        tr("UNB: Interchange reference \"{ref}\" must be 5 numeric digits (00001-99999).").format(ref=ref),
+                        tr(
+                            'UNB: Interchange reference "{ref}" must be 5 numeric digits '
+                            "(00001-99999)."
+                        ).format(ref=ref),
                         "UNB",
                         seg_index,
                     )
@@ -157,7 +170,7 @@ class UnbContentRule(RuleInterface):
                     ValidationError.error(
                         3,
                         "1.3.1.5",
-                        tr("UNB: Interchange reference must not be \"00000\" (range: 00001-99999)."),
+                        tr('UNB: Interchange reference must not be "00000" (range: 00001-99999).'),
                         "UNB",
                         seg_index,
                     )
@@ -170,7 +183,9 @@ class UnbContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.1.6",
-                    tr("UNB: Service area \"{lb}\" is not a valid collective group key (A-S).").format(lb=service_area),
+                    tr(
+                        'UNB: Service area "{lb}" is not a valid collective group key (A-S).'
+                    ).format(lb=service_area),
                     "UNB",
                     seg_index,
                 )
@@ -183,7 +198,10 @@ class UnbContentRule(RuleInterface):
                 ValidationError.warning(
                     3,
                     "1.3.1.7",
-                    tr("UNB: Application reference \"{anw_ref}\" should be 11 characters long (logical file name).").format(anw_ref=app_ref),
+                    tr(
+                        'UNB: Application reference "{anw_ref}" should be 11 characters long '
+                        "(logical file name)."
+                    ).format(anw_ref=app_ref),
                     "UNB",
                     seg_index,
                 )
@@ -196,7 +214,10 @@ class UnbContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.1.8",
-                    tr("UNB: Test indicator \"{test_ind}\" is invalid. Permitted: 0 (test), 1 (trial), 2 (live data).").format(test_ind=test_ind),
+                    tr(
+                        'UNB: Test indicator "{test_ind}" is invalid. '
+                        "Permitted: 0 (test), 1 (trial), 2 (live data)."
+                    ).format(test_ind=test_ind),
                     "UNB",
                     seg_index,
                 )
@@ -206,10 +227,10 @@ class UnbContentRule(RuleInterface):
 
     def _check_sender_match(
         self,
-        context: Any,
+        context: ValidationContext,
         unb_sender: str,
         seg_index: int,
-        errors: List[Any],
+        errors: list[ValidationError],
     ) -> None:
         messages = context.get_messages()
         for msg in messages:
@@ -223,7 +244,10 @@ class UnbContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.1.2",
-                                tr("UNB: Sender IK \"{unb_absender}\" does not match SLGA.FKT.IK sender \"{fkt_absender}\".").format(unb_absender=unb_sender, fkt_absender=fkt_sender),
+                                tr(
+                                    'UNB: Sender IK "{unb_absender}" does not match '
+                                    'SLGA.FKT.IK sender "{fkt_absender}".'
+                                ).format(unb_absender=unb_sender, fkt_absender=fkt_sender),
                                 "UNB",
                                 seg_index,
                             )

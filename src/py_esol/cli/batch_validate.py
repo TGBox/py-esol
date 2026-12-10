@@ -3,13 +3,12 @@ import argparse
 import datetime
 import sys
 from pathlib import Path
-from typing import List
 
 from py_esol.core.validator import EsolValidator
 from py_esol.i18n import add_lang_argument, tr
 
 
-def collect_files(directory: Path) -> List[Path]:
+def collect_files(directory: Path) -> list[Path]:
     """Recursively collect all files without a file extension."""
     return sorted(p for p in directory.rglob("*") if p.is_file() and p.suffix == "")
 
@@ -45,14 +44,12 @@ def main() -> None:
         dir_path = base_script_dir / dir_path
 
     if not dir_path.is_dir():
-        print(tr("Error: Directory not found: {dir_path}").format(dir_path=dir_path), file=sys.stderr)
+        print(
+            tr("Error: Directory not found: {dir_path}").format(dir_path=dir_path), file=sys.stderr
+        )
         sys.exit(2)
 
-    report_path = (
-        Path(args.report)
-        if args.report
-        else dir_path / "validation_report.txt"
-    )
+    report_path = Path(args.report) if args.report else dir_path / "validation_report.txt"
 
     files = collect_files(dir_path)
 
@@ -61,12 +58,16 @@ def main() -> None:
         sys.exit(0)
 
     total_files = len(files)
-    print(tr("Found: {total_files} file(s) without extension in {dir_path}").format(total_files=total_files, dir_path=dir_path))
+    print(
+        tr("Found: {total_files} file(s) without extension in {dir_path}").format(
+            total_files=total_files, dir_path=dir_path
+        )
+    )
     print("=" * 60 + "\n")
 
-    report: List[str] = [
+    report: list[str] = [
         tr("ESOL batch validation report"),
-        tr("Created: {v2}").format(v2=datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')),
+        tr("Created: {v2}").format(v2=datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
         tr("Directory: {dir_path}").format(dir_path=dir_path),
         tr("Check level: {stufe}").format(stufe=args.level),
         "=" * 70,
@@ -89,7 +90,9 @@ def main() -> None:
             relative_path = file_path
 
         print(
-            tr("[{index}/{total_files}] Validating: {relative_path} ... ").format(index=index, total_files=total_files, relative_path=relative_path),
+            tr("[{index}/{total_files}] Validating: {relative_path} ... ").format(
+                index=index, total_files=total_files, relative_path=relative_path
+            ),
             end="",
             flush=True,
         )
@@ -101,7 +104,9 @@ def main() -> None:
             report.extend(
                 [
                     tr("File: {relative_path}").format(relative_path=relative_path),
-                    tr("  Status: CHECK ERROR - validation aborted: {name}: {exc}").format(name=type(exc).__name__, exc=exc),
+                    tr("  Status: CHECK ERROR - validation aborted: {name}: {exc}").format(
+                        name=type(exc).__name__, exc=exc
+                    ),
                     "",
                 ]
             )
@@ -124,7 +129,9 @@ def main() -> None:
 
         if not is_valid:
             report.append(tr("File: {relative_path}").format(relative_path=relative_path))
-            report.append(tr("  Status: INVALID | Errors: {file_errors}").format(file_errors=file_errors))
+            report.append(
+                tr("  Status: INVALID | Errors: {file_errors}").format(file_errors=file_errors)
+            )
 
             for err in res.get_errors():
                 code = err.code or "?"
@@ -136,7 +143,11 @@ def main() -> None:
                 if seg_idx is not None:
                     location += tr(" (Position {seg_idx})").format(seg_idx=seg_idx)
 
-                report.append(tr("    ERROR [{code}] {location}: {message}").format(code=code, location=location, message=message))
+                report.append(
+                    tr("    ERROR [{code}] {location}: {message}").format(
+                        code=code, location=location, message=message
+                    )
+                )
 
             report.append("")
 
@@ -157,7 +168,9 @@ def main() -> None:
 
     print("\n" + "=" * 60)
     print(
-        tr("Summary: {valid_count} valid, {invalid_count} invalid ({error_total} errors)").format(valid_count=valid_count, invalid_count=invalid_count, error_total=error_total)
+        tr("Summary: {valid_count} valid, {invalid_count} invalid ({error_total} errors)").format(
+            valid_count=valid_count, invalid_count=invalid_count, error_total=error_total
+        )
     )
     print(tr("Report written: {report_path}").format(report_path=report_path))
 

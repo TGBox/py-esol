@@ -1,5 +1,6 @@
 from pathlib import Path
-from py_esol.core.auf_generator import create_order_record, parse_esol_file, generate_auf
+
+from py_esol.core.auf_generator import create_order_record, generate_auf
 
 
 def test_create_order_file_format(tmp_path: Path):
@@ -28,7 +29,7 @@ def test_create_order_file_format(tmp_path: Path):
 def test_order_record_charset_at_position_203(tmp_path: Path):
     """Character set is at positions 203-204; I1 = ISO-8859-1 (ESOL spec)."""
     auf_str = create_order_record(
-        file_path=tmp_path / "ESOL0156",   # Procedure ESOL0 + transfer no. 156
+        file_path=tmp_path / "ESOL0156",  # Procedure ESOL0 + transfer no. 156
         owner_ik="101777502",
         absender_ik="123456789",
         empfaenger_ik="661430035",
@@ -52,7 +53,7 @@ def test_generate_auf_from_file(tmp_path: Path):
         "NAM+Test+++\n"
         "UNT+000007+00001'\n"
         "UNZ+000001+00118'\n",
-        encoding="iso-8859-1"
+        encoding="iso-8859-1",
     )
 
     auf_file = generate_auf(sample_esol)
@@ -76,7 +77,7 @@ def test_generate_auf_with_out_dir(tmp_path: Path):
         "GES+00+100,00+100,00+0,00'\n"
         "UNT+000005+00001'\n"
         "UNZ+000001+00118'\n",
-        encoding="iso-8859-1"
+        encoding="iso-8859-1",
     )
     custom_out_dir = tmp_path / "custom_output"
     auf_file = generate_auf(sample_esol, out_dir=custom_out_dir)

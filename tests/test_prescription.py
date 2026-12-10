@@ -13,29 +13,31 @@ from py_esol.core import prescription as vo
 from py_esol.core.correction import parse_esol_records_summary
 
 # A complete SLLA record with ZHE, two diagnoses, and repeat appointments
-RAW_RECORD = "\n".join([
-    "UNB+UNOC:3+123456789+661430035+20260408:1200+00151+B+SL051293S04+2'",
-    "UNH+00001+SLGA:21:0:0'",
-    "FKT+01++123456789+101777502+101777502+123456789'",
-    "REC+76:0+20260408+1'",
-    "GES+00+237,49+237,49+33,77'",
-    "NAM+Testpraxis'",
-    "UNT+000006+00001'",
-    "UNH+00002+SLLA:21:0:0'",
-    "FKT+01++123456789+101777502+101777502'",
-    "REC+76:0+20260408+1'",
-    "INV+Z198653476+50000+1+00062'",
-    "NAD+Bail+Ludwig+19460530'",
-    "EHE+26:00502+54145+5,00+18,98+20260123+1,90'",
-    "EHE+26:00502+54145+5,00+18,98+20260130+1,90'",
-    "EHE+26:00502+54003+1,00+47,69+20260123+4,77'",
-    "ZHE+273806900+388623551+20260113+3+PS4+05+++++1++1100++0+1+3'",
-    "DIA+G30.1'",
-    "DIA+F00.1'",
-    "BES+237,49+33,77+23,77+10,00'",
-    "UNT+000010+00002'",
-    "UNZ+000002+00151'",
-])
+RAW_RECORD = "\n".join(
+    [
+        "UNB+UNOC:3+123456789+661430035+20260408:1200+00151+B+SL051293S04+2'",
+        "UNH+00001+SLGA:21:0:0'",
+        "FKT+01++123456789+101777502+101777502+123456789'",
+        "REC+76:0+20260408+1'",
+        "GES+00+237,49+237,49+33,77'",
+        "NAM+Testpraxis'",
+        "UNT+000006+00001'",
+        "UNH+00002+SLLA:21:0:0'",
+        "FKT+01++123456789+101777502+101777502'",
+        "REC+76:0+20260408+1'",
+        "INV+Z198653476+50000+1+00062'",
+        "NAD+Bail+Ludwig+19460530'",
+        "EHE+26:00502+54145+5,00+18,98+20260123+1,90'",
+        "EHE+26:00502+54145+5,00+18,98+20260130+1,90'",
+        "EHE+26:00502+54003+1,00+47,69+20260123+4,77'",
+        "ZHE+273806900+388623551+20260113+3+PS4+05+++++1++1100++0+1+3'",
+        "DIA+G30.1'",
+        "DIA+F00.1'",
+        "BES+237,49+33,77+23,77+10,00'",
+        "UNT+000010+00002'",
+        "UNZ+000002+00151'",
+    ]
+)
 
 
 @pytest.fixture
@@ -46,6 +48,7 @@ def record():
 
 
 # ------------------------------------------------------------------ Formatting
+
 
 def test_format_date():
     assert vo.format_date("20260113") == "13.01.2026"
@@ -60,6 +63,7 @@ def test_format_amount_german():
 
 
 # --------------------------------------------------------------- Leading symptoms
+
 
 def test_leading_symptoms_single_positions():
     decoded = vo.decode_leading_symptoms("1000")
@@ -87,6 +91,7 @@ def test_leading_symptoms_invalid():
 
 # -------------------------------------------------------------------- ZHE decode
 
+
 def test_zhe_fields_complete(record):
     zhe = record["verordnung"]
     assert not zhe.get("fehlt")
@@ -106,13 +111,15 @@ def test_zhe_fields_complete(record):
 
 
 def test_missing_zhe_is_detected():
-    raw = "\n".join([
-        "UNH+00002+SLLA:21:0:0'",
-        "INV+A1+31000+1+00001'",
-        "NAD+Muster+Max+19900101'",
-        "EHE+26:00501+54103+1,00+10,00+20260115+0,00'",
-        "BES+10,00+0,00+0,00+0,00'",
-    ])
+    raw = "\n".join(
+        [
+            "UNH+00002+SLLA:21:0:0'",
+            "INV+A1+31000+1+00001'",
+            "NAD+Muster+Max+19900101'",
+            "EHE+26:00501+54103+1,00+10,00+20260115+0,00'",
+            "BES+10,00+0,00+0,00+0,00'",
+        ]
+    )
     rec = parse_esol_records_summary(raw)[0]
     assert rec["verordnung"]["fehlt"] is True
     levels = [h["stufe"] for h in rec["verordnung_hinweise"]]
@@ -121,21 +128,24 @@ def test_missing_zhe_is_detected():
 
 # ------------------------------------------------------------ Diagnoses / SKZ / Context
 
+
 def test_diagnoses_are_collected(record):
     codes = [d["code"] for d in record["diagnosen"]]
     assert codes == ["G30.1", "F00.1"]
 
 
 def test_diagnosis_text_is_preserved():
-    raw = "\n".join([
-        "UNH+00002+SLLA:21:0:0'",
-        "INV+A1+31000+1+00001'",
-        "NAD+Muster+Max+19900101'",
-        "EHE+26:00501+54103+1,00+10,00+20260115+0,00'",
-        "ZHE+111111111+222222222+20260101+0+EN1+03+++++1++1000++0+1+1'",
-        "DIA+F91.9+Störung des Sozialverhaltens'",
-        "BES+10,00+0,00+0,00+0,00'",
-    ])
+    raw = "\n".join(
+        [
+            "UNH+00002+SLLA:21:0:0'",
+            "INV+A1+31000+1+00001'",
+            "NAD+Muster+Max+19900101'",
+            "EHE+26:00501+54103+1,00+10,00+20260115+0,00'",
+            "ZHE+111111111+222222222+20260101+0+EN1+03+++++1++1000++0+1+1'",
+            "DIA+F91.9+Störung des Sozialverhaltens'",
+            "BES+10,00+0,00+0,00+0,00'",
+        ]
+    )
     rec = parse_esol_records_summary(raw)[0]
     assert rec["diagnosen"][0]["text"] == "Störung des Sozialverhaltens"
 
@@ -149,6 +159,7 @@ def test_message_context_is_preserved(record):
 
 
 # ------------------------------------------------------------ Position grouping
+
 
 def test_positions_are_grouped(record):
     groups = record["positionsgruppen"]
@@ -173,12 +184,30 @@ def test_group_totals_match_bes(record):
 
 def test_different_unit_prices_stay_separate():
     positions = [
-        {"tag": "EHE", "code": "54103", "abr_code": "26", "tarif_kz": "00501",
-         "datum": "20260101", "anzahl": 1.0, "einzelbetrag": 10.0,
-         "gesamtbetrag": 10.0, "zuzahlung": 0.0, "zuzahlung_gesamt": 0.0},
-        {"tag": "EHE", "code": "54103", "abr_code": "26", "tarif_kz": "00501",
-         "datum": "20260102", "anzahl": 1.0, "einzelbetrag": 12.0,
-         "gesamtbetrag": 12.0, "zuzahlung": 0.0, "zuzahlung_gesamt": 0.0},
+        {
+            "tag": "EHE",
+            "code": "54103",
+            "abr_code": "26",
+            "tarif_kz": "00501",
+            "datum": "20260101",
+            "anzahl": 1.0,
+            "einzelbetrag": 10.0,
+            "gesamtbetrag": 10.0,
+            "zuzahlung": 0.0,
+            "zuzahlung_gesamt": 0.0,
+        },
+        {
+            "tag": "EHE",
+            "code": "54103",
+            "abr_code": "26",
+            "tarif_kz": "00501",
+            "datum": "20260102",
+            "anzahl": 1.0,
+            "einzelbetrag": 12.0,
+            "gesamtbetrag": 12.0,
+            "zuzahlung": 0.0,
+            "zuzahlung_gesamt": 0.0,
+        },
     ]
     groups = vo.group_positions(positions)
     assert len(groups) == 2
@@ -193,17 +222,20 @@ def test_treatment_summary(record):
 
 # --------------------------------------------------------------- Plausibility
 
+
 def _record_with_zhe(zhe_segment: str, extra: str = "") -> dict:
-    raw = "\n".join([
-        "UNH+00002+SLLA:21:0:0'",
-        "FKT+01++123456789+101777502+101777502'",
-        "INV+A1+31000+1+00001'",
-        "NAD+Muster+Max+19900101'",
-        "EHE+26:00501+54103+1,00+100,00+20260115+1,00'",
-        zhe_segment,
-        "DIA+F91.9'",
-        extra or "BES+100,00+11,00+1,00+10,00'",
-    ])
+    raw = "\n".join(
+        [
+            "UNH+00002+SLLA:21:0:0'",
+            "FKT+01++123456789+101777502+101777502'",
+            "INV+A1+31000+1+00001'",
+            "NAD+Muster+Max+19900101'",
+            "EHE+26:00501+54103+1,00+100,00+20260115+1,00'",
+            zhe_segment,
+            "DIA+F91.9'",
+            extra or "BES+100,00+11,00+1,00+10,00'",
+        ]
+    )
     return parse_esol_records_summary(raw)[0]
 
 
@@ -220,14 +252,16 @@ def test_hint_copayment_exempt_with_copayment():
 
 
 def test_hint_missing_diagnosis():
-    raw = "\n".join([
-        "UNH+00002+SLLA:21:0:0'",
-        "INV+A1+31000+1+00001'",
-        "NAD+Muster+Max+19900101'",
-        "EHE+26:00501+54103+1,00+10,00+20260115+0,00'",
-        "ZHE+111111111+222222222+20260101+0+EN1+03+++++1++1000++0+1+1'",
-        "BES+10,00+0,00+0,00+0,00'",
-    ])
+    raw = "\n".join(
+        [
+            "UNH+00002+SLLA:21:0:0'",
+            "INV+A1+31000+1+00001'",
+            "NAD+Muster+Max+19900101'",
+            "EHE+26:00501+54103+1,00+10,00+20260115+0,00'",
+            "ZHE+111111111+222222222+20260101+0+EN1+03+++++1++1000++0+1+1'",
+            "BES+10,00+0,00+0,00+0,00'",
+        ]
+    )
     rec = parse_esol_records_summary(raw)[0]
     assert any("DIA" in h["text"] for h in rec["verordnung_hinweise"])
 
@@ -245,6 +279,7 @@ def test_no_hints_for_plausible_prescription():
 
 
 # ----------------------------------------------------------------- Code lists
+
 
 def test_code_lists_file_is_readable():
     path = code_lists.source_path()
@@ -284,12 +319,17 @@ def test_code_lists_unknown_code_is_not_guessed():
 
 def test_code_lists_position_by_billing_code(tmp_path, monkeypatch):
     custom = tmp_path / "codelisten.json"
-    custom.write_text(json.dumps({
-        "positionsnummern": {
-            "*": {"59702": "Allgemeine Position"},
-            "26": {"54103": "Ergo-Einzelbehandlung"},
-        }
-    }), encoding="utf-8")
+    custom.write_text(
+        json.dumps(
+            {
+                "positionsnummern": {
+                    "*": {"59702": "Allgemeine Position"},
+                    "26": {"54103": "Ergo-Einzelbehandlung"},
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
 
     # Clear the HMP source too — otherwise fallback to the GKV master file
     # kicks in and resolves 54103 via X4103.
@@ -306,9 +346,7 @@ def test_code_lists_position_by_billing_code(tmp_path, monkeypatch):
         # remedy catalog remains as the third tier and knows 54103 via X4103.
         # Verify that the occupational-therapy custom label is NOT returned.
         assert code_lists.lookup_position("54103", "99") != "Ergo-Einzelbehandlung"
-        assert code_lists.describe_position("99999", "26").endswith(
-            f"({code_lists.NO_PLAIN_TEXT})"
-        )
+        assert code_lists.describe_position("99999", "26").endswith(f"({code_lists.NO_PLAIN_TEXT})")
     finally:
         monkeypatch.delenv("PY_ESOL_CODELISTEN", raising=False)
         monkeypatch.delenv("PY_ESOL_HEILMITTELPREISE", raising=False)
@@ -332,6 +370,7 @@ def test_code_lists_corrupt_file_does_not_crash(tmp_path, monkeypatch):
 
 
 # ------------------------------------------------------- Schema field naming
+
 
 def test_segment_field_rows_uses_schema():
     rows = vo.segment_field_rows("ZHE", ["243203100", "933473451", "20260116", "3", "PS3"])
@@ -357,6 +396,7 @@ def test_segment_field_rows_composite_is_expanded():
 
 # ---------------------------------------------------------------- Text output
 
+
 def test_prescription_text_lines(record):
     text = "\n".join(vo.prescription_text_lines(record))
     assert "13.01.2026" in text
@@ -366,6 +406,7 @@ def test_prescription_text_lines(record):
 
 
 # ------------------------------------------------- Keys from Annex 3 TP 5
+
 
 def test_copayment_indicator_matches_annex_3():
     """
@@ -426,7 +467,9 @@ def test_billing_code_remedy_area():
     assert code_lists.lookup("abrechnungscode", "71") == "Podologen"
     # Key list is complete, including codes from other areas
     assert code_lists.lookup("abrechnungscode", "11").startswith("Apotheke")
-    assert code_lists.lookup("abrechnungscode", "B1").startswith("Leistungserbringer von Modellvorhaben")
+    assert code_lists.lookup("abrechnungscode", "B1").startswith(
+        "Leistungserbringer von Modellvorhaben"
+    )
     # 64 is explicitly marked unassigned by the annex — from the source, not guessed.
     assert code_lists.lookup("abrechnungscode", "64") == "nicht besetzt"
     # Unknown keys remain without text
@@ -440,15 +483,32 @@ def test_diagnosis_groups_of_all_five_areas():
     is stored in its own field instead of being prefixed to the plain text.
     """
     table = code_lists.load_diagnosis_groups().get("diagnosegruppen", {})
-    for code in ("WS", "EX", "SO5", "SB3", "EN1", "PS4", "ST1", "SP6", "RE2",
-                 "DF", "QF", "UI1", "SAS", "CF"):
+    for code in (
+        "WS",
+        "EX",
+        "SO5",
+        "SB3",
+        "EN1",
+        "PS4",
+        "ST1",
+        "SP6",
+        "RE2",
+        "DF",
+        "QF",
+        "UI1",
+        "SAS",
+        "CF",
+    ):
         assert table.get(code), f"Diagnosis group {code} missing"
 
     assert code_lists.diagnosis_group_info("EN1")["bereich"] == "Maßnahmen der Ergotherapie"
-    assert code_lists.diagnosis_group_info("SP4")["bereich"] == \
-        "Maßnahmen der Stimm-, Sprech-, Sprach- und Schlucktherapie"
-    assert code_lists.diagnosis_group_info("DF")["bereich"] == \
-        "Maßnahmen der Podologischen Therapie"
+    assert (
+        code_lists.diagnosis_group_info("SP4")["bereich"]
+        == "Maßnahmen der Stimm-, Sprech-, Sprach- und Schlucktherapie"
+    )
+    assert (
+        code_lists.diagnosis_group_info("DF")["bereich"] == "Maßnahmen der Podologischen Therapie"
+    )
 
     # EE1/EE2 only existed in the earlier differing version — KBV keys
     # nutritional therapy as SAS and CF.
@@ -479,12 +539,12 @@ def test_unknown_code_shows_no_plain_text():
 
 def test_populated_lists_from_annex_3():
     """Lists populated during the cross-check against Annex 3."""
-    assert code_lists.lookup("verordnungsart", "05").startswith(
-        "Verordnung nach § 13a HeilM-RL"
-    )
+    assert code_lists.lookup("verordnungsart", "05").startswith("Verordnung nach § 13a HeilM-RL")
     assert code_lists.lookup("verordnungsart", "01") == "nicht belegt"
-    assert code_lists.lookup("verordnungsbesonderheiten", "4") == \
-        "Verordnung im Rahmen des Entlassmanagements"
+    assert (
+        code_lists.lookup("verordnungsbesonderheiten", "4")
+        == "Verordnung im Rahmen des Entlassmanagements"
+    )
     # There is no key value 0 — it was previously in there as a placeholder
     assert code_lists.lookup("verordnungsbesonderheiten", "0") == ""
     assert code_lists.lookup("genehmigungsart", "B2").startswith("Heilmittel:")
@@ -496,6 +556,7 @@ def test_populated_lists_from_annex_3():
 
 # ------------------------------------------------- Provider group
 
+
 def test_provider_group_splits_7_digits():
     group = vo.provider_group("26", "00501")
     assert group["abr_code"] == "26"
@@ -506,8 +567,9 @@ def test_provider_group_splits_7_digits():
     # 501 falls under "all remaining digit/letter combinations" in Annex 3,
     # section 8.1.5.2: special tariff agreement. That is the annex's wording,
     # not guessed — previously nothing stood here.
-    assert group["sondertarif_text"] == \
-        "Special tariff agreement between service providers and payers"
+    assert (
+        group["sondertarif_text"] == "Special tariff agreement between service providers and payers"
+    )
     assert "Ergotherapeut" in group["text"]
     assert "special tariff 501" in group["text"] or "Sondertarif 501" in group["text"]
 

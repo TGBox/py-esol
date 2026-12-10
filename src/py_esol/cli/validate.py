@@ -6,14 +6,12 @@ import json
 import sys
 from pathlib import Path
 
-from py_esol.core.validator import EsolValidator
 from py_esol.core.result import ValidationResult
+from py_esol.core.validator import EsolValidator
 from py_esol.i18n import add_lang_argument, tr
 
 
-def output_text(
-    file_path: str, result: ValidationResult, max_level: int
-) -> None:
+def output_text(file_path: str, result: ValidationResult, max_level: int) -> None:
     """Print human-readable validation results to stdout."""
     print(tr("Validation: {file_path}").format(file_path=file_path))
     print("-" * 60)
@@ -30,7 +28,9 @@ def output_text(
             if level_errors:
                 parts.append(tr("{n_stufe_errors} errors").format(n_stufe_errors=len(level_errors)))
             if level_warnings:
-                parts.append(tr("{n_stufe_warnings} warnings").format(n_stufe_warnings=len(level_warnings)))
+                parts.append(
+                    tr("{n_stufe_warnings} warnings").format(n_stufe_warnings=len(level_warnings))
+                )
             print(tr("Check level {stufe}: {liste}").format(stufe=level, liste=", ".join(parts)))
 
         # Stop reporting if Level 1 or 2 failed
@@ -66,9 +66,7 @@ def output_text(
     )
 
 
-def output_json(
-    file_path: str, result: ValidationResult, max_level: int
-) -> None:
+def output_json(file_path: str, result: ValidationResult, max_level: int) -> None:
     """Print JSON-formatted validation results to stdout."""
     errors = [
         {
@@ -150,7 +148,10 @@ def main() -> None:
     file_path = Path(args.file)
     if not file_path.is_file():
         if not args.quiet:
-            print(tr("Error: File not found: {file_path}").format(file_path=file_path), file=sys.stderr)
+            print(
+                tr("Error: File not found: {file_path}").format(file_path=file_path),
+                file=sys.stderr,
+            )
         sys.exit(2)
 
     validator = EsolValidator()

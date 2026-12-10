@@ -1,8 +1,7 @@
-from typing import List
-from py_esol.rules.base import RuleInterface
 from py_esol.core.context import ValidationContext
 from py_esol.core.error import ValidationError
 from py_esol.i18n import tr
+from py_esol.rules.base import RuleInterface
 
 
 class VersionRule(RuleInterface):
@@ -27,8 +26,8 @@ class VersionRule(RuleInterface):
     def get_level(self) -> int:
         return 1
 
-    def validate(self, context) -> List:
-        errors = []
+    def validate(self, context: ValidationContext) -> list[ValidationError]:
+        errors: list[ValidationError] = []
         unh_segments = context.find_all_segments("UNH")
 
         if not unh_segments:
@@ -63,10 +62,13 @@ class VersionRule(RuleInterface):
                         1,
                         "1.1.13",
                         tr(
-                            "UNH segment at position {index}: Invalid message identifier \"{msg_id_str}\". Permitted: {liste}."
-                        ).format(index=index, msg_id_str=msg_id_str, liste=", ".join(all_valid_types)),
+                            "UNH segment at position {index}: Invalid message identifier "
+                            '"{msg_id_str}". Permitted: {liste}.'
+                        ).format(
+                            index=index, msg_id_str=msg_id_str, liste=", ".join(all_valid_types)
+                        ),
                         "UNH",
-                        f"{index}",
+                        index,
                     )
                 )
 
@@ -92,7 +94,8 @@ class VersionRule(RuleInterface):
                     1,
                     "1.1.12",
                     tr(
-                        "Different TA versions found in one file: {found}. A file may only contain invoices of one TA version."
+                        "Different TA versions found in one file: {found}. "
+                        "A file may only contain invoices of one TA version."
                     ).format(found=found),
                     "UNH",
                 )
@@ -105,14 +108,17 @@ class VersionRule(RuleInterface):
                     context.create_validation_error(
                         1,
                         "1.1.12",
-                        tr("UNH message identifier references version \"{version}\", expected: {expected}.").format(version=version, expected=expected),
+                        tr(
+                            'UNH message identifier references version "{version}", '
+                            "expected: {expected}."
+                        ).format(version=version, expected=expected),
                         "UNH",
                     )
                 )
 
         return errors
 
-    def _is_legacy_version_allowed(self, context) -> bool:
+    def _is_legacy_version_allowed(self, context: ValidationContext) -> bool:
         unb_segment = context.find_first_segment("UNB")
         if unb_segment is None:
             return False

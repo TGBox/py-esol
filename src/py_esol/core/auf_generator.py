@@ -12,11 +12,10 @@ Example:
 
 import re
 from pathlib import Path
-from typing import Optional, Tuple
 
+from py_esol.i18n import tr
 from py_esol.parser.segment_tokenizer import SegmentTokenizer
 from py_esol.rules.level3.content_helper import ContentHelper
-from py_esol.i18n import tr
 
 
 def create_order_record(
@@ -54,7 +53,9 @@ def create_order_record(
     if not re.fullmatch(r"[A-Z]{4}[0-9]{4}", short_name):
         raise ValueError(
             tr(
-                "File name '{kurzel}' does not fit the order record: exactly 8 characters of procedure code and transfer number are expected, e.g. ESOL0156. Please rename the file accordingly."
+                "File name '{kurzel}' does not fit the order record: exactly 8 characters "
+                "of procedure code and transfer number are expected, e.g. ESOL0156. "
+                "Please rename the file accordingly."
             ).format(kurzel=short_name)
         )
     clean_timestamp = str(timestamp).replace(":", "").strip()
@@ -67,55 +68,59 @@ def create_order_record(
     logical_name_str = str(logischer_name).strip()
     if len(logical_name_str) > 11:
         raise ValueError(
-            tr("Logical file name '{logischer_name_str}' is longer than 11 characters.").format(logischer_name_str=logical_name_str)
+            tr("Logical file name '{logischer_name_str}' is longer than 11 characters.").format(
+                logischer_name_str=logical_name_str
+            )
         )
     logical_name_str = logical_name_str.ljust(11)
 
     buf = []
-    buf.append("500000")                             # Identifier (6)
-    buf.append("01")                                 # Version (2)
-    buf.append("00000348")                           # Order record length (8)
-    buf.append("000")                                # Sequence number (3)
-    buf.append(short_name)                           # Procedure identifier / file name (8)
-    buf.append("     ")                              # Specification (5 spaces)
-    buf.append(sender_padded)                        # Sender IK owner (15)
-    buf.append(sender_padded)                        # Sender IK physical (15)
-    buf.append(recipient_padded)                     # Recipient IK (15)
-    buf.append(recipient_padded)                     # Recipient IK (15)
-    buf.append("000000")                             # Error number (6)
-    buf.append("000000")                             # Error action (6)
-    buf.append(logical_name_str)                     # Logical file name (11)
-    buf.append(clean_timestamp)                      # Created date/time CCYYMMDDhhmmss (14)
-    buf.append(clean_timestamp)                      # Sent date/time CCYYMMDDhhmmss (14)
-    buf.append("00000000000000")                     # Received date/time 1 (14)
-    buf.append("00000000000000")                     # Received date/time 2 (14)
-    buf.append("000000")                             # Version (6)
-    buf.append("0")                                  # Correction flag (1)
-    buf.append(f"{size:012d}")                       # Payload file size (12)
-    buf.append(f"{size:012d}")                       # Compressed file size (12)
-    buf.append(encoding_code.ljust(2)[:2])          # Charset (pos 203-204): I1=ISO-8859-1, I5=ISO-8859-15
-    buf.append("00")                                 # Compression (2)
-    buf.append("00")                                 # Encryption (2)
-    buf.append("00")                                 # Electronic signature (2)
-    buf.append("   ")                                # Record format (3)
-    buf.append("00000")                              # Record length (5)
-    buf.append("00000000")                           # Block length (8)
-    buf.append("0")                                  # Flag (1)
-    buf.append("00")                                 # Repeat counter (2)
-    buf.append("5")                                  # Transfer route (1)
-    buf.append("0000000000")                         # Deferred dispatch (10)
-    buf.append("000000")                             # Status (6)
-    buf.append(" " * 28)                             # Info field 1 (28)
-    buf.append(" " * 44)                             # Info field 2 (44)
-    buf.append(" " * 30)                             # Info field 3 (30)
+    buf.append("500000")  # Identifier (6)
+    buf.append("01")  # Version (2)
+    buf.append("00000348")  # Order record length (8)
+    buf.append("000")  # Sequence number (3)
+    buf.append(short_name)  # Procedure identifier / file name (8)
+    buf.append("     ")  # Specification (5 spaces)
+    buf.append(sender_padded)  # Sender IK owner (15)
+    buf.append(sender_padded)  # Sender IK physical (15)
+    buf.append(recipient_padded)  # Recipient IK (15)
+    buf.append(recipient_padded)  # Recipient IK (15)
+    buf.append("000000")  # Error number (6)
+    buf.append("000000")  # Error action (6)
+    buf.append(logical_name_str)  # Logical file name (11)
+    buf.append(clean_timestamp)  # Created date/time CCYYMMDDhhmmss (14)
+    buf.append(clean_timestamp)  # Sent date/time CCYYMMDDhhmmss (14)
+    buf.append("00000000000000")  # Received date/time 1 (14)
+    buf.append("00000000000000")  # Received date/time 2 (14)
+    buf.append("000000")  # Version (6)
+    buf.append("0")  # Correction flag (1)
+    buf.append(f"{size:012d}")  # Payload file size (12)
+    buf.append(f"{size:012d}")  # Compressed file size (12)
+    buf.append(encoding_code.ljust(2)[:2])  # Charset (pos 203-204): I1=ISO-8859-1, I5=ISO-8859-15
+    buf.append("00")  # Compression (2)
+    buf.append("00")  # Encryption (2)
+    buf.append("00")  # Electronic signature (2)
+    buf.append("   ")  # Record format (3)
+    buf.append("00000")  # Record length (5)
+    buf.append("00000000")  # Block length (8)
+    buf.append("0")  # Flag (1)
+    buf.append("00")  # Repeat counter (2)
+    buf.append("5")  # Transfer route (1)
+    buf.append("0000000000")  # Deferred dispatch (10)
+    buf.append("000000")  # Status (6)
+    buf.append(" " * 28)  # Info field 1 (28)
+    buf.append(" " * 44)  # Info field 2 (44)
+    buf.append(" " * 30)  # Info field 3 (30)
 
     record = "".join(buf)
     if len(record) != 348:
-        raise ValueError(tr("Order record has {n_satz} instead of 348 characters.").format(n_satz=len(record)))
+        raise ValueError(
+            tr("Order record has {n_satz} instead of 348 characters.").format(n_satz=len(record))
+        )
     return record
 
 
-def parse_esol_file(file_path: Path) -> Tuple[str, str, str, str, str, int]:
+def parse_esol_file(file_path: Path) -> tuple[str, str, str, str, str, int]:
     """Read an ESOL file and extract UNB and FKT header fields.
 
     Args:
@@ -158,8 +163,8 @@ def parse_esol_file(file_path: Path) -> Tuple[str, str, str, str, str, int]:
 
 def generate_auf(
     input_path: Path,
-    output_path: Optional[Path] = None,
-    out_dir: Optional[Path] = None,
+    output_path: Path | None = None,
+    out_dir: Path | None = None,
 ) -> Path:
     """Generate the ``.auf`` order file for a given ESOL payload file.
 

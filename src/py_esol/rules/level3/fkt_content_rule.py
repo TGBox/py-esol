@@ -1,11 +1,10 @@
-from typing import Any, Dict, List
+from typing import Any
 
-from py_esol.core.error import ValidationError
-from py_esol.rules.level3.content_helper import ContentHelper
-from py_esol.rules.base import RuleInterface
 from py_esol.core.context import ValidationContext
 from py_esol.core.error import ValidationError
 from py_esol.i18n import tr
+from py_esol.rules.base import RuleInterface
+from py_esol.rules.level3.content_helper import ContentHelper
 
 
 class FktContentRule(RuleInterface):
@@ -16,10 +15,10 @@ class FktContentRule(RuleInterface):
     def get_level(self) -> int:
         return 3
 
-    def validate(self, context: Any) -> List[Any]:
-        errors = []
+    def validate(self, context: ValidationContext) -> list[ValidationError]:
+        errors: list[ValidationError] = []
         messages = context.get_messages()
-        slga_data = []
+        slga_data: list[dict[str, str | None]] = []
 
         for msg in messages:
             for seg in msg.get("segments", []):
@@ -33,9 +32,7 @@ class FktContentRule(RuleInterface):
                     slga_data.append(
                         {
                             "vk": ContentHelper.get_field(seg, 0),
-                            "ikRechnungssteller": ContentHelper.get_field(
-                                seg, 2
-                            ),
+                            "ikRechnungssteller": ContentHelper.get_field(seg, 2),
                             "ikKostentraeger": ContentHelper.get_field(seg, 3),
                             "ikKrankenkasse": ContentHelper.get_field(seg, 4),
                             "ikAbsender": ContentHelper.get_field(seg, 5),
@@ -50,9 +47,9 @@ class FktContentRule(RuleInterface):
         return errors
 
     def _validate_slga_fkt(
-        self, seg: Dict[str, Any], msg: Dict[str, Any], context: Any
-    ) -> List[Any]:
-        errors = []
+        self, seg: dict[str, Any], msg: dict[str, Any], context: ValidationContext
+    ) -> list[ValidationError]:
+        errors: list[ValidationError] = []
         seg_index = msg["start"] + self._find_segment_offset(msg, "FKT")
 
         vk = ContentHelper.get_field(seg, 0)
@@ -61,7 +58,10 @@ class FktContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.2.1",
-                    tr("SLGA.FKT: Processing code \"{vk}\" is invalid. Permitted: 01, 02, 03, 04, 10.").format(vk=vk),
+                    tr(
+                        'SLGA.FKT: Processing code "{vk}" is invalid. '
+                        "Permitted: 01, 02, 03, 04, 10."
+                    ).format(vk=vk),
                     "FKT",
                     seg_index,
                 )
@@ -73,7 +73,9 @@ class FktContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.2.2",
-                    tr("SLGA.FKT: Collective invoice, if given, must be \"J\", found: \"{sammelr}\".").format(sammelr=collective_flag),
+                    tr(
+                        'SLGA.FKT: Collective invoice, if given, must be "J", found: "{sammelr}".'
+                    ).format(sammelr=collective_flag),
                     "FKT",
                     seg_index,
                 )
@@ -96,7 +98,9 @@ class FktContentRule(RuleInterface):
                         ValidationError.error(
                             3,
                             "1.3.2.3",
-                            tr("SLGA.FKT: {field_name} \"{ik_value}\" is not a valid 9-digit IK.").format(field_name=field_name, ik_value=ik_value),
+                            tr(
+                                'SLGA.FKT: {field_name} "{ik_value}" is not a valid 9-digit IK.'
+                            ).format(field_name=field_name, ik_value=ik_value),
                             "FKT",
                             seg_index,
                         )
@@ -106,7 +110,9 @@ class FktContentRule(RuleInterface):
                         ValidationError.warning(
                             3,
                             "1.3.2.3",
-                            tr("SLGA.FKT: {field_name} \"{ik_value}\" has an invalid check digit.").format(field_name=field_name, ik_value=ik_value),
+                            tr(
+                                'SLGA.FKT: {field_name} "{ik_value}" has an invalid check digit.'
+                            ).format(field_name=field_name, ik_value=ik_value),
                             "FKT",
                             seg_index,
                         )
@@ -121,7 +127,10 @@ class FktContentRule(RuleInterface):
                     ValidationError.error(
                         3,
                         "1.3.2.4",
-                        tr("SLGA.FKT: IK sender \"{ik_absender}\" does not match UNB sender \"{unb_absender}\".").format(ik_absender=ik_sender, unb_absender=unb_sender),
+                        tr(
+                            'SLGA.FKT: IK sender "{ik_absender}" does not match '
+                            'UNB sender "{unb_absender}".'
+                        ).format(ik_absender=ik_sender, unb_absender=unb_sender),
                         "FKT",
                         seg_index,
                     )
@@ -130,9 +139,12 @@ class FktContentRule(RuleInterface):
         return errors
 
     def _validate_slla_fkt(
-        self, seg: Dict[str, Any], msg: Dict[str, Any], slga_data: List[Dict[str, Any]]
-    ) -> List[Any]:
-        errors = []
+        self,
+        seg: dict[str, Any],
+        msg: dict[str, Any],
+        slga_data: list[dict[str, str | None]],
+    ) -> list[ValidationError]:
+        errors: list[ValidationError] = []
         seg_index = msg["start"] + self._find_segment_offset(msg, "FKT")
 
         vk = ContentHelper.get_field(seg, 0)
@@ -141,7 +153,7 @@ class FktContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.3.1",
-                    tr("SLLA.FKT: Processing code \"{vk}\" is invalid.").format(vk=vk),
+                    tr('SLLA.FKT: Processing code "{vk}" is invalid.').format(vk=vk),
                     "FKT",
                     seg_index,
                 )
@@ -159,7 +171,9 @@ class FktContentRule(RuleInterface):
                     ValidationError.error(
                         3,
                         "1.3.3.1",
-                        tr("SLLA.FKT: {field_name} \"{ik_value}\" is not a valid 9-digit IK.").format(field_name=field_name, ik_value=ik_value),
+                        tr('SLLA.FKT: {field_name} "{ik_value}" is not a valid 9-digit IK.').format(
+                            field_name=field_name, ik_value=ik_value
+                        ),
                         "FKT",
                         seg_index,
                     )
@@ -175,23 +189,24 @@ class FktContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.3.1",
-                    tr("SLLA.FKT: Processing code \"{vk}\" does not match SLGA.FKT.VK \"{vk2}\".").format(vk=vk, vk2=slga["vk"]),
+                    tr(
+                        'SLLA.FKT: Processing code "{vk}" does not match SLGA.FKT.VK "{vk2}".'
+                    ).format(vk=vk, vk2=slga["vk"]),
                     "FKT",
                     seg_index,
                 )
             )
 
         ik_le = ContentHelper.get_field(seg, 2)
-        if (
-            ik_le
-            and slga["ikRechnungssteller"]
-            and ik_le != slga["ikRechnungssteller"]
-        ):
+        if ik_le and slga["ikRechnungssteller"] and ik_le != slga["ikRechnungssteller"]:
             errors.append(
                 ValidationError.error(
                     3,
                     "1.3.3.2",
-                    tr("SLLA.FKT: IK service provider \"{ik_le}\" does not match SLGA.FKT.IK invoicing party \"{ikRechnungssteller}\".").format(ik_le=ik_le, ikRechnungssteller=slga["ikRechnungssteller"]),
+                    tr(
+                        'SLLA.FKT: IK service provider "{ik_le}" does not match '
+                        'SLGA.FKT.IK invoicing party "{ikRechnungssteller}".'
+                    ).format(ik_le=ik_le, ikRechnungssteller=slga["ikRechnungssteller"]),
                     "FKT",
                     seg_index,
                 )
@@ -203,7 +218,10 @@ class FktContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.3.3",
-                    tr("SLLA.FKT: IK payer \"{ik_kt}\" does not match SLGA.FKT.IK payer \"{ikKostentraeger}\".").format(ik_kt=ik_kt, ikKostentraeger=slga["ikKostentraeger"]),
+                    tr(
+                        'SLLA.FKT: IK payer "{ik_kt}" does not match '
+                        'SLGA.FKT.IK payer "{ikKostentraeger}".'
+                    ).format(ik_kt=ik_kt, ikKostentraeger=slga["ikKostentraeger"]),
                     "FKT",
                     seg_index,
                 )
@@ -215,7 +233,10 @@ class FktContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.3.4",
-                    tr("SLLA.FKT: IK health insurer \"{ik_kk}\" does not match SLGA.FKT.IK health insurer \"{ikKrankenkasse}\".").format(ik_kk=ik_kk, ikKrankenkasse=slga["ikKrankenkasse"]),
+                    tr(
+                        'SLLA.FKT: IK health insurer "{ik_kk}" does not match '
+                        'SLGA.FKT.IK health insurer "{ikKrankenkasse}".'
+                    ).format(ik_kk=ik_kk, ikKrankenkasse=slga["ikKrankenkasse"]),
                     "FKT",
                     seg_index,
                 )
@@ -223,7 +244,7 @@ class FktContentRule(RuleInterface):
 
         return errors
 
-    def _find_segment_offset(self, msg: Dict[str, Any], tag: str) -> int:
+    def _find_segment_offset(self, msg: dict[str, Any], tag: str) -> int:
         for idx, seg in enumerate(msg.get("segments", [])):
             if seg.get("tag") == tag:
                 return idx

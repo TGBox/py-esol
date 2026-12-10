@@ -9,19 +9,13 @@ import sys
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
-from typing import Dict, Any, Optional
+from typing import Any
 
 from py_esol import theme as theme_manager
-
-# Ensure project root is in sys.path
-project_root = Path(__file__).resolve().parent
-if str(project_root) not in sys.path:
-    sys.path.insert(0, str(project_root))
-
-from py_esol.parser.segment_tokenizer import SegmentTokenizer
+from py_esol.core.correction import format_date_german, parse_segment_fields, read_esol_file_text
 from py_esol.core.cover_sheet import generate_cover_sheet_pdf
-from py_esol.core.correction import parse_segment_fields, read_esol_file_text, format_date_german
 from py_esol.i18n import tr
+from py_esol.parser.segment_tokenizer import SegmentTokenizer
 
 CONFIG_KEY = "begleitzettel"
 
@@ -54,13 +48,13 @@ def build_window_line(*teile: str) -> str:
     return ", ".join(t.strip() for t in teile if t and t.strip())
 
 
-def load_remembered_values() -> Dict[str, Any]:
+def load_remembered_values() -> dict[str, Any]:
     """Load the most recently used cover sheet values from user config."""
     stored = theme_manager.load_config().get(CONFIG_KEY, {})
     return stored if isinstance(stored, dict) else {}
 
 
-def save_remembered_values(data: Dict[str, str]) -> None:
+def save_remembered_values(data: dict[str, str]) -> None:
     """Persist constant fields as well as insurer name and recipient per payer IK."""
     values = load_remembered_values()
     for key in GEMERKTE_FELDER:
@@ -78,7 +72,7 @@ def save_remembered_values(data: Dict[str, str]) -> None:
     theme_manager.save_config({CONFIG_KEY: values})
 
 
-def values_for_ik(gemerkt: Dict[str, Any], ik: str) -> Dict[str, str]:
+def values_for_ik(gemerkt: dict[str, Any], ik: str) -> dict[str, str]:
     """Return stored insurer name and recipient lines for this IK (or {} if none)."""
     payer_info = gemerkt.get("kostentraeger", {})
     if not isinstance(payer_info, dict):
@@ -89,7 +83,7 @@ def values_for_ik(gemerkt: Dict[str, Any], ik: str) -> Dict[str, str]:
     return {key: str(entry.get(key, "")) for key in FELDER_JE_IK}
 
 
-def extract_cover_sheet_defaults(file_path: Path) -> Dict[str, str]:
+def extract_cover_sheet_defaults(file_path: Path) -> dict[str, str]:
     """Extract default billing values from an ESOL file for the cover sheet form."""
     defaults = {
         "ik_kostentraeger": "",
@@ -161,7 +155,7 @@ def extract_cover_sheet_defaults(file_path: Path) -> Dict[str, str]:
 class CoverSheetDialog(tk.Toplevel):
     """Modal dialog for configuring and generating cover sheet PDF documents."""
 
-    def __init__(self, parent: tk.Tk, esol_file_path: Optional[str] = None):
+    def __init__(self, parent: tk.Misc, esol_file_path: str | None = None) -> None:
         super().__init__(parent)
 
         self.esol_file_path = Path(esol_file_path) if esol_file_path else None
@@ -170,7 +164,9 @@ class CoverSheetDialog(tk.Toplevel):
         self.minsize(700, 620)
 
         # Make window modal
-        self.transient(parent)
+        top = parent if isinstance(parent, tk.Wm) else parent.winfo_toplevel()
+        if isinstance(top, tk.Wm):
+            self.transient(top)
         self.grab_set()
 
         theme_manager.apply_theme(self)
@@ -178,13 +174,15 @@ class CoverSheetDialog(tk.Toplevel):
         self._setup_ui()
         self._load_defaults()
 
-    def _setup_ui(self):
+    def _setup_ui(self) -> None:
         # Outer container with padding & canvas scrollbar if screen is small
         main_frame = ttk.Frame(self, padding=10)
         main_frame.pack(fill="both", expand=True)
 
         # --- Section 1: Sender (practice information) ---
-        sec_sender = ttk.LabelFrame(main_frame, text=tr(" 1. Sender (practice information) "), padding=8)
+        sec_sender = ttk.LabelFrame(
+            main_frame, text=tr(" 1. Sender (practice information) "), padding=8
+        )
         sec_sender.pack(fill="x", padx=5, pady=4)
 
         sec_sender.columnconfigure(1, weight=1)
@@ -198,7 +196,9 @@ class CoverSheetDialog(tk.Toplevel):
         self.ent_abs_strasse = ttk.Entry(sec_sender)
         self.ent_abs_strasse.grid(row=0, column=3, sticky="ew", padx=4, pady=2)
 
-        ttk.Label(sec_sender, text=tr("Postal code & city:")).grid(row=1, column=0, sticky="w", pady=2)
+        ttk.Label(sec_sender, text=tr("Postal code & city:")).grid(
+            row=1, column=0, sticky="w", pady=2
+        )
         self.ent_abs_plz_ort = ttk.Entry(sec_sender)
         self.ent_abs_plz_ort.grid(row=1, column=1, sticky="ew", padx=4, pady=2)
 
@@ -211,7 +211,9 @@ class CoverSheetDialog(tk.Toplevel):
         self.ent_abs_email.grid(row=2, column=1, columnspan=3, sticky="ew", padx=4, pady=2)
 
         # --- Section 2: Envelope window sender line (short address) ---
-        sec_window = ttk.LabelFrame(main_frame, text=tr(" 2. Sender line (in the envelope window) "), padding=8)
+        sec_window = ttk.LabelFrame(
+            main_frame, text=tr(" 2. Sender line (in the envelope window) "), padding=8
+        )
         sec_window.pack(fill="x", padx=5, pady=4)
         sec_window.columnconfigure(1, weight=1)
 
@@ -220,23 +222,33 @@ class CoverSheetDialog(tk.Toplevel):
         self.ent_fensterzeile.grid(row=0, column=1, sticky="ew", padx=4, pady=2)
 
         # Sync button to generate window line from sender details
-        btn_sync = ttk.Button(sec_window, text=tr("Generate from sender"), command=self._generate_window_line)
+        btn_sync = ttk.Button(
+            sec_window, text=tr("Generate from sender"), command=self._generate_window_line
+        )
         btn_sync.grid(row=0, column=2, padx=4, pady=2)
 
         # --- Section 3: Recipient (clearing center / receiving office) ---
-        sec_recipient = ttk.LabelFrame(main_frame, text=tr(" 3. Recipient (address field) "), padding=8)
+        sec_recipient = ttk.LabelFrame(
+            main_frame, text=tr(" 3. Recipient (address field) "), padding=8
+        )
         sec_recipient.pack(fill="x", padx=5, pady=4)
         sec_recipient.columnconfigure(1, weight=1)
 
-        ttk.Label(sec_recipient, text=tr("Name / line 1:")).grid(row=0, column=0, sticky="w", pady=2)
+        ttk.Label(sec_recipient, text=tr("Name / line 1:")).grid(
+            row=0, column=0, sticky="w", pady=2
+        )
         self.ent_empf_1 = ttk.Entry(sec_recipient)
         self.ent_empf_1.grid(row=0, column=1, sticky="ew", padx=4, pady=2)
 
-        ttk.Label(sec_recipient, text=tr("Street / line 2:")).grid(row=1, column=0, sticky="w", pady=2)
+        ttk.Label(sec_recipient, text=tr("Street / line 2:")).grid(
+            row=1, column=0, sticky="w", pady=2
+        )
         self.ent_empf_2 = ttk.Entry(sec_recipient)
         self.ent_empf_2.grid(row=1, column=1, sticky="ew", padx=4, pady=2)
 
-        ttk.Label(sec_recipient, text=tr("Postal code city / line 3:")).grid(row=2, column=0, sticky="w", pady=2)
+        ttk.Label(sec_recipient, text=tr("Postal code city / line 3:")).grid(
+            row=2, column=0, sticky="w", pady=2
+        )
         self.ent_empf_3 = ttk.Entry(sec_recipient)
         self.ent_empf_3.grid(row=2, column=1, sticky="ew", padx=4, pady=2)
 
@@ -273,10 +285,12 @@ class CoverSheetDialog(tk.Toplevel):
         btn_cancel = ttk.Button(btn_bar, text=tr("Cancel"), command=self.destroy)
         btn_cancel.pack(side="right", padx=4)
 
-        btn_generate = ttk.Button(btn_bar, text=tr("📄 Create & save PDF"), command=self._on_generate_pdf)
+        btn_generate = ttk.Button(
+            btn_bar, text=tr("📄 Create & save PDF"), command=self._on_generate_pdf
+        )
         btn_generate.pack(side="right", padx=4)
 
-    def _load_defaults(self):
+    def _load_defaults(self) -> None:
         """Load default values into form entries."""
         defaults = {}
         if self.esol_file_path:
@@ -315,9 +329,11 @@ class CoverSheetDialog(tk.Toplevel):
         # If values are already stored for this payer IK, they override the last-used values.
         self._last_ik = ""
         self._apply_values_for_ik()
-        self.entries_daten["ik_kostentraeger"].bind("<FocusOut>", lambda _e: self._apply_values_for_ik())
+        self.entries_daten["ik_kostentraeger"].bind(
+            "<FocusOut>", lambda _e: self._apply_values_for_ik()
+        )
 
-    def _apply_values_for_ik(self):
+    def _apply_values_for_ik(self) -> None:
         """Fill insurer name and recipient when values are stored for the (changed) IK."""
         ik = self.entries_daten["ik_kostentraeger"].get().strip()
         if not ik or ik == self._last_ik:
@@ -328,13 +344,16 @@ class CoverSheetDialog(tk.Toplevel):
         if not values:
             return
 
-        targets = {"name_krankenkasse": self.entries_daten["name_krankenkasse"], **self.empfaenger_felder}
+        targets = {
+            "name_krankenkasse": self.entries_daten["name_krankenkasse"],
+            **self.empfaenger_felder,
+        }
         for key, entry in targets.items():
             if values.get(key):
                 entry.delete(0, tk.END)
                 entry.insert(0, values[key])
 
-    def _generate_window_line(self):
+    def _generate_window_line(self) -> None:
         """Build a formatted window sender line from the main sender fields."""
         line = build_window_line(
             self.ent_abs_name.get(),
@@ -344,7 +363,7 @@ class CoverSheetDialog(tk.Toplevel):
         self.ent_fensterzeile.delete(0, tk.END)
         self.ent_fensterzeile.insert(0, line)
 
-    def _on_generate_pdf(self):
+    def _on_generate_pdf(self) -> None:
         """Collects form inputs, prompts for output file location, and creates PDF."""
         # Compile dictionary of values
         data = {
@@ -364,7 +383,9 @@ class CoverSheetDialog(tk.Toplevel):
 
         # Suggest default file name based on invoice number & date
         inv_nr = data.get("rechnungsnummer", "1") or "1"
-        date_str = data.get("rechnungsdatum", "").replace(".", "_") or datetime.date.today().strftime("%d_%m_%Y")
+        date_str = data.get("rechnungsdatum", "").replace(
+            ".", "_"
+        ) or datetime.date.today().strftime("%d_%m_%Y")
         default_filename = f"Begleitzettel_{inv_nr}_{date_str}.pdf"
 
         # Show Save As file dialog
@@ -384,7 +405,9 @@ class CoverSheetDialog(tk.Toplevel):
             save_remembered_values(data)
             messagebox.showinfo(
                 tr("PDF created successfully"),
-                tr("The cover sheet was saved successfully to:\n{generated_path}").format(generated_path=generated_path),
+                tr("The cover sheet was saved successfully to:\n{generated_path}").format(
+                    generated_path=generated_path
+                ),
                 parent=self,
             )
 
@@ -393,9 +416,14 @@ class CoverSheetDialog(tk.Toplevel):
                 os.startfile(generated_path)
             else:
                 import subprocess
-                subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", generated_path])
+
+                subprocess.Popen(
+                    ["open" if sys.platform == "darwin" else "xdg-open", generated_path]
+                )
 
             self.destroy()
 
         except Exception as e:
-            messagebox.showerror(tr("PDF creation error"), tr("Could not create PDF:\n{e}").format(e=e), parent=self)
+            messagebox.showerror(
+                tr("PDF creation error"), tr("Could not create PDF:\n{e}").format(e=e), parent=self
+            )

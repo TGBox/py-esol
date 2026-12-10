@@ -1,6 +1,6 @@
-import os
 import tkinter as tk
 from unittest.mock import patch
+
 import pytest
 
 from py_esol.gui import main_window as main
@@ -25,7 +25,9 @@ def test_user_selected_out_dir_flag_behavior():
         assert app.out_dir_entry.get() == "/path/a"
         assert app.path_entry.index(tk.INSERT) == len(app.path_entry.get())
         assert app.out_dir_entry.index(tk.INSERT) == len(app.out_dir_entry.get())
-        assert app.user_selected_out_dir is False  # Still False because user didn't pick out_dir manually
+        assert (
+            app.user_selected_out_dir is False
+        )  # Still False because user didn't pick out_dir manually
 
         # User explicitly selects output directory /path/custom
         with patch("tkinter.filedialog.askdirectory", return_value="/path/custom"):

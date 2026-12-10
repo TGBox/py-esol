@@ -19,8 +19,8 @@ from pathlib import Path
 
 import pytest
 
-from py_esol.core.validator import EsolValidator
 from py_esol.core.correction import parse_esol_records_summary, read_esol_file_text
+from py_esol.core.validator import EsolValidator
 
 FIXTURE = Path(__file__).parent / "fixtures" / "valid_esol_smoke"
 

@@ -1,10 +1,11 @@
 import re
-from typing import Any, List, Optional
 
-from py_esol.rules.level3.content_helper import ContentHelper
-from py_esol.rules.base import RuleInterface
+from py_esol.core.context import ValidationContext
 from py_esol.core.error import ValidationError
 from py_esol.i18n import tr
+from py_esol.rules.base import RuleInterface
+from py_esol.rules.level3.content_helper import ContentHelper
+
 
 class UntContentRule(RuleInterface):
     """Message trailer segment (UNT) content validation.
@@ -16,12 +17,12 @@ class UntContentRule(RuleInterface):
     def get_level(self) -> int:
         return 3
 
-    def validate(self, context: Any) -> List[Any]:
-        errors = []
+    def validate(self, context: ValidationContext) -> list[ValidationError]:
+        errors: list[ValidationError] = []
         messages = context.get_messages()
 
         for msg in messages:
-            unh_ref_number: Optional[str] = None
+            unh_ref_number: str | None = None
 
             # Extract message reference number from UNH
             for seg in msg.get("segments", []):
@@ -55,7 +56,10 @@ class UntContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.UNT.1",
-                                tr("UNT: 'Number of units' (\"{anzahl_einheiten}\") must be exactly 6 numeric digits (with leading zeros).").format(anzahl_einheiten=unit_count),
+                                tr(
+                                    "UNT: 'Number of units' (\"{anzahl_einheiten}\") must be "
+                                    "exactly 6 numeric digits (with leading zeros)."
+                                ).format(anzahl_einheiten=unit_count),
                                 "UNT",
                                 seg_index,
                             )
@@ -70,7 +74,13 @@ class UntContentRule(RuleInterface):
                                 ValidationError.error(
                                     3,
                                     "1.3.UNT.1",
-                                    tr("UNT: Stated number of units ({anzahl_einheiten}) does not match the actual segment count ({actual_segment_count}).").format(anzahl_einheiten=unit_count, actual_segment_count=actual_segment_count),
+                                    tr(
+                                        "UNT: Stated number of units ({anzahl_einheiten}) does not "
+                                        "match the actual segment count ({actual_segment_count})."
+                                    ).format(
+                                        anzahl_einheiten=unit_count,
+                                        actual_segment_count=actual_segment_count,
+                                    ),
                                     "UNT",
                                     seg_index,
                                 )
@@ -97,22 +107,27 @@ class UntContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.UNT.2",
-                                tr("UNT: Message reference number \"{unt_ref_number}\" exceeds 14 characters.").format(unt_ref_number=unt_ref_number),
+                                tr(
+                                    'UNT: Message reference number "{unt_ref_number}" '
+                                    "exceeds 14 characters."
+                                ).format(unt_ref_number=unt_ref_number),
                                 "UNT",
                                 seg_index,
                             )
                         )
 
                     # Compare against UNH
-                    if (
-                        unh_ref_number is not None
-                        and unt_ref_number != unh_ref_number
-                    ):
+                    if unh_ref_number is not None and unt_ref_number != unh_ref_number:
                         errors.append(
                             ValidationError.error(
                                 3,
                                 "1.3.UNT.2",
-                                tr("UNT: Message reference number (\"{unt_ref_number}\") does not match the one from the UNH segment (\"{unh_ref_number}\").").format(unt_ref_number=unt_ref_number, unh_ref_number=unh_ref_number),
+                                tr(
+                                    'UNT: Message reference number ("{unt_ref_number}") does not '
+                                    'match the one from the UNH segment ("{unh_ref_number}").'
+                                ).format(
+                                    unt_ref_number=unt_ref_number, unh_ref_number=unh_ref_number
+                                ),
                                 "UNT",
                                 seg_index,
                             )

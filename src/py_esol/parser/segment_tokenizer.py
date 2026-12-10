@@ -1,5 +1,5 @@
 import re
-from typing import Any, Dict, List, Union
+from typing import Any
 
 
 class SegmentTokenizer:
@@ -21,7 +21,7 @@ class SegmentTokenizer:
     COMPOSITE_SEPARATOR = ":"
     ESCAPE_CHAR = "?"
 
-    def tokenize_segments(self, content: str | bytes) -> List[str]:
+    def tokenize_segments(self, content: str | bytes) -> list[str]:
         """Tokenize raw ESOL content into a list of raw segment strings.
 
         Each segment string does NOT include the trailing segment terminator.
@@ -31,7 +31,7 @@ class SegmentTokenizer:
         if isinstance(content, bytes):
             content = content.decode("latin-1", errors="replace")
 
-        segments: List[str] = []
+        segments: list[str] = []
         current: str = ""
         length = len(content)
         i = 0
@@ -63,7 +63,7 @@ class SegmentTokenizer:
 
         return segments
 
-    def parse_segment(self, raw_segment: str) -> Dict[str, Any]:
+    def parse_segment(self, raw_segment: str) -> dict[str, Any]:
         """Parse a single raw segment string into its constituent fields.
 
         Returns a dictionary where:
@@ -76,7 +76,7 @@ class SegmentTokenizer:
         fields = self._split_by_delimiter(raw_segment, self.FIELD_SEPARATOR)
 
         tag = fields[0] if fields else ""
-        parsed_fields: List[Union[str, List[str]]] = []
+        parsed_fields: list[str | list[str]] = []
 
         for i in range(1, len(fields)):
             field = fields[i]
@@ -96,9 +96,9 @@ class SegmentTokenizer:
             "fields": parsed_fields,
         }
 
-    def _split_by_delimiter(self, input_str: str, delimiter: str) -> List[str]:
+    def _split_by_delimiter(self, input_str: str, delimiter: str) -> list[str]:
         """Split a string by a delimiter, respecting the EDIFACT escape character."""
-        parts: List[str] = []
+        parts: list[str] = []
         current: str = ""
         length = len(input_str)
         i = 0

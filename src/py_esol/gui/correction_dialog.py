@@ -1,19 +1,15 @@
-import datetime
-import os
-import sys
 import tkinter as tk
+from collections.abc import Callable
 from pathlib import Path
 from tkinter import messagebox, ttk
-from typing import Callable, List, Optional
+from typing import Any
 
 from py_esol import theme as theme_manager
-
-# Ensure project root is in sys.path
-project_root = Path(__file__).resolve().parent
-if str(project_root) not in sys.path:
-    sys.path.insert(0, str(project_root))
-
-from py_esol.core.correction import parse_esol_records_summary, read_esol_file_text, format_date_german
+from py_esol.core.correction import (
+    format_date_german,
+    parse_esol_records_summary,
+    read_esol_file_text,
+)
 from py_esol.i18n import tr
 
 
@@ -22,7 +18,14 @@ class CorrectionSelectionDialog(tk.Toplevel):
     when generating a correction invoice or co-payment claim.
     """
 
-    def __init__(self, parent: tk.Tk, file_path: str, default_vk: str = "02", output_dir: Optional[str] = None, on_complete_callback: Optional[Callable[[str], None]] = None):
+    def __init__(
+        self,
+        parent: tk.Misc,
+        file_path: str,
+        default_vk: str = "02",
+        output_dir: str | None = None,
+        on_complete_callback: Callable[[str], None] | None = None,
+    ) -> None:
         super().__init__(parent)
 
         self.file_path = Path(file_path)
@@ -36,7 +39,9 @@ class CorrectionSelectionDialog(tk.Toplevel):
         self.resizable(True, True)
 
         # Make dialog modal
-        self.transient(parent)
+        top = parent if isinstance(parent, tk.Wm) else parent.winfo_toplevel()
+        if isinstance(top, tk.Wm):
+            self.transient(top)
         self.grab_set()
 
         theme_manager.apply_theme(self)
@@ -44,7 +49,7 @@ class CorrectionSelectionDialog(tk.Toplevel):
         self._load_belege_data()
         self._setup_ui()
 
-    def _load_belege_data(self):
+    def _load_belege_data(self) -> None:
         try:
             content = read_esol_file_text(self.file_path)
             self.belege_list = parse_esol_records_summary(content)
@@ -52,13 +57,21 @@ class CorrectionSelectionDialog(tk.Toplevel):
             messagebox.showerror(tr("Read error"), tr("Could not read ESOL file:\n{e}").format(e=e))
             self.belege_list = []
 
-    def _setup_ui(self):
+    def _setup_ui(self) -> None:
         # Header Info
         header_frame = ttk.LabelFrame(self, text=tr(" File information "), padding=10)
         header_frame.pack(fill="x", padx=10, pady=5)
 
-        ttk.Label(header_frame, text=tr("Source file: {name}").format(name=self.file_path.name), font=("Consolas", 10, "bold")).pack(anchor="w")
-        ttk.Label(header_frame, text=tr("Path: {file_path}").format(file_path=self.file_path), font=("Consolas", 9)).pack(anchor="w")
+        ttk.Label(
+            header_frame,
+            text=tr("Source file: {name}").format(name=self.file_path.name),
+            font=("Consolas", 10, "bold"),
+        ).pack(anchor="w")
+        ttk.Label(
+            header_frame,
+            text=tr("Path: {file_path}").format(file_path=self.file_path),
+            font=("Consolas", 9),
+        ).pack(anchor="w")
 
         # Step 1: Record selection
         record_frame = ttk.LabelFrame(self, text=tr(" 1. Select records "), padding=10)
@@ -68,12 +81,18 @@ class CorrectionSelectionDialog(tk.Toplevel):
         btn_bar = ttk.Frame(record_frame)
         btn_bar.pack(fill="x", pady=(0, 5))
 
-        ttk.Button(btn_bar, text=tr("Select all"), command=self._select_all).pack(side="left", padx=2)
-        ttk.Button(btn_bar, text=tr("Deselect all"), command=self._deselect_all).pack(side="left", padx=2)
+        ttk.Button(btn_bar, text=tr("Select all"), command=self._select_all).pack(
+            side="left", padx=2
+        )
+        ttk.Button(btn_bar, text=tr("Deselect all"), command=self._deselect_all).pack(
+            side="left", padx=2
+        )
 
         # Treeview Table
         columns = ("select", "belegnr", "name", "geburtstag", "brutto", "zuzahlung")
-        self.tree = ttk.Treeview(record_frame, columns=columns, show="headings", selectmode="extended")
+        self.tree = ttk.Treeview(
+            record_frame, columns=columns, show="headings", selectmode="extended"
+        )
 
         self.tree.heading("select", text=tr("Selection"))
         self.tree.heading("belegnr", text=tr("Record number"))
@@ -104,7 +123,9 @@ class CorrectionSelectionDialog(tk.Toplevel):
             gross_str = f"{record.get('brutto', 0.0):.2f}".replace(".", ",")
             copay_str = f"{record.get('total_zuzahlung', 0.0):.2f}".replace(".", ",")
 
-            item_id = self.tree.insert("", "end", values=("[X]", record_nr, name, dob_str, gross_str, copay_str))
+            item_id = self.tree.insert(
+                "", "end", values=("[X]", record_nr, name, dob_str, gross_str, copay_str)
+            )
             self.item_select_map[item_id] = {"selected": True, "belegnr": record_nr}
 
         self.tree.bind("<ButtonRelease-1>", self._on_tree_click)
@@ -113,20 +134,44 @@ class CorrectionSelectionDialog(tk.Toplevel):
         opt_frame = ttk.LabelFrame(self, text=tr(" 2. Correction options "), padding=10)
         opt_frame.pack(fill="x", padx=10, pady=5)
 
-        ttk.Label(opt_frame, text=tr("Processing code (VKZ):")).grid(row=0, column=0, sticky="w", pady=5)
+        ttk.Label(opt_frame, text=tr("Processing code (VKZ):")).grid(
+            row=0, column=0, sticky="w", pady=5
+        )
 
         self.vk_var = tk.StringVar(value=self.default_vk)
-        r1 = ttk.Radiobutton(opt_frame, text=tr("VK 02 — Supplementary claim (partial)"), value="02", variable=self.vk_var)
-        r2 = ttk.Radiobutton(opt_frame, text=tr("VK 03 — Co-payment claim (§ 43c SGB V)"), value="03", variable=self.vk_var)
-        r3 = ttk.Radiobutton(opt_frame, text=tr("VK 04 — Corrective invoice (recalculation)"), value="04", variable=self.vk_var)
-        r4 = ttk.Radiobutton(opt_frame, text=tr("VK 10 — Resumption of blank prescription (§ 125a SGB V)"), value="10", variable=self.vk_var)
+        r1 = ttk.Radiobutton(
+            opt_frame,
+            text=tr("VK 02 — Supplementary claim (partial)"),
+            value="02",
+            variable=self.vk_var,
+        )
+        r2 = ttk.Radiobutton(
+            opt_frame,
+            text=tr("VK 03 — Co-payment claim (§ 43c SGB V)"),
+            value="03",
+            variable=self.vk_var,
+        )
+        r3 = ttk.Radiobutton(
+            opt_frame,
+            text=tr("VK 04 — Corrective invoice (recalculation)"),
+            value="04",
+            variable=self.vk_var,
+        )
+        r4 = ttk.Radiobutton(
+            opt_frame,
+            text=tr("VK 10 — Resumption of blank prescription (§ 125a SGB V)"),
+            value="10",
+            variable=self.vk_var,
+        )
 
         r1.grid(row=0, column=1, columnspan=2, sticky="w", padx=5)
         r2.grid(row=1, column=1, columnspan=2, sticky="w", padx=5)
         r3.grid(row=2, column=1, columnspan=2, sticky="w", padx=5)
         r4.grid(row=3, column=1, columnspan=2, sticky="w", padx=5)
 
-        ttk.Label(opt_frame, text=tr("Co-payment indicator (ZHE):")).grid(row=4, column=0, sticky="w", pady=5)
+        ttk.Label(opt_frame, text=tr("Co-payment indicator (ZHE):")).grid(
+            row=4, column=0, sticky="w", pady=5
+        )
         self.zkz_options = [
             tr("0 — no statutory co-payment"),
             tr("1 — Exempt from co-payment"),
@@ -135,7 +180,9 @@ class CorrectionSelectionDialog(tk.Toplevel):
             tr("4 — Change from co-payment required to exempt"),
             tr("5 — Change from exempt to co-payment required"),
         ]
-        self.zkz_combo = ttk.Combobox(opt_frame, values=self.zkz_options, state="readonly", width=55)
+        self.zkz_combo = ttk.Combobox(
+            opt_frame, values=self.zkz_options, state="readonly", width=55
+        )
         self.zkz_combo.grid(row=4, column=1, columnspan=3, sticky="w", padx=5, pady=5)
         self.zkz_combo.current(2)  # Default option 2
 
@@ -146,7 +193,9 @@ class CorrectionSelectionDialog(tk.Toplevel):
         btn_cancel = ttk.Button(footer_frame, text=tr("Cancel"), command=self.destroy)
         btn_cancel.pack(side="right", padx=5)
 
-        self.btn_generate = ttk.Button(footer_frame, text=tr("▶ Generate file"), command=self._generate)
+        self.btn_generate = ttk.Button(
+            footer_frame, text=tr("▶ Generate file"), command=self._generate
+        )
         self.btn_generate.pack(side="right", padx=5)
 
         # Update button text on VK selection change
@@ -156,11 +205,11 @@ class CorrectionSelectionDialog(tk.Toplevel):
         r4.configure(command=self._on_vk_changed)
         self._on_vk_changed()
 
-    def _on_vk_changed(self):
+    def _on_vk_changed(self) -> None:
         # All VKZ open the detail editor, so the button text is always the same.
         self.btn_generate.config(text=tr("Continue to detailed correction ▶"))
 
-    def _on_tree_click(self, event):
+    def _on_tree_click(self, event: tk.Event[Any]) -> None:
         item_id = self.tree.identify_row(event.y)
         col = self.tree.identify_column(event.x)
         if item_id and col == "#1":  # Column 1 is checkbox
@@ -172,21 +221,21 @@ class CorrectionSelectionDialog(tk.Toplevel):
             vals[0] = "[X]" if new_state else "[ ]"
             self.tree.item(item_id, values=vals)
 
-    def _select_all(self):
+    def _select_all(self) -> None:
         for item_id, data in self.item_select_map.items():
             data["selected"] = True
             vals = list(self.tree.item(item_id, "values"))
             vals[0] = "[X]"
             self.tree.item(item_id, values=vals)
 
-    def _deselect_all(self):
+    def _deselect_all(self) -> None:
         for item_id, data in self.item_select_map.items():
             data["selected"] = False
             vals = list(self.tree.item(item_id, "values"))
             vals[0] = "[ ]"
             self.tree.item(item_id, values=vals)
 
-    def _generate(self):
+    def _generate(self) -> None:
         selected_records = [
             data["belegnr"] for data in self.item_select_map.values() if data["selected"]
         ]

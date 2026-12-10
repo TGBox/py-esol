@@ -9,19 +9,19 @@ each test modifies exactly one location so only the diff appears in the test
 """
 
 import pytest
-
-from py_esol.schema.schema import SchemaFactory
 from tests.annex_base import (
+    basis_zeilen,
     codes,
     echte_dateien,
     ersetzt,
     mit_segment,
     ohne,
     zusammensetzen,
-    basis_zeilen,
 )
-from py_esol.core.validator import EsolValidator
+
 from py_esol.core.correction import read_esol_file_text
+from py_esol.core.validator import EsolValidator
+from py_esol.schema.schema import SchemaFactory
 
 
 def test_base_file_is_error_free():
@@ -142,7 +142,7 @@ ANNEX_ZHE = [
     ("Special prescription indicator", 1, None, "N", "K"),
     ("Accident indicator", 1, None, "N", "K"),
     ("BVG/Other/SER indicator", 1, None, "N", "K"),
-    ("Treatment start date", None, None, None, "K"),   # "Field is no longer populated"
+    ("Treatment start date", None, None, None, "K"),  # "Field is no longer populated"
     ("Therapy report requested", 1, None, "N", "K"),
     ("Home visit", 1, None, "N", "K"),
     ("Leading symptoms", 4, None, "AN", "M"),
@@ -171,17 +171,17 @@ def _compare(tag, context, expected):
     definition = SchemaFactory.create().get(tag, context)
     assert definition is not None, f"{tag} missing from schema"
     assert definition.field_count() == len(expected), (
-        f"{tag}: schema has {definition.field_count()} fields, "
-        f"annex has {len(expected)}"
+        f"{tag}: schema has {definition.field_count()} fields, annex has {len(expected)}"
     )
     for i, (name, length, decimals, field_type, req_kind) in enumerate(expected):
         field = definition.get_field(i)
         if length is not None:
-            assert field.get("maxLen") == length, f"{tag} field {i+1} ({name}): length"
-            assert (field.get("decimals") or None) == decimals, \
-                f"{tag} field {i+1} ({name}): decimals"
-            assert field.get("type") == field_type, f"{tag} field {i+1} ({name}): field type"
-        assert field.get("art") == req_kind, f"{tag} field {i+1} ({name}): requirement kind"
+            assert field.get("maxLen") == length, f"{tag} field {i + 1} ({name}): length"
+            assert (field.get("decimals") or None) == decimals, (
+                f"{tag} field {i + 1} ({name}): decimals"
+            )
+            assert field.get("type") == field_type, f"{tag} field {i + 1} ({name}): field type"
+        assert field.get("art") == req_kind, f"{tag} field {i + 1} ({name}): requirement kind"
 
 
 def test_zhe_matches_annex():

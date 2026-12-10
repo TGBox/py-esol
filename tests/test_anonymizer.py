@@ -16,9 +16,9 @@ import pytest
 
 from py_esol.core import anonymizer as an
 from py_esol.core import support as sh
+from py_esol.core.correction import parse_esol_records_summary
 from py_esol.core.validator import EsolValidator
 from py_esol.rules.level3.content_helper import ContentHelper
-from py_esol.core.correction import parse_esol_records_summary
 
 FIXTURE = Path(__file__).parent / "fixtures" / "valid_esol_smoke"
 
@@ -66,6 +66,7 @@ def _validate(text: str):
 
 # --------------------------------------------------------------- Basics
 
+
 def test_default_groups_are_insured_and_physician():
     assert an.default_groups() == {"versicherter", "arzt"}
 
@@ -91,6 +92,7 @@ def test_letter_numbering():
 
 
 # ------------------------------------------------------------------ Reports
+
 
 def test_insured_person_is_replaced_in_report():
     records = parse_esol_records_summary(_source_esol())
@@ -159,7 +161,9 @@ def test_diagnoses_remain_unless_selected():
     result = an.Anonymizer().belege(parse_esol_records_summary(_source_esol()))
     assert result[0]["diagnosen"][0]["code"] == "F92.8"
 
-    with_diag = an.Anonymizer(gruppen={"diagnosen"}).belege(parse_esol_records_summary(_source_esol()))
+    with_diag = an.Anonymizer(gruppen={"diagnosen"}).belege(
+        parse_esol_records_summary(_source_esol())
+    )
     assert with_diag[0]["diagnosen"][0]["code"] != "F92.8"
 
 
@@ -175,6 +179,7 @@ def test_original_list_remains_unchanged():
 
 
 # ------------------------------------------------------------ Error messages
+
 
 def test_error_messages_are_anonymized():
     """
@@ -212,13 +217,9 @@ def test_ticket_report_without_plain_text():
     errors = ['INV: Versichertennummer "E430685837" ist ungültig.']
 
     anon = an.Anonymizer()
-    report = sh.generate_ticket_summary(
-        "ESOL0001", anon.texte(errors), anon.belege(records)
-    )
+    report = sh.generate_ticket_summary("ESOL0001", anon.texte(errors), anon.belege(records))
     # texte() must run after belege(); intentionally verified both ways here
-    report = sh.generate_ticket_summary(
-        "ESOL0001", anon.texte(errors), anon.belege(records)
-    )
+    report = sh.generate_ticket_summary("ESOL0001", anon.texte(errors), anon.belege(records))
 
     for original in ("Stein", "Bryan", "E430685837", "034072134", "20190405"):
         assert original not in report, f"{original} present in ticket report"
@@ -239,6 +240,7 @@ def test_html_report_shows_anonymization_scope():
 
 # ---------------------------------------------------------------- ESOL file
 
+
 def test_anonymized_file_remains_valid():
     source = _source_esol()
     before = {str(e) for e in _validate(source).get_errors()}
@@ -254,9 +256,19 @@ def test_anonymized_file_contains_no_original_values():
     anon = an.Anonymizer(gruppen=set(an.FIELD_GROUPS), stil=an.STYLE_FORMAT_PRESERVING)
     anonymized = anon.esol(_source_esol())
 
-    for original in ("Stein", "Bryan", "Wansart", "Cecilia", "E430685837",
-                     "K111222333", "20190405", "19330217", "034072134",
-                     "390860101", "info@ergo-praxis.de"):
+    for original in (
+        "Stein",
+        "Bryan",
+        "Wansart",
+        "Cecilia",
+        "E430685837",
+        "K111222333",
+        "20190405",
+        "19330217",
+        "034072134",
+        "390860101",
+        "info@ergo-praxis.de",
+    ):
         assert original not in anonymized, f"{original} still present in file"
 
 
@@ -311,8 +323,9 @@ def test_segment_counts_and_totals_remain_untouched():
     and totals must not shift.
     """
     source = _source_esol()
-    anonymized = an.Anonymizer(gruppen=set(an.FIELD_GROUPS),
-                               stil=an.STYLE_FORMAT_PRESERVING).esol(source)
+    anonymized = an.Anonymizer(gruppen=set(an.FIELD_GROUPS), stil=an.STYLE_FORMAT_PRESERVING).esol(
+        source
+    )
 
     def segments(text, tag):
         return [line for line in text.splitlines() if line.startswith(tag + "+")]
@@ -339,6 +352,7 @@ def test_line_endings_are_preserved():
 
 
 # ------------------------------------------------------------------ Summary
+
 
 def test_report_mentions_no_original_values():
     """

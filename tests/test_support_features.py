@@ -1,18 +1,19 @@
-from pathlib import Path
 import tkinter as tk
-import pytest
+from pathlib import Path
 from unittest.mock import patch
 
+import pytest
+
 from py_esol.core.support import (
-    translate_error,
-    generate_ticket_summary,
     generate_html_report,
+    generate_ticket_summary,
     parse_esol_tree_nodes,
+    translate_error,
 )
-from py_esol.gui.record_dashboard import RecordDashboardFrame
-from py_esol.gui.recipe_tree import RecipeTreeFrame
-from py_esol.gui.muster13_preview import Muster13PreviewFrame
 from py_esol.gui import main_window as main
+from py_esol.gui.muster13_preview import Muster13PreviewFrame
+from py_esol.gui.recipe_tree import RecipeTreeFrame
+from py_esol.gui.record_dashboard import RecordDashboardFrame
 
 
 def test_support_helper_error_translation():
@@ -65,19 +66,21 @@ def test_support_helper_html_report():
 
 
 def test_support_helper_tree_nodes():
-    raw_esol = "\n".join([
-        "UNB+UNOC:3+123456789+661430035+20260323:1040+00118+B+SL030179S03+2'",
-        "UNH+00001+SLGA:21:0:0'",
-        "FKT+01++123456789+101777502+101777502+123456789'",
-        "REC+51:0+20260122+1'",
-        "GES+00+100,00+100,00+0,00'",
-        "INV+A123456789+31000+1+00001'",
-        "NAD+Muster+Max+19900101'",
-        "EHE+26:00501+59702+1,00+100,00+20260115+10,00'",
-        "BES+100,00+20,00+10,00+10,00'",
-        "UNT+000009+00001'",
-        "UNZ+000001+00118'",
-    ])
+    raw_esol = "\n".join(
+        [
+            "UNB+UNOC:3+123456789+661430035+20260323:1040+00118+B+SL030179S03+2'",
+            "UNH+00001+SLGA:21:0:0'",
+            "FKT+01++123456789+101777502+101777502+123456789'",
+            "REC+51:0+20260122+1'",
+            "GES+00+100,00+100,00+0,00'",
+            "INV+A123456789+31000+1+00001'",
+            "NAD+Muster+Max+19900101'",
+            "EHE+26:00501+59702+1,00+100,00+20260115+10,00'",
+            "BES+100,00+20,00+10,00+10,00'",
+            "UNT+000009+00001'",
+            "UNZ+000001+00118'",
+        ]
+    )
 
     nodes = parse_esol_tree_nodes(raw_esol)
     assert len(nodes) > 0
@@ -116,19 +119,21 @@ def _collect_ids(nodes, out):
 
 def test_tree_nodes_prescription_plain_text():
     """ZHE must appear as an expandable plain-text node with prescription data."""
-    raw_esol = "\n".join([
-        "UNH+00002+SLLA:21:0:0'",
-        "FKT+01++123456789+101777502+101777502'",
-        "REC+51:0+20260122+1'",
-        "INV+A123456789+31000+1+00001'",
-        "NAD+Muster+Max+19900101'",
-        "EHE+26:00501+54103+1,00+75,91+20260115+0,00'",
-        "EHE+26:00501+54103+1,00+75,91+20260122+0,00'",
-        "ZHE+242325300+963752734+20260110+3+EN1+03+++++1++1100++0+1+3'",
-        "DIA+F91.9+Störung des Sozialverhaltens'",
-        "BES+151,82+10,00+0,00+10,00'",
-        "UNT+000010+00002'",
-    ])
+    raw_esol = "\n".join(
+        [
+            "UNH+00002+SLLA:21:0:0'",
+            "FKT+01++123456789+101777502+101777502'",
+            "REC+51:0+20260122+1'",
+            "INV+A123456789+31000+1+00001'",
+            "NAD+Muster+Max+19900101'",
+            "EHE+26:00501+54103+1,00+75,91+20260115+0,00'",
+            "EHE+26:00501+54103+1,00+75,91+20260122+0,00'",
+            "ZHE+242325300+963752734+20260110+3+EN1+03+++++1++1100++0+1+3'",
+            "DIA+F91.9+Störung des Sozialverhaltens'",
+            "BES+151,82+10,00+0,00+10,00'",
+            "UNT+000010+00002'",
+        ]
+    )
 
     nodes = parse_esol_tree_nodes(raw_esol)
     inv = _find_node(nodes, "INV")
@@ -232,19 +237,21 @@ def test_main_gui_support_notebook_integration(tmp_path: Path, dialog_log):
         assert hasattr(app, "recipe_tree_view")
         assert hasattr(app, "muster13_view")
 
-        orig_esol = "\n".join([
-            "UNB+UNOC:3+123456789+661430035+20260323:1040+00118+B+SL030179S03+2'",
-            "UNH+00001+SLGA:21:0:0'",
-            "FKT+01++123456789+101777502+101777502+123456789'",
-            "REC+51:0+20260122+1'",
-            "GES+00+100,00+100,00+0,00'",
-            "INV+A123456789+31000+1+00001'",
-            "NAD+Muster+Max+19900101'",
-            "EHE+26:00501+59702+1,00+100,00+20260115+10,00'",
-            "BES+100,00+20,00+10,00+10,00'",
-            "UNT+000009+00001'",
-            "UNZ+000001+00118'",
-        ])
+        orig_esol = "\n".join(
+            [
+                "UNB+UNOC:3+123456789+661430035+20260323:1040+00118+B+SL030179S03+2'",
+                "UNH+00001+SLGA:21:0:0'",
+                "FKT+01++123456789+101777502+101777502+123456789'",
+                "REC+51:0+20260122+1'",
+                "GES+00+100,00+100,00+0,00'",
+                "INV+A123456789+31000+1+00001'",
+                "NAD+Muster+Max+19900101'",
+                "EHE+26:00501+59702+1,00+100,00+20260115+10,00'",
+                "BES+100,00+20,00+10,00+10,00'",
+                "UNT+000009+00001'",
+                "UNZ+000001+00118'",
+            ]
+        )
         test_file = tmp_path / "test_main_support.esol"
         test_file.write_text(orig_esol, encoding="iso-8859-1")
 

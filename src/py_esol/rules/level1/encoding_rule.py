@@ -1,8 +1,7 @@
-from typing import List, Union
-from py_esol.rules.base import RuleInterface
 from py_esol.core.context import ValidationContext
 from py_esol.core.error import ValidationError
 from py_esol.i18n import tr
+from py_esol.rules.base import RuleInterface
 
 
 class EncodingRule(RuleInterface):
@@ -15,9 +14,9 @@ class EncodingRule(RuleInterface):
     def get_level(self) -> int:
         return 1
 
-    def validate(self, context) -> List:
-        errors = []
-        content: Union[str, bytes] = context.get_raw_content()
+    def validate(self, context: ValidationContext) -> list[ValidationError]:
+        errors: list[ValidationError] = []
+        content: str | bytes = context.get_raw_content()
 
         # Convert to bytes if provided as an ISO-8859-1 / Latin-1 string
         if isinstance(content, str):
@@ -65,7 +64,8 @@ class EncodingRule(RuleInterface):
                     1,
                     "1.1.1",
                     tr(
-                        "File appears to be UTF-8 encoded (multi-byte sequences detected). The file must be ISO-8859-1 encoded."
+                        "File appears to be UTF-8 encoded (multi-byte sequences detected). "
+                        "The file must be ISO-8859-1 encoded."
                     ),
                 )
             )

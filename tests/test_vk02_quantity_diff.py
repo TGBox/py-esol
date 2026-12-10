@@ -12,49 +12,54 @@ from pathlib import Path
 
 import pytest
 
-from py_esol.core.validator import EsolValidator
 from py_esol.core.correction import (
     generate_correction_esol,
-    quantity_diff_modifications,
     parse_esol_records_summary,
+    quantity_diff_modifications,
     vk02_unchanged_records,
 )
+from py_esol.core.validator import EsolValidator
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 # Two records:
 #   00001 Blank OT — needs assessment, flat rate, two appointments with 3 time intervals each
 #   00002 Standard care — no time-interval item
-SOURCE_ESOL = "\n".join([
-    "UNB+UNOC:3+123456789+661430035+20260323:1040+00118+B+SL030179S03+2'",
-    "UNH+00001+SLGA:21:0:0'",
-    "FKT+01++123456789+101777502+101777502+123456789'",
-    "REC+51:0+20260122+1'",
-    "GES+00+322,88+369,64+46,76'",
-    "GES+31+322,88+369,64+46,76'",
-    "NAM+Ergo Praxis+++info@ergo.de'",
-    "UNT+000007+00001'",
-    "UNH+00002+SLLA:21:0:0'",
-    "FKT+01++123456789+101777502+101777502'",
-    "REC+51:0+20260122+1'",
-    "INV+A123456789+30000+1+00001'",
-    "NAD+Muster+Max+19900101'",
-    "EHE+26:00502+54003+1,00+49,43+20260105+4,94'",
-    "EHE+26:00502+54503+1,00+102,19+20260105+0,00'",
-    "EHE+26:00502+54142+3,00+19,67+20260105+1,97'",
-    "EHE+26:00502+54142+3,00+19,67+20260112+1,97'",
-    "ZHE+110178400+906716934+20251228+3+EN1+04+++++1++1110++0+1+2'",
-    "DIA+F98.9'",
-    "BES+269,64+26,76+16,76+10,00'",
-    "INV+A987654321+30000+1+00002'",
-    "NAD+Beispiel+Erika+19800202'",
-    "EHE+26:00501+59702+1,00+100,00+20260115+10,00'",
-    "ZHE+110178400+906716934+20251228+3+EN1+04+++++1++1110++0+1+2'",
-    "DIA+F98.9'",
-    "BES+100,00+20,00+10,00+10,00'",
-    "UNT+000019+00002'",
-    "UNZ+000002+00118'",
-]) + "\n"
+SOURCE_ESOL = (
+    "\n".join(
+        [
+            "UNB+UNOC:3+123456789+661430035+20260323:1040+00118+B+SL030179S03+2'",
+            "UNH+00001+SLGA:21:0:0'",
+            "FKT+01++123456789+101777502+101777502+123456789'",
+            "REC+51:0+20260122+1'",
+            "GES+00+322,88+369,64+46,76'",
+            "GES+31+322,88+369,64+46,76'",
+            "NAM+Ergo Praxis+++info@ergo.de'",
+            "UNT+000007+00001'",
+            "UNH+00002+SLLA:21:0:0'",
+            "FKT+01++123456789+101777502+101777502'",
+            "REC+51:0+20260122+1'",
+            "INV+A123456789+30000+1+00001'",
+            "NAD+Muster+Max+19900101'",
+            "EHE+26:00502+54003+1,00+49,43+20260105+4,94'",
+            "EHE+26:00502+54503+1,00+102,19+20260105+0,00'",
+            "EHE+26:00502+54142+3,00+19,67+20260105+1,97'",
+            "EHE+26:00502+54142+3,00+19,67+20260112+1,97'",
+            "ZHE+110178400+906716934+20251228+3+EN1+04+++++1++1110++0+1+2'",
+            "DIA+F98.9'",
+            "BES+269,64+26,76+16,76+10,00'",
+            "INV+A987654321+30000+1+00002'",
+            "NAD+Beispiel+Erika+19800202'",
+            "EHE+26:00501+59702+1,00+100,00+20260115+10,00'",
+            "ZHE+110178400+906716934+20251228+3+EN1+04+++++1++1110++0+1+2'",
+            "DIA+F98.9'",
+            "BES+100,00+20,00+10,00+10,00'",
+            "UNT+000019+00002'",
+            "UNZ+000002+00118'",
+        ]
+    )
+    + "\n"
+)
 
 
 def _segments(text: str, tag: str):
@@ -97,8 +102,12 @@ def test_generated_file_contains_only_difference():
     mods, report = quantity_diff_modifications(SOURCE_ESOL, differenz=1)
     records = [r["belegnr"] for r in report if not r["ausgelassen"]]
     text = generate_correction_esol(
-        SOURCE_ESOL, target_vk="02", selected_belegnr_list=records,
-        new_rec_nr="0201", new_rec_date="20261001", beleg_modifications=mods,
+        SOURCE_ESOL,
+        target_vk="02",
+        selected_belegnr_list=records,
+        new_rec_nr="0201",
+        new_rec_date="20261001",
+        beleg_modifications=mods,
     )
 
     assert _segments(text, "FKT")[0].startswith("FKT+02+")
@@ -119,8 +128,9 @@ def test_generated_file_contains_only_difference():
 
 def test_quantity_diff_two():
     mods, _ = quantity_diff_modifications(SOURCE_ESOL, selected_belegnr_list=["00001"], differenz=2)
-    text = generate_correction_esol(SOURCE_ESOL, target_vk="02", selected_belegnr_list=["00001"],
-                                    beleg_modifications=mods)
+    text = generate_correction_esol(
+        SOURCE_ESOL, target_vk="02", selected_belegnr_list=["00001"], beleg_modifications=mods
+    )
     assert _segments(text, "BES") == ["BES+78,68+7,88+7,88+0,00'"]
     assert _validate(text).is_valid()
 
@@ -137,6 +147,7 @@ def test_without_item_list_nothing_is_guessed():
 
 def test_item_list_exists_in_project():
     from py_esol.core import code_lists
+
     codes = code_lists.time_interval_positions()
     assert "54142" in codes
     # One-off items must not appear in the list
@@ -149,8 +160,9 @@ def test_unchanged_records_are_detected():
     assert {h["belegnr"] for h in hits} == {"00001", "00002"}
 
     mods, _ = quantity_diff_modifications(SOURCE_ESOL, selected_belegnr_list=["00001"])
-    hits = vk02_unchanged_records(SOURCE_ESOL, selected_belegnr_list=["00001"],
-                                  beleg_modifications=mods)
+    hits = vk02_unchanged_records(
+        SOURCE_ESOL, selected_belegnr_list=["00001"], beleg_modifications=mods
+    )
     assert hits == []
 
 
@@ -166,9 +178,24 @@ def test_cli_quantity_diff(tmp_path: Path):
     src.write_text(SOURCE_ESOL, encoding="iso-8859-1")
     out = tmp_path / "out"
     r = subprocess.run(
-        [sys.executable, "-m", "py_esol", "generate-correction", str(src),
-         "-t", "02", "--quantity-diff", "1", "--new-rec-nr", "0201", "-o", str(out)],
-        capture_output=True, text=True, encoding="utf-8",
+        [
+            sys.executable,
+            "-m",
+            "py_esol",
+            "generate-correction",
+            str(src),
+            "-t",
+            "02",
+            "--quantity-diff",
+            "1",
+            "--new-rec-nr",
+            "0201",
+            "-o",
+            str(out),
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
     )
     assert r.returncode == 0, r.stderr
     assert "Record 00002: no time-interval item" in r.stdout
@@ -180,9 +207,20 @@ def test_cli_warns_without_quantity_diff(tmp_path: Path):
     src = tmp_path / "ESOL0200"
     src.write_text(SOURCE_ESOL, encoding="iso-8859-1")
     r = subprocess.run(
-        [sys.executable, "-m", "py_esol", "generate-correction", str(src),
-         "-t", "02", "-o", str(tmp_path / "out")],
-        capture_output=True, text=True, encoding="utf-8",
+        [
+            sys.executable,
+            "-m",
+            "py_esol",
+            "generate-correction",
+            str(src),
+            "-t",
+            "02",
+            "-o",
+            str(tmp_path / "out"),
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
     )
     assert r.returncode == 0, r.stderr
     assert "WARNING" in r.stdout and "7.4.1" in r.stdout
@@ -192,9 +230,20 @@ def test_quantity_diff_only_for_vkz_02(tmp_path: Path):
     src = tmp_path / "ESOL0200"
     src.write_text(SOURCE_ESOL, encoding="iso-8859-1")
     r = subprocess.run(
-        [sys.executable, "-m", "py_esol", "generate-correction", str(src),
-         "-t", "04", "--quantity-diff", "1"],
-        capture_output=True, text=True, encoding="utf-8",
+        [
+            sys.executable,
+            "-m",
+            "py_esol",
+            "generate-correction",
+            str(src),
+            "-t",
+            "04",
+            "--quantity-diff",
+            "1",
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
     )
     assert r.returncode != 0
 
@@ -203,10 +252,12 @@ def test_quantity_diff_only_for_vkz_02(tmp_path: Path):
 # Editor — requires Tk
 # ---------------------------------------------------------------------------
 
+
 @pytest.fixture
 def editor(tmp_path: Path):
     try:
         import tkinter as tk
+
         from py_esol.gui.vkz_correction_editor import VKZCorrectionEditorDialog
 
         src = tmp_path / "ESOL0200"
@@ -214,8 +265,11 @@ def editor(tmp_path: Path):
         root = tk.Tk()
         root.withdraw()
         dlg = VKZCorrectionEditorDialog(
-            parent=root, file_path=str(src), selected_belegnr_list=["00001", "00002"],
-            target_vk="02", output_dir=str(tmp_path / "out"),
+            parent=root,
+            file_path=str(src),
+            selected_belegnr_list=["00001", "00002"],
+            target_vk="02",
+            output_dir=str(tmp_path / "out"),
         )
     except Exception as e:
         pytest.skip(f"Tkinter environment not available: {e}")
@@ -239,9 +293,12 @@ def test_editor_applies_quantity_diff_for_all_records(editor):
 
     preview = editor._generiere_vorschau(nur_aktiver_beleg=False)
     assert _segments(preview, "BES") == ["BES+39,34+3,94+3,94+0,00'"]
-    assert vk02_unchanged_records(
-        editor.raw_content, editor.selected_belegnr_list, editor.modifications
-    ) == []
+    assert (
+        vk02_unchanged_records(
+            editor.raw_content, editor.selected_belegnr_list, editor.modifications
+        )
+        == []
+    )
 
 
 def test_editor_warns_about_unchanged_records(editor, monkeypatch):
@@ -285,5 +342,7 @@ def test_integration_counseling_counts_as_time_interval():
 def test_all_counseling_items_are_time_intervals(code):
     import json
 
-    data = json.loads((PROJECT_ROOT / "data" / "zeitintervall_positionen.json").read_text(encoding="utf-8"))
+    data = json.loads(
+        (PROJECT_ROOT / "data" / "zeitintervall_positionen.json").read_text(encoding="utf-8")
+    )
     assert code in data["positionen"]

@@ -1,10 +1,8 @@
 import os
-import pytest
 from pathlib import Path
 from unittest.mock import patch
 
 from py_esol import theme as theme_manager
-
 from py_esol.core.cover_sheet import generate_cover_sheet_pdf
 from py_esol.gui.cover_sheet_dialog import (
     build_window_line,
@@ -77,7 +75,10 @@ def test_build_window_line_joins_with_comma():
         "Praxis Dr. Test, Musterstraße 42, 12345 Musterstadt"
     )
     # Empty parts are omitted, no double comma
-    assert build_window_line("Praxis Dr. Test", "  ", "12345 Musterstadt") == "Praxis Dr. Test, 12345 Musterstadt"
+    assert (
+        build_window_line("Praxis Dr. Test", "  ", "12345 Musterstadt")
+        == "Praxis Dr. Test, 12345 Musterstadt"
+    )
     assert build_window_line("", "", "") == ""
 
 
@@ -87,21 +88,25 @@ def test_save_and_load_remembered_values(tmp_path):
         assert load_remembered_values() == {}
         theme_manager.set_current_theme("light")
 
-        save_remembered_values({
-            "absender_name": "Praxis Dr. Test",
-            "empfaenger_zeile1": "Abrechnungszentrum Nord",
-            "name_rechnungssteller": "Praxis Dr. Test",
-            "ik_kostentraeger": "109876543",
-            "name_krankenkasse": "AOK Bayern",
-            "rechnungsnummer": "2026-0001",
-        })
-        save_remembered_values({
-            "absender_name": "Praxis Neu",
-            "ik_kostentraeger": "101777502",
-            "name_krankenkasse": "TK",
-            "empfaenger_zeile1": "DAV",
-            "empfaenger_zeile3": "12345 Ort",
-        })
+        save_remembered_values(
+            {
+                "absender_name": "Praxis Dr. Test",
+                "empfaenger_zeile1": "Abrechnungszentrum Nord",
+                "name_rechnungssteller": "Praxis Dr. Test",
+                "ik_kostentraeger": "109876543",
+                "name_krankenkasse": "AOK Bayern",
+                "rechnungsnummer": "2026-0001",
+            }
+        )
+        save_remembered_values(
+            {
+                "absender_name": "Praxis Neu",
+                "ik_kostentraeger": "101777502",
+                "name_krankenkasse": "TK",
+                "empfaenger_zeile1": "DAV",
+                "empfaenger_zeile3": "12345 Ort",
+            }
+        )
 
         values = load_remembered_values()
         assert values["absender_name"] == "Praxis Neu"

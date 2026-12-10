@@ -1,11 +1,8 @@
-from typing import Any, Dict, List
-
-from py_esol.core.error import ValidationError
-from py_esol.rules.level3.content_helper import ContentHelper
-from py_esol.rules.base import RuleInterface
 from py_esol.core.context import ValidationContext
 from py_esol.core.error import ValidationError
 from py_esol.i18n import tr
+from py_esol.rules.base import RuleInterface
+from py_esol.rules.level3.content_helper import ContentHelper
 
 
 class NamContentRule(RuleInterface):
@@ -14,8 +11,8 @@ class NamContentRule(RuleInterface):
     def get_level(self) -> int:
         return 3
 
-    def validate(self, context: Any) -> List[Any]:
-        errors = []
+    def validate(self, context: ValidationContext) -> list[ValidationError]:
+        errors: list[ValidationError] = []
         messages = context.get_messages()
 
         for msg in messages:
@@ -35,7 +32,9 @@ class NamContentRule(RuleInterface):
                         ValidationError.error(
                             3,
                             "1.3.14.1",
-                            tr("NAM: Name 1 exceeds 30 characters (length: {n_name1}).").format(n_name1=len(name1)),
+                            tr("NAM: Name 1 exceeds 30 characters (length: {n_name1}).").format(
+                                n_name1=len(name1)
+                            ),
                             "NAM",
                             seg_index,
                         )
@@ -48,7 +47,9 @@ class NamContentRule(RuleInterface):
                         ValidationError.error(
                             3,
                             "1.3.14.2",
-                            tr("NAM: E-mail address \"{name4}\" has an invalid format.").format(name4=name4),
+                            tr('NAM: E-mail address "{name4}" has an invalid format.').format(
+                                name4=name4
+                            ),
                             "NAM",
                             seg_index,
                         )

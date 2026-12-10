@@ -1,7 +1,7 @@
 import calendar
-from datetime import datetime
 import re
-from typing import Any, Dict, List, Optional
+from datetime import datetime
+from typing import Any
 
 from py_esol.core.context import ValidationContext
 
@@ -34,9 +34,7 @@ class ContentHelper:
         return 1 <= day <= max_days
 
     @staticmethod
-    def is_date_in_future(
-        date_str: str, reference_date: Optional[str] = None
-    ) -> bool:
+    def is_date_in_future(date_str: str, reference_date: str | None = None) -> bool:
         if not re.match(r"^\d{8}$", date_str):
             return False
 
@@ -74,7 +72,7 @@ class ContentHelper:
         return int(ik[8]) == expected_check_digit
 
     @staticmethod
-    def parse_decimal(value: Optional[str]) -> Optional[float]:
+    def parse_decimal(value: str | None) -> float | None:
         if value is None or value == "":
             return None
 
@@ -92,12 +90,10 @@ class ContentHelper:
     @staticmethod
     def round_commercial(value: float, decimals: int = 2) -> float:
         # Commercial rounding (round half up)
-        from decimal import Decimal, ROUND_HALF_UP
+        from decimal import ROUND_HALF_UP, Decimal
 
         d = Decimal(str(value))
-        return float(
-            d.quantize(Decimal(10) ** -decimals, rounding=ROUND_HALF_UP)
-        )
+        return float(d.quantize(Decimal(10) ** -decimals, rounding=ROUND_HALF_UP))
 
     @staticmethod
     def is_valid_time(time_str: str) -> bool:
@@ -123,10 +119,7 @@ class ContentHelper:
         if re.search(r"^[\-/]", value) or re.search(r"[\-/]$", value):
             return False
 
-        if re.search(r"[\-/]{2,}", value):
-            return False
-
-        return True
+        return not re.search(r"[\-/]{2,}", value)
 
     @staticmethod
     def is_valid_email(email: str) -> bool:
@@ -137,15 +130,11 @@ class ContentHelper:
         return re.match(pattern, email) is not None
 
     @staticmethod
-    def get_field(
-        segment: Dict[str, Any], index: int, sub_index: Optional[int] = None
-    ) -> Optional[str]:
+    def get_field(segment: dict[str, Any], index: int, sub_index: int | None = None) -> str | None:
         return ValidationContext.get_field_value(segment, index, sub_index)
 
     @staticmethod
-    def get_message_type_for_segment(
-        seg_index: int, messages: List[Dict[str, Any]]
-    ) -> Optional[str]:
+    def get_message_type_for_segment(seg_index: int, messages: list[dict[str, Any]]) -> str | None:
         for msg in messages:
             if msg["start"] <= seg_index <= msg["end"]:
                 return msg["type"]
@@ -153,15 +142,15 @@ class ContentHelper:
 
     @staticmethod
     def get_message_for_segment(
-        seg_index: int, messages: List[Dict[str, Any]]
-    ) -> Optional[Dict[str, Any]]:
+        seg_index: int, messages: list[dict[str, Any]]
+    ) -> dict[str, Any] | None:
         for msg in messages:
             if msg["start"] <= seg_index <= msg["end"]:
                 return msg
         return None
 
     @staticmethod
-    def get_file_vk(parsed_segments: List[Dict[str, Any]]) -> Optional[str]:
+    def get_file_vk(parsed_segments: list[dict[str, Any]]) -> str | None:
         for seg in parsed_segments:
             if seg.get("tag") == "FKT":
                 return ContentHelper.get_field(seg, 0)
@@ -176,7 +165,7 @@ class ContentHelper:
     SUMMENSTATUS = {"1": "11", "3": "31", "5": "51"}
 
     @staticmethod
-    def summenstatus(versichertenstatus: Optional[str]) -> str:
+    def summenstatus(versichertenstatus: str | None) -> str:
         """Return the total status code for an insured status per Annex 3, 8.1.6.
 
         Only the first digit counts: the 2nd through 5th digits of the insured
@@ -189,7 +178,7 @@ class ContentHelper:
         return ContentHelper.SUMMENSTATUS.get(status_str[0], "99")
 
     @staticmethod
-    def get_file_leistungsbereich(parsed_segments: List[Dict[str, Any]]) -> Optional[str]:
+    def get_file_leistungsbereich(parsed_segments: list[dict[str, Any]]) -> str | None:
         for seg in parsed_segments:
             if seg.get("tag") == "UNB":
                 return ContentHelper.get_field(seg, 5)
@@ -197,10 +186,10 @@ class ContentHelper:
 
     @staticmethod
     def extract_inv_blocks(
-        message: Dict[str, Any],
-    ) -> List[List[Dict[str, Any]]]:
-        blocks = []
-        current_block = []
+        message: dict[str, Any],
+    ) -> list[list[dict[str, Any]]]:
+        blocks: list[list[dict[str, Any]]] = []
+        current_block: list[dict[str, Any]] = []
         in_inv_block = False
 
         for seg in message.get("segments", []):

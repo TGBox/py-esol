@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 import sys
-from typing import List
 
 from py_esol.i18n import tr
 
 
-def build_subcommand_argv(subcommand: str, *args: str) -> List[str]:
+def build_subcommand_argv(subcommand: str, *args: str) -> list[str]:
     """Build subprocess argv for invoking an internal CLI subcommand.
 
     In a PyInstaller frozen executable, ``sys.executable`` is the bundle itself
@@ -20,7 +19,7 @@ def build_subcommand_argv(subcommand: str, *args: str) -> List[str]:
     return [sys.executable, "-m", "py_esol", subcommand, *args]
 
 
-def build_gui_argv() -> List[str]:
+def build_gui_argv() -> list[str]:
     """Build subprocess argv for restarting the desktop GUI."""
     if getattr(sys, "frozen", False):
         return [sys.executable]
@@ -63,7 +62,9 @@ def main() -> None:
         from py_esol.cli import merge_ehe
 
         merge_ehe.main()
-    elif target in ("generate-correction", "generate_correction") or "generate_correction" in target:
+    elif (
+        target in ("generate-correction", "generate_correction") or "generate_correction" in target
+    ):
         from py_esol.cli import generate_correction
 
         generate_correction.main()

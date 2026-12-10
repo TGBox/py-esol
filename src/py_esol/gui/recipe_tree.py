@@ -6,7 +6,7 @@ with practical descriptions, formatted values, and schema field names.
 
 import tkinter as tk
 from tkinter import ttk
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from py_esol.core.support import parse_esol_tree_nodes
 from py_esol.i18n import tr
@@ -18,24 +18,30 @@ _AUTO_OPEN_DEPTH = 1
 class RecipeTreeFrame(ttk.Frame):
     """Plain-text prescription tree for structured inspection of all EDIFACT segments."""
 
-    def __init__(self, parent: tk.Widget):
+    def __init__(self, parent: tk.Misc) -> None:
         super().__init__(parent, padding=10)
 
-        self.tree_nodes: List[Dict[str, Any]] = []
+        self.tree_nodes: list[dict[str, Any]] = []
         # Flat index: iid -> {node, parent, depth}
-        self._index: Dict[str, Dict[str, Any]] = {}
+        self._index: dict[str, dict[str, Any]] = {}
 
         self._setup_ui()
 
     # ------------------------------------------------------------------ UI
 
-    def _setup_ui(self):
+    def _setup_ui(self) -> None:
         bar = ttk.Frame(self)
         bar.pack(fill="x", pady=(0, 10))
 
-        ttk.Button(bar, text=tr("➕ Expand all"), command=self._expand_all).pack(side="left", padx=2)
-        ttk.Button(bar, text=tr("➖ Collapse all"), command=self._collapse_all).pack(side="left", padx=2)
-        ttk.Button(bar, text=tr("📋 Prescriptions"), command=self._show_prescriptions).pack(side="left", padx=(10, 2))
+        ttk.Button(bar, text=tr("➕ Expand all"), command=self._expand_all).pack(
+            side="left", padx=2
+        )
+        ttk.Button(bar, text=tr("➖ Collapse all"), command=self._collapse_all).pack(
+            side="left", padx=2
+        )
+        ttk.Button(bar, text=tr("📋 Prescriptions"), command=self._show_prescriptions).pack(
+            side="left", padx=(10, 2)
+        )
 
         ttk.Label(bar, text=tr(" Filter:")).pack(side="left", padx=(15, 5))
         self.search_entry = ttk.Entry(bar, width=28)
@@ -68,13 +74,13 @@ class RecipeTreeFrame(ttk.Frame):
 
     # ------------------------------------------------------------------ Load
 
-    def load_tree(self, raw_content: str):
+    def load_tree(self, raw_content: str) -> None:
         """Parse raw ESOL content and populate the tree view."""
         self._clear_filter_entry()
         self.tree_nodes = parse_esol_tree_nodes(raw_content)
         self._rebuild()
 
-    def _rebuild(self, hits_only: Optional[set] = None):
+    def _rebuild(self, hits_only: set[str] | None = None) -> None:
         """Rebuild the Treeview. hits_only=None shows the complete tree."""
         for item in self.tree.get_children():
             self.tree.delete(item)
@@ -89,8 +95,9 @@ class RecipeTreeFrame(ttk.Frame):
         else:
             self.lbl_status.config(text=tr("{anzahl} hits").format(anzahl=count))
 
-    def _insert_node(self, parent_iid: str, node: Dict[str, Any], depth: int,
-                     hits_only: Optional[set]) -> Optional[str]:
+    def _insert_node(
+        self, parent_iid: str, node: dict[str, Any], depth: int, hits_only: set[str] | None
+    ) -> str | None:
         """Recursively insert a node and its children.
 
         When hits_only is set, only nodes that matched or have matching
@@ -101,7 +108,9 @@ class RecipeTreeFrame(ttk.Frame):
             return None
 
         self.tree.insert(
-            parent_iid, "end", iid=iid,
+            parent_iid,
+            "end",
+            iid=iid,
             text=node.get("label", ""),
             values=(node.get("details", ""), node.get("raw", "")),
             open=(hits_only is not None) or depth < _AUTO_OPEN_DEPTH,
@@ -115,7 +124,7 @@ class RecipeTreeFrame(ttk.Frame):
 
     # ----------------------------------------------------------------- Focus
 
-    def focus_beleg(self, belegnr: str):
+    def focus_beleg(self, belegnr: str) -> None:
         """Locate the record node matching belegnr, expand it, and select it."""
         if not belegnr:
             return
@@ -140,7 +149,7 @@ class RecipeTreeFrame(ttk.Frame):
         self.tree.selection_set(hit)
         self.tree.see(hit)
 
-    def _find_record_iid(self, nodes: List[Dict[str, Any]], record_nr: str) -> Optional[str]:
+    def _find_record_iid(self, nodes: list[dict[str, Any]], record_nr: str) -> str | None:
         for node in nodes:
             if node.get("tag") == "INV":
                 details = str(node.get("details", ""))
@@ -154,54 +163,68 @@ class RecipeTreeFrame(ttk.Frame):
 
     # --------------------------------------------------------------- Actions
 
-    def _expand_all(self):
+    def _expand_all(self) -> None:
         for iid in self._index:
             if self.tree.exists(iid):
                 self.tree.item(iid, open=True)
 
-    def _collapse_all(self):
+    def _collapse_all(self) -> None:
         for iid in self._index:
             if self.tree.exists(iid):
                 self.tree.item(iid, open=False)
 
-    def _show_prescriptions(self):
+    def _show_prescriptions(self) -> None:
         """Expand all records down to their prescription data segments."""
         for iid, meta in self._index.items():
             if not self.tree.exists(iid):
                 continue
             node = meta["node"]
             tag = node.get("tag", "")
-            is_open = meta["depth"] < 1 or tag in ("INV", "ZHE", "ZHI", "ZHK", "ZHH", "ZKT", "ZHB", "ZSP")
+            is_open = meta["depth"] < 1 or tag in (
+                "INV",
+                "ZHE",
+                "ZHI",
+                "ZHK",
+                "ZHH",
+                "ZKT",
+                "ZHB",
+                "ZSP",
+            )
             self.tree.item(iid, open=is_open)
 
-    def _clear_filter_entry(self):
+    def _clear_filter_entry(self) -> None:
         self.search_entry.delete(0, tk.END)
 
-    def _clear_filter(self):
+    def _clear_filter(self) -> None:
         self._clear_filter_entry()
         self._rebuild()
 
     # ---------------------------------------------------------------- Filter
 
-    def _filter_tree(self):
+    def _filter_tree(self) -> None:
         term = self.search_entry.get().strip().lower()
         if not term:
             self._rebuild()
             return
 
-        hits: set = set()
+        hits: set[str] = set()
         for node in self.tree_nodes:
             self._collect_matches(node, term, hits)
 
         self._rebuild(hits_only=hits)
 
-    def _collect_matches(self, node: Dict[str, Any], term: str, hits: set) -> bool:
+    def _collect_matches(self, node: dict[str, Any], term: str, hits: set[str]) -> bool:
         """Collect nodes matching term along with ancestor paths and matched subtrees."""
-        self_match = term in " ".join([
-            str(node.get("label", "")),
-            str(node.get("details", "")),
-            str(node.get("raw", "")),
-        ]).lower()
+        self_match = (
+            term
+            in " ".join(
+                [
+                    str(node.get("label", "")),
+                    str(node.get("details", "")),
+                    str(node.get("raw", "")),
+                ]
+            ).lower()
+        )
 
         child_matched = False
         for child in node.get("children", []) or []:
@@ -215,7 +238,7 @@ class RecipeTreeFrame(ttk.Frame):
             return True
         return False
 
-    def _mark_subtree(self, node: Dict[str, Any], hits: set):
+    def _mark_subtree(self, node: dict[str, Any], hits: set[str]) -> None:
         hits.add(node["id"])
         for child in node.get("children", []) or []:
             self._mark_subtree(child, hits)

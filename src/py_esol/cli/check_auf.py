@@ -14,18 +14,8 @@ import argparse
 import sys
 from pathlib import Path
 
-project_root = Path(__file__).resolve().parent.parent
-if str(project_root) not in sys.path:
-    sys.path.insert(0, str(project_root))
-
 from py_esol.core import order_record
-try:
-    from py_esol.i18n import add_lang_argument, tr
-except ImportError:  # Script invoked directly from tools/
-    import sys as _sys
-    from pathlib import Path as _Path
-    _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-    from py_esol.i18n import add_lang_argument, tr
+from py_esol.i18n import add_lang_argument, tr
 
 
 def main() -> None:
@@ -38,8 +28,7 @@ def main() -> None:
         description=tr("Check order record (.auf) and show delivery route")
     )
     add_lang_argument(parser)
-    parser.add_argument("files", nargs="+",
-                        help=tr("Payload file or .auf file"))
+    parser.add_argument("files", nargs="+", help=tr("Payload file or .auf file"))
     args = parser.parse_args()
 
     has_error = False
@@ -52,7 +41,11 @@ def main() -> None:
         try:
             report = order_record.check_order_record(file_path)
         except Exception as exc:  # A corrupt file must not abort the check
-            print(tr("ERROR   {name}: order record cannot be checked: {exc}").format(name=file_path.name, exc=exc))
+            print(
+                tr("ERROR   {name}: order record cannot be checked: {exc}").format(
+                    name=file_path.name, exc=exc
+                )
+            )
             has_error = True
             continue
         print(order_record.format_report(report))

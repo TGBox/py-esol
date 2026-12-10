@@ -21,7 +21,6 @@ import json
 import re
 import sys
 from pathlib import Path
-from typing import Dict, List, Set, Tuple
 
 from py_esol.paths import PROJECT_ROOT
 
@@ -35,9 +34,9 @@ _PLACEHOLDER = re.compile(r"\{[^{}]*\}")
 _WS = re.compile(r"^(\s*)(.*?)(\s*)$", re.S)
 
 
-def extract_code_texts(root: Path = SOURCE_DIR) -> Dict[str, List[str]]:
+def extract_code_texts(root: Path = SOURCE_DIR) -> dict[str, list[str]]:
     """Return ``{english_text: [file:line, ...]}`` for all ``tr("...")`` calls."""
-    found: Dict[str, List[str]] = {}
+    found: dict[str, list[str]] = {}
     for path in sorted(root.rglob("*.py")):
         rel = path.relative_to(PROJECT_ROOT)
         try:
@@ -60,14 +59,14 @@ def extract_code_texts(root: Path = SOURCE_DIR) -> Dict[str, List[str]]:
     return found
 
 
-def extract_placeholders(text: str) -> List[str]:
+def extract_placeholders(text: str) -> list[str]:
     """Return sorted format placeholders contained in *text*."""
     return sorted(_PLACEHOLDER.findall(text))
 
 
 def check_catalog(
-    catalog: Dict[str, str], code_texts: Dict[str, List[str]]
-) -> Tuple[List[str], List[str], List[str]]:
+    catalog: dict[str, str], code_texts: dict[str, list[str]]
+) -> tuple[list[str], list[str], list[str]]:
     """Return ``(missing, mismatched_placeholders, unused)`` lists."""
     missing = sorted(t for t in code_texts if t not in catalog)
     mismatched = sorted(
@@ -75,7 +74,7 @@ def check_catalog(
         for t, translation in catalog.items()
         if extract_placeholders(t) != extract_placeholders(translation)
     )
-    unused: Set[str] = set(catalog) - set(code_texts) - _DYNAMIC
+    unused: set[str] = set(catalog) - set(code_texts) - _DYNAMIC
     return missing, mismatched, sorted(unused)
 
 

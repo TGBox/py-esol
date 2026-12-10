@@ -1,32 +1,38 @@
 from pathlib import Path
 
 import pytest
-from py_esol.core.correction import generate_correction_esol, generate_correction_file, parse_esol_records_summary
+
+from py_esol.core.correction import (
+    generate_correction_esol,
+    generate_correction_file,
+)
 from py_esol.core.validator import EsolValidator
 
 
 def test_vk02_granular_position_and_price_edit(tmp_path: Path):
-    orig_esol = "\n".join([
-        "UNB+UNOC:3+123456789+661430035+20260323:1040+00118+B+SL030179S03+2'",
-        "UNH+00001+SLGA:21:0:0'",
-        "FKT+01++123456789+101777502+101777502+123456789'",
-        "REC+51:0+20260122+1'",
-        "GES+00+100,00+100,00+0,00'",
-        "GES+31+100,00+100,00+0,00'",
-        "NAM+Physio Praxis+++info@physio.de'",
-        "UNT+000007+00001'",
-        "UNH+00002+SLLA:21:0:0'",
-        "FKT+01++123456789+101777502+101777502'",
-        "REC+51:0+20260122+1'",
-        "INV+A123456789+31000+1+00001'",
-        "NAD+Muster+Max+19900101'",
-        "ZHE+110178400+906716934+20250528+3+EN1+04+++++1++1110++0+1+2'",
-        "EHE+26:00501+59702+1,00+100,00+20260115+10,00'",
-        "DIA+F98.9'",
-        "BES+100,00+20,00+10,00+10,00'",
-        "UNT+000010+00002'",
-        "UNZ+000002+00118'",
-    ])
+    orig_esol = "\n".join(
+        [
+            "UNB+UNOC:3+123456789+661430035+20260323:1040+00118+B+SL030179S03+2'",
+            "UNH+00001+SLGA:21:0:0'",
+            "FKT+01++123456789+101777502+101777502+123456789'",
+            "REC+51:0+20260122+1'",
+            "GES+00+100,00+100,00+0,00'",
+            "GES+31+100,00+100,00+0,00'",
+            "NAM+Physio Praxis+++info@physio.de'",
+            "UNT+000007+00001'",
+            "UNH+00002+SLLA:21:0:0'",
+            "FKT+01++123456789+101777502+101777502'",
+            "REC+51:0+20260122+1'",
+            "INV+A123456789+31000+1+00001'",
+            "NAD+Muster+Max+19900101'",
+            "ZHE+110178400+906716934+20250528+3+EN1+04+++++1++1110++0+1+2'",
+            "EHE+26:00501+59702+1,00+100,00+20260115+10,00'",
+            "DIA+F98.9'",
+            "BES+100,00+20,00+10,00+10,00'",
+            "UNT+000010+00002'",
+            "UNZ+000002+00118'",
+        ]
+    )
 
     orig_file = tmp_path / "orig_esol_vk02.txt"
     orig_file.write_text(orig_esol, encoding="iso-8859-1")
@@ -68,13 +74,16 @@ def test_vk02_granular_position_and_price_edit(tmp_path: Path):
     # Check URI segment inserted (record number unchanged from original)
     assert "URI+123456789+51:1+20260122+00001'" in content
 
-    # Check modified EHE segment: 2 * 120.00 = 240.00 total gross, 2 * 12.00 = 24.00 total co-payment
+    # Check modified EHE segment: 2 * 120.00 = 240.00 total gross,
+    # 2 * 12.00 = 24.00 total co-payment
     assert "EHE+26:00501+59702+2,00+120,00+20260115+12,00'" in content
 
-    # Check recalculated BES segment: Gross 240.00, Total co-pay 34.00, Pct co-pay 24.00, Flat co-pay 10.00
+    # Check recalculated BES segment: Gross 240.00, Total co-pay 34.00,
+    # Pct co-pay 24.00, Flat co-pay 10.00
     assert "BES+240,00+34,00+24,00+10,00'" in content
 
-    # Check recalculated GES segment: Status 31 invoice amount 206.00, Gross 240.00, Co-payment 34.00
+    # Check recalculated GES segment: Status 31 invoice amount 206.00,
+    # Gross 240.00, Co-payment 34.00
     assert "GES+31+206,00+240,00+34,00'" in content
 
     # Validate generated file syntax and rules
@@ -85,27 +94,29 @@ def test_vk02_granular_position_and_price_edit(tmp_path: Path):
 
 
 def test_vk02_add_and_delete_positions(tmp_path: Path):
-    orig_esol = "\n".join([
-        "UNB+UNOC:3+123456789+661430035+20260323:1040+00118+B+SL030179S03+2'",
-        "UNH+00001+SLGA:21:0:0'",
-        "FKT+01++123456789+101777502+101777502+123456789'",
-        "REC+51:0+20260122+1'",
-        "GES+00+100,00+100,00+0,00'",
-        "GES+31+100,00+100,00+0,00'",
-        "NAM+Physio Praxis+++info@physio.de'",
-        "UNT+000007+00001'",
-        "UNH+00002+SLLA:21:0:0'",
-        "FKT+01++123456789+101777502+101777502'",
-        "REC+51:0+20260122+1'",
-        "INV+A123456789+31000+1+00001'",
-        "NAD+Muster+Max+19900101'",
-        "ZHE+110178400+906716934+20250528+3+EN1+04+++++1++1110++0+1+2'",
-        "EHE+26:00501+59702+1,00+50,00+20260115+5,00'",
-        "DIA+F98.9'",
-        "BES+50,00+15,00+5,00+10,00'",
-        "UNT+000010+00002'",
-        "UNZ+000002+00118'",
-    ])
+    orig_esol = "\n".join(
+        [
+            "UNB+UNOC:3+123456789+661430035+20260323:1040+00118+B+SL030179S03+2'",
+            "UNH+00001+SLGA:21:0:0'",
+            "FKT+01++123456789+101777502+101777502+123456789'",
+            "REC+51:0+20260122+1'",
+            "GES+00+100,00+100,00+0,00'",
+            "GES+31+100,00+100,00+0,00'",
+            "NAM+Physio Praxis+++info@physio.de'",
+            "UNT+000007+00001'",
+            "UNH+00002+SLLA:21:0:0'",
+            "FKT+01++123456789+101777502+101777502'",
+            "REC+51:0+20260122+1'",
+            "INV+A123456789+31000+1+00001'",
+            "NAD+Muster+Max+19900101'",
+            "ZHE+110178400+906716934+20250528+3+EN1+04+++++1++1110++0+1+2'",
+            "EHE+26:00501+59702+1,00+50,00+20260115+5,00'",
+            "DIA+F98.9'",
+            "BES+50,00+15,00+5,00+10,00'",
+            "UNT+000010+00002'",
+            "UNZ+000002+00118'",
+        ]
+    )
 
     orig_file = tmp_path / "orig_esol_add_del.txt"
     orig_file.write_text(orig_esol, encoding="iso-8859-1")
@@ -153,7 +164,8 @@ def test_vk02_add_and_delete_positions(tmp_path: Path):
     assert "EHE+26:00501+59702+" in content
     assert "EHE+26:00501+29901+" in content
 
-    # Total gross: 50 + 30 = 80.00. Total co-payment: 5 + 3 + 10 = 18.00. Pct co-pay: 8.00. Flat co-pay: 10.00
+    # Total gross: 50 + 30 = 80.00. Total co-payment: 5 + 3 + 10 = 18.00.
+    # Pct co-pay: 8.00. Flat co-pay: 10.00
     assert "BES+80,00+18,00+8,00+10,00'" in content
 
     # Validate whole file
@@ -164,31 +176,33 @@ def test_vk02_add_and_delete_positions(tmp_path: Path):
 
 
 def test_vk02_segment_order_and_deleted_positions(tmp_path: Path):
-    orig_esol = "\n".join([
-        "UNB+UNOC:3+480512931+107436557+20260819:1330+00400+B+SL05+2'",
-        "UNH+00001+SLGA:21:0:0'",
-        "FKT+02++480512931+103724272+103724272+480512931'",
-        "REC+400:0+20260819+1'",
-        "GES+00+696,35+773,82+77,47'",
-        "GES+11+696,35+773,82+77,47'",
-        "NAM+Praxis fuer Ergotherapie und N+++info@ergotherapie-rom.de'",
-        "UNT+000007+00001'",
-        "UNH+00002+SLLA:21:0:0'",
-        "FKT+02++480512931+103724272+103724272'",
-        "REC+400:0+20260819+1'",
-        "INV+D952924656+10000+1+00122'",
-        "URI+480512931+105:122+20260505+122'",
-        "NAD+Schneider+Britta+19690930'",
-        "EHE+26:00502+54145+6,00+18,98+20251204+1,90'",
-        "EHE+26:00502+54145+6,00+18,98+20251218+1,90'",
-        "EHE+26:00502+59741+1,00+1,20+20251113+0,00'",
-        "EHE+26:00502+54503+1,00+47,69+20251204+4,77'",
-        "ZHE+243203100+512378658+20251113+2+PS3+05+++++1++1000++0+1+3'",
-        "DIA+F33.1'",
-        "BES+276,64+28,57+18,57+10,00'",
-        "UNT+000014+00002'",
-        "UNZ+000002+00400'",
-    ])
+    orig_esol = "\n".join(
+        [
+            "UNB+UNOC:3+480512931+107436557+20260819:1330+00400+B+SL05+2'",
+            "UNH+00001+SLGA:21:0:0'",
+            "FKT+02++480512931+103724272+103724272+480512931'",
+            "REC+400:0+20260819+1'",
+            "GES+00+696,35+773,82+77,47'",
+            "GES+11+696,35+773,82+77,47'",
+            "NAM+Praxis fuer Ergotherapie und N+++info@ergotherapie-rom.de'",
+            "UNT+000007+00001'",
+            "UNH+00002+SLLA:21:0:0'",
+            "FKT+02++480512931+103724272+103724272'",
+            "REC+400:0+20260819+1'",
+            "INV+D952924656+10000+1+00122'",
+            "URI+480512931+105:122+20260505+122'",
+            "NAD+Schneider+Britta+19690930'",
+            "EHE+26:00502+54145+6,00+18,98+20251204+1,90'",
+            "EHE+26:00502+54145+6,00+18,98+20251218+1,90'",
+            "EHE+26:00502+59741+1,00+1,20+20251113+0,00'",
+            "EHE+26:00502+54503+1,00+47,69+20251204+4,77'",
+            "ZHE+243203100+512378658+20251113+2+PS3+05+++++1++1000++0+1+3'",
+            "DIA+F33.1'",
+            "BES+276,64+28,57+18,57+10,00'",
+            "UNT+000014+00002'",
+            "UNZ+000002+00400'",
+        ]
+    )
 
     orig_file = tmp_path / "orig_esol_order.txt"
     orig_file.write_text(orig_esol, encoding="iso-8859-1")
@@ -256,28 +270,30 @@ def test_vk02_segment_order_and_deleted_positions(tmp_path: Path):
 
 
 def test_vk02_copayment_flat_rate_toggle(tmp_path: Path):
-    orig_esol = "\n".join([
-        "UNB+UNOC:3+480512931+107436557+20260819:1330+00400+B+SL05+2'",
-        "UNH+00001+SLGA:21:0:0'",
-        "FKT+02++480512931+103724272+103724272+480512931'",
-        "REC+400:0+20260819+1'",
-        "GES+00+100,00+100,00+0,00'",
-        "GES+11+100,00+100,00+0,00'",
-        "NAM+Praxis fuer Ergotherapie und N+++info@ergotherapie-rom.de'",
-        "UNT+000007+00001'",
-        "UNH+00002+SLLA:21:0:0'",
-        "FKT+02++480512931+103724272+103724272'",
-        "REC+400:0+20260819+1'",
-        "INV+D952924656+10000+1+00122'",
-        "URI+480512931+105:122+20260505+122'",
-        "NAD+Schneider+Britta+19690930'",
-        "EHE+26:00502+59741+1,00+100,00+20251204+0,00'",
-        "ZHE+243203100+512378658+20251113+2+PS3+05+++++1++1000++0+1+3'",
-        "DIA+F33.1'",
-        "BES+100,00+10,00+0,00+10,00'",
-        "UNT+000011+00002'",
-        "UNZ+000002+00400'",
-    ])
+    orig_esol = "\n".join(
+        [
+            "UNB+UNOC:3+480512931+107436557+20260819:1330+00400+B+SL05+2'",
+            "UNH+00001+SLGA:21:0:0'",
+            "FKT+02++480512931+103724272+103724272+480512931'",
+            "REC+400:0+20260819+1'",
+            "GES+00+100,00+100,00+0,00'",
+            "GES+11+100,00+100,00+0,00'",
+            "NAM+Praxis fuer Ergotherapie und N+++info@ergotherapie-rom.de'",
+            "UNT+000007+00001'",
+            "UNH+00002+SLLA:21:0:0'",
+            "FKT+02++480512931+103724272+103724272'",
+            "REC+400:0+20260819+1'",
+            "INV+D952924656+10000+1+00122'",
+            "URI+480512931+105:122+20260505+122'",
+            "NAD+Schneider+Britta+19690930'",
+            "EHE+26:00502+59741+1,00+100,00+20251204+0,00'",
+            "ZHE+243203100+512378658+20251113+2+PS3+05+++++1++1000++0+1+3'",
+            "DIA+F33.1'",
+            "BES+100,00+10,00+0,00+10,00'",
+            "UNT+000011+00002'",
+            "UNZ+000002+00400'",
+        ]
+    )
 
     orig_file = tmp_path / "orig_esol_pausch.txt"
     orig_file.write_text(orig_esol, encoding="iso-8859-1")
@@ -324,7 +340,7 @@ def test_vk02_copayment_flat_rate_toggle(tmp_path: Path):
 
 def test_dialog_rec_nr_and_german_date_moved_to_second_dialog(tmp_path: Path):
     import tkinter as tk
-    import pytest
+
     from py_esol.gui.correction_dialog import CorrectionSelectionDialog
     from py_esol.gui.vkz_correction_editor import VKZCorrectionEditorDialog
 
@@ -334,25 +350,27 @@ def test_dialog_rec_nr_and_german_date_moved_to_second_dialog(tmp_path: Path):
     except Exception as e:
         pytest.skip(f"Tkinter environment not available: {e}")
 
-    orig_esol = "\n".join([
-        "UNB+UNOC:3+123456789+661430035+20260323:1040+00118+B+SL030179S03+2'",
-        "UNH+00001+SLGA:21:0:0'",
-        "FKT+01++123456789+101777502+101777502+123456789'",
-        "REC+51:0+20260122+1'",
-        "GES+00+100,00+100,00+0,00'",
-        "NAM+Praxis+++info@praxis.de'",
-        "UNT+000006+00001'",
-        "UNH+00002+SLLA:21:0:0'",
-        "FKT+01++123456789+101777502+101777502'",
-        "REC+51:0+20260122+1'",
-        "INV+A123456789+31000+1+00001'",
-        "NAD+Muster+Max+19900101'",
-        "ZHE+110178400+906716934+20250528+3+EN1+04+++++1++1110++0+1+2'",
-        "EHE+26:00501+59702+1,00+100,00+20260115+10,00'",
-        "BES+100,00+20,00+10,00+10,00'",
-        "UNT+000009+00002'",
-        "UNZ+000002+00118'",
-    ])
+    orig_esol = "\n".join(
+        [
+            "UNB+UNOC:3+123456789+661430035+20260323:1040+00118+B+SL030179S03+2'",
+            "UNH+00001+SLGA:21:0:0'",
+            "FKT+01++123456789+101777502+101777502+123456789'",
+            "REC+51:0+20260122+1'",
+            "GES+00+100,00+100,00+0,00'",
+            "NAM+Praxis+++info@praxis.de'",
+            "UNT+000006+00001'",
+            "UNH+00002+SLLA:21:0:0'",
+            "FKT+01++123456789+101777502+101777502'",
+            "REC+51:0+20260122+1'",
+            "INV+A123456789+31000+1+00001'",
+            "NAD+Muster+Max+19900101'",
+            "ZHE+110178400+906716934+20250528+3+EN1+04+++++1++1110++0+1+2'",
+            "EHE+26:00501+59702+1,00+100,00+20260115+10,00'",
+            "BES+100,00+20,00+10,00+10,00'",
+            "UNT+000009+00002'",
+            "UNZ+000002+00118'",
+        ]
+    )
 
     orig_file = tmp_path / "test_dialog_move.esol"
     orig_file.write_text(orig_esol, encoding="iso-8859-1")
@@ -396,35 +414,35 @@ def test_dialog_rec_nr_and_german_date_moved_to_second_dialog(tmp_path: Path):
         root.destroy()
 
 
-
-
-
 # ------------------------------------------- VKZ 03: Total gross amount 0,00
+
 
 def _vk03_source() -> str:
     """A record with actual co-payment — otherwise gross zeroing is invisible."""
-    return "\n".join([
-        "UNB+UNOC:3+123456789+661430035+20260323:1040+00118+B+SL030179S03+2'",
-        "UNH+00001+SLGA:21:0:0'",
-        "FKT+01++123456789+101777502+101777502+123456789'",
-        "REC+51:0+20260122+1'",
-        "GES+00+845,20+950,10+104,90'",
-        "GES+11+845,20+950,10+104,90'",
-        "NAM+Ergo Praxis+++info@ergo.de'",
-        "UNT+000007+00001'",
-        "UNH+00002+SLLA:21:0:0'",
-        "FKT+01++123456789+101777502+101777502'",
-        "REC+51:0+20260122+1'",
-        "INV+A123456789+11000+1+00001'",
-        "NAD+Muster+Max+19900101'",
-        "ZHE+243203100+565059558+20260116+3+PS3+03+++++1++1000++0+1+3'",
-        "EHE+26:00501+54105+10,00+94,89+20260122+9,49'",
-        "EHE+26:00501+59702+1,00+1,20+20260116+0,00'",
-        "DIA+F98.9'",
-        "BES+950,10+104,90+94,90+10,00'",
-        "UNT+000012+00002'",
-        "UNZ+000002+00118'",
-    ])
+    return "\n".join(
+        [
+            "UNB+UNOC:3+123456789+661430035+20260323:1040+00118+B+SL030179S03+2'",
+            "UNH+00001+SLGA:21:0:0'",
+            "FKT+01++123456789+101777502+101777502+123456789'",
+            "REC+51:0+20260122+1'",
+            "GES+00+845,20+950,10+104,90'",
+            "GES+11+845,20+950,10+104,90'",
+            "NAM+Ergo Praxis+++info@ergo.de'",
+            "UNT+000007+00001'",
+            "UNH+00002+SLLA:21:0:0'",
+            "FKT+01++123456789+101777502+101777502'",
+            "REC+51:0+20260122+1'",
+            "INV+A123456789+11000+1+00001'",
+            "NAD+Muster+Max+19900101'",
+            "ZHE+243203100+565059558+20260116+3+PS3+03+++++1++1000++0+1+3'",
+            "EHE+26:00501+54105+10,00+94,89+20260122+9,49'",
+            "EHE+26:00501+59702+1,00+1,20+20260116+0,00'",
+            "DIA+F98.9'",
+            "BES+950,10+104,90+94,90+10,00'",
+            "UNT+000012+00002'",
+            "UNZ+000002+00118'",
+        ]
+    )
 
 
 def _segments(text: str, tag: str) -> list:

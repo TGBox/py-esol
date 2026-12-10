@@ -39,7 +39,8 @@ import sys
 import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any
+
 from py_esol.i18n import add_lang_argument, tr
 from py_esol.paths import PROJECT_ROOT
 
@@ -81,7 +82,7 @@ def normalize_text(text: str) -> str:
     return " ".join(text.split())
 
 
-def parse_hmp(xml_pfad: Path) -> Dict[str, Any]:
+def parse_hmp(xml_pfad: Path) -> dict[str, Any]:
     """Read an HMP XML file and return the structure for heilmittelpreise.json.
 
     Raises ValueError if the file does not resemble an HMP master file — a clean
@@ -100,13 +101,16 @@ def parse_hmp(xml_pfad: Path) -> Dict[str, Any]:
     try:
         tree = ET.parse(xml_pfad)
     except ET.ParseError as e:
-        raise ValueError(tr("{name} is not a valid XML file: {e}").format(name=xml_pfad.name, e=e)) from e
+        raise ValueError(
+            tr("{name} is not a valid XML file: {e}").format(name=xml_pfad.name, e=e)
+        ) from e
 
     root = tree.getroot()
     if root.tag != "HMPRoot":
         raise ValueError(
             tr(
-                "Unexpected root element <{tag}> — expected <HMPRoot>. Is this really the remedy price master file of the GKV-Spitzenverband?"
+                "Unexpected root element <{tag}> — expected <HMPRoot>. Is this "
+                "really the remedy price master file of the GKV-Spitzenverband?"
             ).format(tag=root.tag)
         )
 
@@ -114,7 +118,7 @@ def parse_hmp(xml_pfad: Path) -> Dict[str, Any]:
     if not entries:
         raise ValueError(tr("The file contains no <HMP> entries."))
 
-    positions: Dict[str, Dict[str, str]] = {}
+    positions: dict[str, dict[str, str]] = {}
     areas: Counter = Counter()
     effective_dates: Counter = Counter()
     skipped = 0
@@ -153,22 +157,24 @@ def parse_hmp(xml_pfad: Path) -> Dict[str, Any]:
             effective_dates[valid_from] += 1
 
     return _wrap_output(
-        [{
-            "datei": xml_pfad.name,
-            "hmp_version": root.attrib.get("HMP_Version", ""),
-            "schema_version": root.attrib.get("Schema_Version", ""),
-            "hmp_gueltig_ab": root.attrib.get("HMP_Gueltig_ab", ""),
-            "anzahl_positionen": len(positions),
-            "heilmittelbereiche": dict(sorted(areas.items())),
-            "gueltigkeitsstaende": dict(sorted(effective_dates.items())),
-        }],
+        [
+            {
+                "datei": xml_pfad.name,
+                "hmp_version": root.attrib.get("HMP_Version", ""),
+                "schema_version": root.attrib.get("Schema_Version", ""),
+                "hmp_gueltig_ab": root.attrib.get("HMP_Gueltig_ab", ""),
+                "anzahl_positionen": len(positions),
+                "heilmittelbereiche": dict(sorted(areas.items())),
+                "gueltigkeitsstaende": dict(sorted(effective_dates.items())),
+            }
+        ],
         positions,
         skipped,
         sorted(set(duplicates)),
     )
 
 
-def parse_multiple(xml_pfade: List[Path]) -> Dict[str, Any]:
+def parse_multiple(xml_pfade: list[Path]) -> dict[str, Any]:
     """Read and merge multiple HMP XML files.
 
     When the same code appears in multiple files, the first file listed takes
@@ -181,8 +187,8 @@ def parse_multiple(xml_pfade: List[Path]) -> Dict[str, Any]:
     Returns:
         Merged HMP dictionary structure.
     """
-    positions: Dict[str, Dict[str, str]] = {}
-    sources: list[Dict[str, Any]] = []
+    positions: dict[str, dict[str, str]] = {}
+    sources: list[dict[str, Any]] = []
     skipped = 0
     duplicates: list[str] = []
 
@@ -201,8 +207,12 @@ def parse_multiple(xml_pfade: List[Path]) -> Dict[str, Any]:
     return _wrap_output(sources, positions, skipped, sorted(set(duplicates)))
 
 
-def _wrap_output(sources: List[Dict[str, Any]], positions: Dict[str, Dict[str, str]],
-                 skipped: int, duplicates: List[str]) -> Dict[str, Any]:
+def _wrap_output(
+    sources: list[dict[str, Any]],
+    positions: dict[str, dict[str, str]],
+    skipped: int,
+    duplicates: list[str],
+) -> dict[str, Any]:
     """Build the target JSON envelope around parsed item positions."""
     areas: Counter = Counter()
     effective_dates: Counter = Counter()
@@ -252,15 +262,23 @@ def main() -> None:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     parser = argparse.ArgumentParser(
-        description=tr("Generates data/heilmittelpreise.json from the GKV remedy price master file (XML)."),
+        description=tr(
+            "Generates data/heilmittelpreise.json from the GKV remedy price master file (XML)."
+        ),
     )
     add_lang_argument(parser)
-    parser.add_argument("xml", nargs="+",
-                        help=tr(
-                            "Path(s) to the HMP XML of the GKV-Spitzenverband; for identical codes the file named first wins"
-                        ))
     parser.add_argument(
-        "--out", "-o", default=str(STANDARD_ZIEL),
+        "xml",
+        nargs="+",
+        help=tr(
+            "Path(s) to the HMP XML of the GKV-Spitzenverband; for identical "
+            "codes the file named first wins"
+        ),
+    )
+    parser.add_argument(
+        "--out",
+        "-o",
+        default=str(STANDARD_ZIEL),
         help=tr("Target file (default: {v2})").format(v2=STANDARD_ZIEL.relative_to(PROJECT_ROOT)),
     )
     args = parser.parse_args()
@@ -279,24 +297,43 @@ def main() -> None:
 
     target_path = Path(args.out)
     target_path.parent.mkdir(parents=True, exist_ok=True)
-    target_path.write_text(
-        json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
-    )
+    target_path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     source_meta = data["_quelle"]
     print(tr("Remedy price master file read:"))
     for src in source_meta["dateien"]:
-        print(tr(
-            "  {anzahl_positionen:5}  {datei}  (HMP {hmp_version} / schema {schema_version})"
-        ).format(anzahl_positionen=src['anzahl_positionen'], datei=src['datei'], hmp_version=src['hmp_version'], schema_version=src['schema_version']))
-    print(tr("\n  {anzahl_positionen} item numbers after merging").format(anzahl_positionen=source_meta['anzahl_positionen']))
+        print(
+            tr(
+                "  {anzahl_positionen:5}  {datei}  (HMP {hmp_version} / schema {schema_version})"
+            ).format(
+                anzahl_positionen=src["anzahl_positionen"],
+                datei=src["datei"],
+                hmp_version=src["hmp_version"],
+                schema_version=src["schema_version"],
+            )
+        )
+    print(
+        tr("\n  {anzahl_positionen} item numbers after merging").format(
+            anzahl_positionen=source_meta["anzahl_positionen"]
+        )
+    )
     for area, count in source_meta["heilmittelbereiche"].items():
         print(f"    {count:4}  {area}")
-    print(tr("  Validity dates: {liste}").format(liste=', '.join(source_meta['gueltigkeitsstaende'])))
+    print(
+        tr("  Validity dates: {liste}").format(liste=", ".join(source_meta["gueltigkeitsstaende"]))
+    )
     if data["_uebersprungen"]:
-        print(tr("  {_uebersprungen} entries without code or description skipped").format(_uebersprungen=data['_uebersprungen']))
+        print(
+            tr("  {_uebersprungen} entries without code or description skipped").format(
+                _uebersprungen=data["_uebersprungen"]
+            )
+        )
     if data["_doppelte_codes"]:
-        print(tr("  Attention: duplicate codes: {liste}").format(liste=', '.join(data['_doppelte_codes'])))
+        print(
+            tr("  Attention: duplicate codes: {liste}").format(
+                liste=", ".join(data["_doppelte_codes"])
+            )
+        )
     print(tr("\nWritten: {ziel}").format(ziel=target_path))
     print(tr("Activate in the program via 'Reload code lists' in the prescription form."))
 

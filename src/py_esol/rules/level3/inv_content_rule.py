@@ -1,12 +1,11 @@
 import re
-from typing import Any, Dict, List
+from typing import Any
 
-from py_esol.core.error import ValidationError
-from py_esol.rules.level3.content_helper import ContentHelper
-from py_esol.rules.base import RuleInterface
 from py_esol.core.context import ValidationContext
 from py_esol.core.error import ValidationError
 from py_esol.i18n import tr
+from py_esol.rules.base import RuleInterface
+from py_esol.rules.level3.content_helper import ContentHelper
 
 
 class InvContentRule(RuleInterface):
@@ -21,11 +20,11 @@ class InvContentRule(RuleInterface):
     def get_level(self) -> int:
         return 3
 
-    def validate(self, context: Any) -> List[Any]:
-        errors = []
+    def validate(self, context: ValidationContext) -> list[ValidationError]:
+        errors: list[ValidationError] = []
         messages = context.get_messages()
 
-        record_numbers_per_slga = {}
+        record_numbers_per_slga: dict[int, list[str]] = {}
         current_slga_idx = 0
 
         for msg_idx, msg in enumerate(messages):
@@ -40,9 +39,7 @@ class InvContentRule(RuleInterface):
 
             for block_idx, block in enumerate(inv_blocks):
                 inv_seg = block[0]
-                seg_index = msg["start"] + self._find_segment_global_offset(
-                    msg, inv_seg
-                )
+                seg_index = msg["start"] + self._find_segment_global_offset(msg, inv_seg)
 
                 # 1.3.5.1: Insured number
                 insured_nr = ContentHelper.get_field(inv_seg, 0)
@@ -52,7 +49,10 @@ class InvContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.5.1",
-                                tr("INV (block {block_idx}): Insurance number \"{vers_nr}\" exceeds 12 characters.").format(block_idx=block_idx, vers_nr=insured_nr),
+                                tr(
+                                    'INV (block {block_idx}): Insurance number "{vers_nr}" '
+                                    "exceeds 12 characters."
+                                ).format(block_idx=block_idx, vers_nr=insured_nr),
                                 "INV",
                                 seg_index,
                             )
@@ -63,7 +63,10 @@ class InvContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.5.1",
-                                tr("INV (block {block_idx}): Insurance number \"{vers_nr}\" has an invalid format (letter + digits expected).").format(block_idx=block_idx, vers_nr=insured_nr),
+                                tr(
+                                    'INV (block {block_idx}): Insurance number "{vers_nr}" '
+                                    "has an invalid format (letter + digits expected)."
+                                ).format(block_idx=block_idx, vers_nr=insured_nr),
                                 "INV",
                                 seg_index,
                             )
@@ -77,7 +80,10 @@ class InvContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.5.2",
-                                tr("INV (block {block_idx}): Insurance status \"{status}\" must have 5 digits.").format(block_idx=block_idx, status=status),
+                                tr(
+                                    'INV (block {block_idx}): Insurance status "{status}" '
+                                    "must have 5 digits."
+                                ).format(block_idx=block_idx, status=status),
                                 "INV",
                                 seg_index,
                             )
@@ -87,7 +93,10 @@ class InvContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.5.2",
-                                tr("INV (block {block_idx}): Insurance status \"{status}\" must be numeric.").format(block_idx=block_idx, status=status),
+                                tr(
+                                    'INV (block {block_idx}): Insurance status "{status}" '
+                                    "must be numeric."
+                                ).format(block_idx=block_idx, status=status),
                                 "INV",
                                 seg_index,
                             )
@@ -95,17 +104,19 @@ class InvContentRule(RuleInterface):
 
                 # 1.3.5.3: Record information
                 record_info = ContentHelper.get_field(inv_seg, 2)
-                if record_info:
-                    if record_info not in self.VALID_BELEGINFORMATION:
-                        errors.append(
-                            ValidationError.error(
-                                3,
-                                "1.3.5.3",
-                                tr("INV (block {block_idx}): Record information \"{beleg_info}\" is invalid according to key 8.1.18.").format(block_idx=block_idx, beleg_info=record_info),
-                                "INV",
-                                seg_index,
-                            )
+                if record_info and record_info not in self.VALID_BELEGINFORMATION:
+                    errors.append(
+                        ValidationError.error(
+                            3,
+                            "1.3.5.3",
+                            tr(
+                                'INV (block {block_idx}): Record information "{beleg_info}" '
+                                "is invalid according to key 8.1.18."
+                            ).format(block_idx=block_idx, beleg_info=record_info),
+                            "INV",
+                            seg_index,
                         )
+                    )
 
                 # 1.3.5.4: Record number — unique within the overall invoice
                 record_nr = ContentHelper.get_field(inv_seg, 3)
@@ -115,22 +126,25 @@ class InvContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.5.4",
-                                tr("INV (block {block_idx}): Record number \"{beleg_nr}\" exceeds 10 characters.").format(block_idx=block_idx, beleg_nr=record_nr),
+                                tr(
+                                    'INV (block {block_idx}): Record number "{beleg_nr}" '
+                                    "exceeds 10 characters."
+                                ).format(block_idx=block_idx, beleg_nr=record_nr),
                                 "INV",
                                 seg_index,
                             )
                         )
 
                     if current_slga_idx in record_numbers_per_slga:
-                        if (
-                            record_nr
-                            in record_numbers_per_slga[current_slga_idx]
-                        ):
+                        if record_nr in record_numbers_per_slga[current_slga_idx]:
                             errors.append(
                                 ValidationError.error(
                                     3,
                                     "1.3.5.4",
-                                    tr("INV (block {block_idx}): Record number \"{beleg_nr}\" is not unique within the overall invoice.").format(block_idx=block_idx, beleg_nr=record_nr),
+                                    tr(
+                                        'INV (block {block_idx}): Record number "{beleg_nr}" '
+                                        "is not unique within the overall invoice."
+                                    ).format(block_idx=block_idx, beleg_nr=record_nr),
                                     "INV",
                                     seg_index,
                                 )
@@ -139,9 +153,7 @@ class InvContentRule(RuleInterface):
 
         return errors
 
-    def _find_segment_global_offset(
-        self, msg: Dict[str, Any], target_seg: Dict[str, Any]
-    ) -> int:
+    def _find_segment_global_offset(self, msg: dict[str, Any], target_seg: dict[str, Any]) -> int:
         for idx, seg in enumerate(msg.get("segments", [])):
             if seg == target_seg:
                 return idx

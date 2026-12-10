@@ -1,14 +1,10 @@
-import os
-import sys
 import tkinter as tk
-from unittest.mock import MagicMock
-import pytest
 
 from py_esol.core import code_lists
 from py_esol.core import support as sh
-from py_esol.gui.vkz_correction_editor import PositionSearchDialog, PositionEditDialog
-from py_esol.gui.record_dashboard import RecordDashboardFrame
 from py_esol.gui.main_window import EsolValidatorGUI
+from py_esol.gui.record_dashboard import RecordDashboardFrame
+from py_esol.gui.vkz_correction_editor import PositionEditDialog, PositionSearchDialog
 
 
 def test_code_lists_all_positions():
@@ -29,7 +25,12 @@ def test_code_lists_all_positions():
     # Test filtering by partial description
     filtered_text = code_lists.all_positions("sensomotorisch")
     assert len(filtered_text) > 0
-    assert all("sensomotorisch" in p["bezeichnung"].lower() or "sensomotorisch" in p["bereich"].lower() or "sensomotorisch" in p["code"].lower() for p in filtered_text)
+    assert all(
+        "sensomotorisch" in p["bezeichnung"].lower()
+        or "sensomotorisch" in p["bereich"].lower()
+        or "sensomotorisch" in p["code"].lower()
+        for p in filtered_text
+    )
 
 
 def test_support_helper_positions_segment_summary():

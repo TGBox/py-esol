@@ -13,10 +13,9 @@ by the smoke test of the built EXE.
 """
 
 from pathlib import Path
-from typing import List
 
-from py_esol.core.validator import EsolValidator
 from py_esol.core.correction import read_esol_file_text
+from py_esol.core.validator import EsolValidator
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "valid_esol_smoke"
 
@@ -29,7 +28,7 @@ def basis() -> str:
     return read_esol_file_text(FIXTURE)
 
 
-def basis_zeilen() -> List[str]:
+def basis_zeilen() -> list[str]:
     return [line for line in basis().replace("\r\n", "\n").split("\n") if line]
 
 
@@ -99,12 +98,10 @@ def mit_segment(after_tag: str, segment: str) -> str:
     return zusammensetzen(lines)
 
 
-def echte_dateien() -> List[Path]:
+def echte_dateien() -> list[Path]:
     """Return the available real billing files, or an empty list."""
     if not ECHTE_DATEIEN.is_dir():
         return []
     # Only ESOL payload files (without extension) — .auf order files and reports
     # are not EDIFACT and would otherwise report 1.1.x structure errors.
-    return sorted(
-        p for p in ECHTE_DATEIEN.iterdir() if p.is_file() and p.suffix == ""
-    )
+    return sorted(p for p in ECHTE_DATEIEN.iterdir() if p.is_file() and p.suffix == "")

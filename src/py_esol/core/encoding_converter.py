@@ -15,9 +15,9 @@ Examples:
   python -m py_esol convert file1 file2 --out-dir out/      # copies with same name
 """
 
+import contextlib
 import os
 from pathlib import Path
-from typing import List, Tuple
 
 from py_esol.i18n import tr
 
@@ -31,7 +31,7 @@ def convert_file(
     source_encoding: str = "utf-8",
     target_encoding: str = "iso-8859-1",
     errors_strategy: str = "replace",
-) -> Tuple[bool, str]:
+) -> tuple[bool, str]:
     """Convert a single file from source encoding (UTF-8) to target encoding (ISO-8859-1).
 
     Uses fallback decoding so files already in the target encoding or encoded as
@@ -79,24 +79,26 @@ def convert_file(
         tmp_path = dst_path.with_name(f"{dst_path.name}{_TMP_MARKER}{os.getpid()}")
         try:
             # newline="" preserves original line endings (\r\n or \n)
-            with open(tmp_path, "w", encoding=target_encoding, errors=errors_strategy, newline="") as f:
+            with open(
+                tmp_path, "w", encoding=target_encoding, errors=errors_strategy, newline=""
+            ) as f:
                 f.write(content)
             os.replace(tmp_path, dst_path)
         except Exception:
-            try:
+            with contextlib.suppress(OSError):
                 tmp_path.unlink()
-            except OSError:
-                pass
             raise
 
         if replaces_original:
-            return True, tr("Converted successfully (original replaced): {dst_path}").format(dst_path=dst_path)
+            return True, tr("Converted successfully (original replaced): {dst_path}").format(
+                dst_path=dst_path
+            )
         return True, tr("Converted successfully -> {dst_path}").format(dst_path=dst_path)
     except Exception as e:
         return False, tr("Error converting {src_path}: {e}").format(src_path=src_path, e=e)
 
 
-def collect_files(path: Path, recurse: bool = True) -> List[Path]:
+def collect_files(path: Path, recurse: bool = True) -> list[Path]:
     """Collect all files from a file or directory path.
 
     Leftover temporary write files from aborted runs are skipped.
@@ -108,6 +110,7 @@ def collect_files(path: Path, recurse: bool = True) -> List[Path]:
     Returns:
         Sorted list of usable file paths.
     """
+
     def is_usable(p: Path) -> bool:
         return p.is_file() and _TMP_MARKER not in p.name
 

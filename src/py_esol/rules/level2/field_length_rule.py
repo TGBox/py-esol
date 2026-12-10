@@ -1,10 +1,10 @@
-from typing import List, Optional, Dict, Any
+from typing import Any
 
-from py_esol.schema.schema import SchemaFactory
-from py_esol.rules.base import RuleInterface
 from py_esol.core.context import ValidationContext
 from py_esol.core.error import ValidationError
 from py_esol.i18n import tr
+from py_esol.rules.base import RuleInterface
+from py_esol.schema.schema import SchemaFactory
 
 
 class FieldLengthRule(RuleInterface):
@@ -15,7 +15,7 @@ class FieldLengthRule(RuleInterface):
     For numeric fields, the minus sign and decimal comma are NOT counted.
     """
 
-    def __init__(self, schema: Optional[Any] = None):
+    def __init__(self, schema: Any | None = None):
         if schema is None:
             self.schema = SchemaFactory.create()
         else:
@@ -24,8 +24,8 @@ class FieldLengthRule(RuleInterface):
     def get_level(self) -> int:
         return 2
 
-    def validate(self, context) -> List:
-        errors = []
+    def validate(self, context: ValidationContext) -> list[ValidationError]:
+        errors: list[ValidationError] = []
         messages = context.get_messages()
 
         for index, seg in enumerate(context.get_parsed_segments()):
@@ -44,9 +44,9 @@ class FieldLengthRule(RuleInterface):
         return errors
 
     def _check_field_lengths(
-        self, seg: Dict[str, Any], definition: Any, seg_index: int, context: Any
-    ) -> List:
-        errors = []
+        self, seg: dict[str, Any], definition: Any, seg_index: int, context: ValidationContext
+    ) -> list[ValidationError]:
+        errors: list[ValidationError] = []
         tag = seg.get("tag", "")
         fields = seg.get("fields", [])
 
@@ -77,8 +77,19 @@ class FieldLengthRule(RuleInterface):
                                 2,
                                 "1.2.2.6",
                                 tr(
-                                    "{tag} segment at position {seg_index}: Sub-field \"{name}\" (field {i}.{sub_idx}) exceeds the maximum length {max_len} (actual: {eff_len}, value: \"{sub_value}\")."
-                                ).format(tag=tag, seg_index=seg_index, name=sub_def.get("name"), i=i, sub_idx=sub_idx, max_len=max_len, eff_len=eff_len, sub_value=sub_value),
+                                    '{tag} segment at position {seg_index}: Sub-field "{name}" '
+                                    "(field {i}.{sub_idx}) exceeds the maximum length {max_len} "
+                                    '(actual: {eff_len}, value: "{sub_value}").'
+                                ).format(
+                                    tag=tag,
+                                    seg_index=seg_index,
+                                    name=sub_def.get("name"),
+                                    i=i,
+                                    sub_idx=sub_idx,
+                                    max_len=max_len,
+                                    eff_len=eff_len,
+                                    sub_value=sub_value,
+                                ),
                                 tag,
                                 seg_index,
                             )
@@ -102,8 +113,18 @@ class FieldLengthRule(RuleInterface):
                         2,
                         "1.2.2.6",
                         tr(
-                            "{tag} segment at position {seg_index}: Field \"{name}\" (field {i}) is below the minimum length {min_len} (actual: {eff_len}, value: \"{value}\")."
-                        ).format(tag=tag, seg_index=seg_index, name=field_def.get("name"), i=i, min_len=min_len, eff_len=eff_len, value=value),
+                            '{tag} segment at position {seg_index}: Field "{name}" (field {i}) '
+                            "is below the minimum length {min_len} "
+                            '(actual: {eff_len}, value: "{value}").'
+                        ).format(
+                            tag=tag,
+                            seg_index=seg_index,
+                            name=field_def.get("name"),
+                            i=i,
+                            min_len=min_len,
+                            eff_len=eff_len,
+                            value=value,
+                        ),
                         tag,
                         seg_index,
                     )
@@ -115,8 +136,18 @@ class FieldLengthRule(RuleInterface):
                         2,
                         "1.2.2.6",
                         tr(
-                            "{tag} segment at position {seg_index}: Field \"{name}\" (field {i}) exceeds the maximum length {max_len} (actual: {eff_len}, value: \"{value}\")."
-                        ).format(tag=tag, seg_index=seg_index, name=field_def.get("name"), i=i, max_len=max_len, eff_len=eff_len, value=value),
+                            '{tag} segment at position {seg_index}: Field "{name}" (field {i}) '
+                            "exceeds the maximum length {max_len} "
+                            '(actual: {eff_len}, value: "{value}").'
+                        ).format(
+                            tag=tag,
+                            seg_index=seg_index,
+                            name=field_def.get("name"),
+                            i=i,
+                            max_len=max_len,
+                            eff_len=eff_len,
+                            value=value,
+                        ),
                         tag,
                         seg_index,
                     )
@@ -135,8 +166,8 @@ class FieldLengthRule(RuleInterface):
         return len(value)
 
     def _get_message_type_for_segment(
-        self, seg_index: int, messages: List[Dict[str, Any]]
-    ) -> Optional[str]:
+        self, seg_index: int, messages: list[dict[str, Any]]
+    ) -> str | None:
         for msg in messages:
             if msg["start"] <= seg_index <= msg["end"]:
                 return msg.get("type")

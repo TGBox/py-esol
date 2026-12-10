@@ -1,10 +1,10 @@
-from typing import List, Optional, Dict, Any
+from typing import Any
 
-from py_esol.schema.schema import SchemaFactory
-from py_esol.rules.base import RuleInterface
 from py_esol.core.context import ValidationContext
 from py_esol.core.error import ValidationError
 from py_esol.i18n import tr
+from py_esol.rules.base import RuleInterface
+from py_esol.schema.schema import SchemaFactory
 
 
 class FieldPresenceRule(RuleInterface):
@@ -19,7 +19,7 @@ class FieldPresenceRule(RuleInterface):
              '+' or a field carried over from another service area).
     """
 
-    def __init__(self, schema: Optional[Any] = None):
+    def __init__(self, schema: Any | None = None):
         if schema is None:
             self.schema = SchemaFactory.create()
         else:
@@ -28,8 +28,8 @@ class FieldPresenceRule(RuleInterface):
     def get_level(self) -> int:
         return 2
 
-    def validate(self, context) -> List:
-        errors = []
+    def validate(self, context: ValidationContext) -> list[ValidationError]:
+        errors: list[ValidationError] = []
         messages = context.get_messages()
 
         for index, seg in enumerate(context.get_parsed_segments()):
@@ -49,9 +49,11 @@ class FieldPresenceRule(RuleInterface):
                     context.create_validation_error(
                         2,
                         "1.2.2.9",
-                        tr("Unknown segment \"{tag}\" at position {index}.").format(tag=tag, index=index),
+                        tr('Unknown segment "{tag}" at position {index}.').format(
+                            tag=tag, index=index
+                        ),
                         tag or "",
-                        f"{index}",
+                        index,
                     )
                 )
                 continue
@@ -61,9 +63,9 @@ class FieldPresenceRule(RuleInterface):
         return errors
 
     def _check_presence(
-        self, seg: Dict[str, Any], definition: Any, seg_index: int, context: Any
-    ) -> List:
-        errors = []
+        self, seg: dict[str, Any], definition: Any, seg_index: int, context: ValidationContext
+    ) -> list[ValidationError]:
+        errors: list[ValidationError] = []
         tag = seg.get("tag", "")
         fields = seg.get("fields", [])
 
@@ -76,8 +78,15 @@ class FieldPresenceRule(RuleInterface):
                     2,
                     "1.2.2.8",
                     tr(
-                        "{tag} segment at position {seg_index}: {n_fields} fields, Technical Annex 1 provides for {erwartet}. Surplus: {liste}."
-                    ).format(tag=tag, seg_index=seg_index, n_fields=len(fields), erwartet=expected_count, liste=", ".join(f'"{f}"' for f in extra_fields)),
+                        "{tag} segment at position {seg_index}: {n_fields} fields, "
+                        "Technical Annex 1 provides for {erwartet}. Surplus: {liste}."
+                    ).format(
+                        tag=tag,
+                        seg_index=seg_index,
+                        n_fields=len(fields),
+                        erwartet=expected_count,
+                        liste=", ".join(f'"{f}"' for f in extra_fields),
+                    ),
                     tag,
                     seg_index,
                 )
@@ -101,7 +110,8 @@ class FieldPresenceRule(RuleInterface):
                         2,
                         "1.2.2.3",
                         tr(
-                            "{tag} segment at position {seg_index}: Mandatory field \"{name}\" (field {i}) is missing."
+                            '{tag} segment at position {seg_index}: Mandatory field "{name}" '
+                            "(field {i}) is missing."
                         ).format(tag=tag, seg_index=seg_index, name=field_def.get("name"), i=i),
                         tag,
                         seg_index,
@@ -123,7 +133,8 @@ class FieldPresenceRule(RuleInterface):
                         2,
                         "1.2.2.3",
                         tr(
-                            "{tag} segment at position {seg_index}: Mandatory field \"{name}\" (field {i}) is empty."
+                            '{tag} segment at position {seg_index}: Mandatory field "{name}" '
+                            "(field {i}) is empty."
                         ).format(tag=tag, seg_index=seg_index, name=field_def.get("name"), i=i),
                         tag,
                         seg_index,
@@ -140,8 +151,16 @@ class FieldPresenceRule(RuleInterface):
                                 2,
                                 "1.2.2.3",
                                 tr(
-                                    "{tag} segment at position {seg_index}: Mandatory sub-field \"{name}\" in \"{name2}\" (field {i}.{sub_idx}) is empty."
-                                ).format(tag=tag, seg_index=seg_index, name=sub_def.get("name"), name2=field_def.get("name"), i=i, sub_idx=sub_idx),
+                                    "{tag} segment at position {seg_index}: Mandatory sub-field "
+                                    '"{name}" in "{name2}" (field {i}.{sub_idx}) is empty.'
+                                ).format(
+                                    tag=tag,
+                                    seg_index=seg_index,
+                                    name=sub_def.get("name"),
+                                    name2=field_def.get("name"),
+                                    i=i,
+                                    sub_idx=sub_idx,
+                                ),
                                 tag,
                                 seg_index,
                             )
@@ -150,8 +169,8 @@ class FieldPresenceRule(RuleInterface):
         return errors
 
     def _get_message_type_for_segment(
-        self, seg_index: int, messages: List[Dict[str, Any]]
-    ) -> Optional[str]:
+        self, seg_index: int, messages: list[dict[str, Any]]
+    ) -> str | None:
         for msg in messages:
             if msg["start"] <= seg_index <= msg["end"]:
                 return msg.get("type")

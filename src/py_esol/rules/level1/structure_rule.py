@@ -1,8 +1,9 @@
-from typing import List, Dict, Any, Optional
-from py_esol.rules.base import RuleInterface
+from typing import Any
+
 from py_esol.core.context import ValidationContext
 from py_esol.core.error import ValidationError
 from py_esol.i18n import tr
+from py_esol.rules.base import RuleInterface
 
 
 class StructureRule(RuleInterface):
@@ -18,15 +19,13 @@ class StructureRule(RuleInterface):
     def get_level(self) -> int:
         return 1
 
-    def validate(self, context) -> List:
-        errors = []
+    def validate(self, context: ValidationContext) -> list[ValidationError]:
+        errors: list[ValidationError] = []
         segments = context.get_parsed_segments()
 
         if not segments:
             errors.append(
-                context.create_validation_error(
-                    1, "1.1.2", tr("File contains no valid segments.")
-                )
+                context.create_validation_error(1, "1.1.2", tr("File contains no valid segments."))
             )
             return errors
 
@@ -52,9 +51,11 @@ class StructureRule(RuleInterface):
                 context.create_validation_error(
                     1,
                     "1.1.3",
-                    tr("File does not start with a UNB segment. First segment: {v2}").format(v2=first_tag or '(leer)'),
+                    tr("File does not start with a UNB segment. First segment: {v2}").format(
+                        v2=first_tag or "(leer)"
+                    ),
                     "UNB",
-                    "0",
+                    0,
                 )
             )
 
@@ -66,9 +67,11 @@ class StructureRule(RuleInterface):
                 context.create_validation_error(
                     1,
                     "1.1.4",
-                    tr("File does not end with a UNZ segment. Last segment: {v2}").format(v2=last_tag or '(leer)'),
+                    tr("File does not end with a UNZ segment. Last segment: {v2}").format(
+                        v2=last_tag or "(leer)"
+                    ),
                     "UNZ",
-                    f"{last_index}",
+                    last_index,
                 )
             )
 
@@ -78,11 +81,11 @@ class StructureRule(RuleInterface):
         return errors
 
     def _check_unh_unt_pairing(
-        self, context, segments: List[Dict[str, Any]]
-    ) -> List:
-        errors = []
+        self, context: ValidationContext, segments: list[dict[str, Any]]
+    ) -> list[ValidationError]:
+        errors: list[ValidationError] = []
         inside_message = False
-        unh_index: Optional[int] = None
+        unh_index: int | None = None
         unh_count = 0
         unt_count = 0
 
@@ -97,7 +100,8 @@ class StructureRule(RuleInterface):
                             1,
                             "1.1.5",
                             tr(
-                                "UNH segment at position {index} without preceding UNT segment (nested messages are not allowed)."
+                                "UNH segment at position {index} without preceding UNT segment "
+                                "(nested messages are not allowed)."
                             ).format(index=index),
                             "UNH",
                             index,
@@ -113,7 +117,9 @@ class StructureRule(RuleInterface):
                         context.create_validation_error(
                             1,
                             "1.1.5",
-                            tr("UNT segment at position {index} without preceding UNH segment.").format(index=index),
+                            tr(
+                                "UNT segment at position {index} without preceding UNH segment."
+                            ).format(index=index),
                             "UNT",
                             index,
                         )
@@ -126,7 +132,9 @@ class StructureRule(RuleInterface):
                 context.create_validation_error(
                     1,
                     "1.1.5",
-                    tr("UNH segment at position {unh_index} has no matching UNT segment.").format(unh_index=unh_index),
+                    tr("UNH segment at position {unh_index} has no matching UNT segment.").format(
+                        unh_index=unh_index
+                    ),
                     "UNH",
                     unh_index,
                 )
@@ -138,7 +146,8 @@ class StructureRule(RuleInterface):
                     1,
                     "1.1.5",
                     tr(
-                        "Number of UNH segments ({unh_count}) does not match number of UNT segments ({unt_count})."
+                        "Number of UNH segments ({unh_count}) does not match "
+                        "number of UNT segments ({unt_count})."
                     ).format(unh_count=unh_count, unt_count=unt_count),
                 )
             )

@@ -11,12 +11,13 @@ vendor).
 
 from __future__ import annotations
 
+import contextlib
 import tkinter as tk
 from tkinter import ttk
-from typing import Dict, Optional, Set
+from typing import Any, cast
 
-from py_esol.core import anonymizer
 from py_esol import theme as theme_manager
+from py_esol.core import anonymizer
 from py_esol.i18n import tr
 
 
@@ -29,27 +30,29 @@ class AnonymizationDialog(tk.Toplevel):
       {"..."}    — selected field groups
     """
 
-    def __init__(self, parent: tk.Widget, titel: str, zweck: str,
-                 vorbelegung: Optional[Set[str]] = None):
+    def __init__(
+        self, parent: tk.Misc, titel: str, zweck: str, vorbelegung: set[str] | None = None
+    ) -> None:
         super().__init__(parent)
         self.title(titel)
         self.resizable(False, False)
-        self.transient(parent)
+        top = parent if isinstance(parent, tk.Wm) else parent.winfo_toplevel()
+        if isinstance(top, tk.Wm):
+            self.transient(top)
 
         theme_manager.apply_theme(self)
 
-        self.ergebnis: Optional[Set[str]] = None
-        self._vars: Dict[str, tk.BooleanVar] = {}
+        self.ergebnis: set[str] | None = None
+        self._vars: dict[str, tk.BooleanVar] = {}
 
-        defaults = (
-            anonymizer.default_groups() if vorbelegung is None else set(vorbelegung)
-        )
+        defaults = anonymizer.default_groups() if vorbelegung is None else set(vorbelegung)
 
         frame = ttk.Frame(self, padding=15)
         frame.pack(fill="both", expand=True)
 
-        ttk.Label(frame, text=zweck, font=("Segoe UI", 10, "bold"),
-                  wraplength=560, justify="left").pack(anchor="w", pady=(0, 10))
+        ttk.Label(
+            frame, text=zweck, font=("Segoe UI", 10, "bold"), wraplength=560, justify="left"
+        ).pack(anchor="w", pady=(0, 10))
 
         self.var_aktiv = tk.BooleanVar(value=True)
         ttk.Checkbutton(
@@ -70,24 +73,36 @@ class AnonymizationDialog(tk.Toplevel):
             row.pack(fill="x", pady=(0, 6))
 
             ttk.Checkbutton(
-                row, text=group["label"], variable=var, width=34,
+                row,
+                text=group["label"],
+                variable=var,
+                width=34,
             ).pack(anchor="w")
             ttk.Label(
-                row, text=group["felder"], font=("Consolas", 8),
-                wraplength=520, justify="left",
+                row,
+                text=group["felder"],
+                font=("Consolas", 8),
+                wraplength=520,
+                justify="left",
             ).pack(anchor="w", padx=(24, 0))
             if group.get("hinweis"):
                 ttk.Label(
-                    row, text=group["hinweis"], font=("Segoe UI", 8),
-                    wraplength=520, justify="left",
+                    row,
+                    text=group["hinweis"],
+                    font=("Segoe UI", 8),
+                    wraplength=520,
+                    justify="left",
                 ).pack(anchor="w", padx=(24, 0))
 
         ttk.Label(
             frame,
             text=tr(
-                "Pseudonyms are stable within this export — several records of the same person remain assignable. They are not valid across exports."
+                "Pseudonyms are stable within this export — several records of the same person "
+                "remain assignable. They are not valid across exports."
             ),
-            font=("Segoe UI", 8), wraplength=560, justify="left",
+            font=("Segoe UI", 8),
+            wraplength=560,
+            justify="left",
         ).pack(anchor="w", pady=(10, 0))
 
         button_bar = ttk.Frame(frame)
@@ -101,35 +116,32 @@ class AnonymizationDialog(tk.Toplevel):
 
         # Set modal grab only after building widgets — calling grab_set before
         # the window is mapped fails on some windowing systems.
-        try:
+        with contextlib.suppress(tk.TclError):
             self.grab_set()
-        except tk.TclError:
-            pass
 
-    def _toggle_groups(self):
+    def _toggle_groups(self) -> None:
         """Field groups are only selectable when anonymization is active."""
         state = "normal" if self.var_aktiv.get() else "disabled"
         for child in self.gruppen_rahmen.winfo_children():
             for grandchild in child.winfo_children():
-                try:
-                    grandchild.configure(state=state)
-                except tk.TclError:
-                    pass
+                with contextlib.suppress(tk.TclError):
+                    cast(Any, grandchild).configure(state=state)
 
-    def _confirm(self):
+    def _confirm(self) -> None:
         if not self.var_aktiv.get():
             self.ergebnis = set()
         else:
             self.ergebnis = {name for name, var in self._vars.items() if var.get()}
         self.destroy()
 
-    def _cancel(self):
+    def _cancel(self) -> None:
         self.ergebnis = None
         self.destroy()
 
 
-def ask_anonymization(parent: tk.Widget, titel: str, zweck: str,
-                         vorbelegung: Optional[Set[str]] = None) -> Optional[Set[str]]:
+def ask_anonymization(
+    parent: tk.Misc, titel: str, zweck: str, vorbelegung: set[str] | None = None
+) -> set[str] | None:
     """Display the dialog and wait for the user's decision.
 
     Returns the same value as AnonymizationDialog.ergebnis: None if cancelled,

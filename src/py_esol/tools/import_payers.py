@@ -33,7 +33,8 @@ import json
 import sys
 from collections import Counter
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any
+
 from py_esol.i18n import add_lang_argument, tr
 from py_esol.paths import PROJECT_ROOT, get_sources_dir
 
@@ -74,7 +75,7 @@ def _is_ik(value: str) -> bool:
     return len(value) == 9 and value.isdigit()
 
 
-def _empty_record() -> Dict[str, Any]:
+def _empty_record() -> dict[str, Any]:
     return {
         "name": "",
         "zusatz": "",
@@ -98,7 +99,7 @@ def _empty_record() -> Dict[str, Any]:
 _AUTHORITATIVE_TYPE_SOURCES = ("bgliste", "heilfuersorge")
 
 
-def _merge_record(target: Dict[str, Any], new_entry: Dict[str, Any]) -> None:
+def _merge_record(target: dict[str, Any], new_entry: dict[str, Any]) -> None:
     """Fill missing fields without overwriting existing ones.
 
     Higher-priority sources read first win while later directories fill gaps.
@@ -116,7 +117,7 @@ def _merge_record(target: Dict[str, Any], new_entry: Dict[str, Any]) -> None:
             target[key] = value
 
 
-def lade_ktr_json(pfad: Path, art: str, quelle: str) -> Dict[str, Dict[str, Any]]:
+def lade_ktr_json(pfad: Path, art: str, quelle: str) -> dict[str, dict[str, Any]]:
     """Read ktr_parsed.json / ktr_heilfuersorge.json (object mapping IK -> entry).
 
     VKGDFU (electronic data transfer), VKGANS (paper), and VKGZIEL (payment)
@@ -138,28 +139,35 @@ def lade_ktr_json(pfad: Path, art: str, quelle: str) -> Dict[str, Dict[str, Any]
     if not isinstance(data, dict):
         raise ValueError(tr("{name}: root element is not a JSON object").format(name=pfad.name))
 
-    result: Dict[str, Dict[str, Any]] = {}
+    result: dict[str, dict[str, Any]] = {}
     for ik, entry in data.items():
         ik = normalize_text(ik)
         if not _is_ik(ik) or not isinstance(entry, dict):
             continue
 
-        ans = entry.get("ANS") if isinstance(entry.get("ANS"), dict) else {}
+        raw_ans = entry.get("ANS")
+        ans: dict[str, Any] = raw_ans if isinstance(raw_ans, dict) else {}
         record = _empty_record()
-        record.update({
-            "name": normalize_text(entry.get("Name")),
-            "art": art,
-            "plz": normalize_text(ans.get("PLZ")),
-            "ort": normalize_text(ans.get("Ort")),
-            "strasse": normalize_text(ans.get("StrassePostfach")),
-            "email": normalize_text(entry.get("eMail")),
-            "quelle": quelle,
-        })
+        record.update(
+            {
+                "name": normalize_text(entry.get("Name")),
+                "art": art,
+                "plz": normalize_text(ans.get("PLZ")),
+                "ort": normalize_text(ans.get("Ort")),
+                "strasse": normalize_text(ans.get("StrassePostfach")),
+                "email": normalize_text(entry.get("eMail")),
+                "quelle": quelle,
+            }
+        )
         if normalize_text(entry.get("Bundesland")):
             record["zusatz"] = f"Land {normalize_text(entry['Bundesland'])}"
 
-        receiving: Dict[str, Any] = {}
-        for xml_field, target_name in (("VKGDFU", "dfu"), ("VKGANS", "papier"), ("VKGZIEL", "zahlung")):
+        receiving: dict[str, Any] = {}
+        for xml_field, target_name in (
+            ("VKGDFU", "dfu"),
+            ("VKGANS", "papier"),
+            ("VKGZIEL", "zahlung"),
+        ):
             vkg = entry.get(xml_field)
             if not isinstance(vkg, dict):
                 continue
@@ -180,7 +188,7 @@ def lade_ktr_json(pfad: Path, art: str, quelle: str) -> Dict[str, Dict[str, Any]
     return result
 
 
-def lade_gkvliste(pfad: Path) -> Dict[str, Dict[str, Any]]:
+def lade_gkvliste(pfad: Path) -> dict[str, dict[str, Any]]:
     """Read gkvliste.txt (tab-delimited: Kassen-IK / Name / PLZ / Ort / Straße).
 
     Args:
@@ -189,7 +197,7 @@ def lade_gkvliste(pfad: Path) -> Dict[str, Dict[str, Any]]:
     Returns:
         Dictionary mapping 9-digit IKs to normalized payer entries.
     """
-    result: Dict[str, Dict[str, Any]] = {}
+    result: dict[str, dict[str, Any]] = {}
     with pfad.open("r", encoding="utf-8", errors="replace", newline="") as fh:
         for row in csv.reader(fh, delimiter="\t"):
             if len(row) < 2:
@@ -198,20 +206,22 @@ def lade_gkvliste(pfad: Path) -> Dict[str, Dict[str, Any]]:
             if not _is_ik(ik):
                 continue  # Also skips the header row
             record = _empty_record()
-            record.update({
-                "name": normalize_text(row[1]),
-                "art": ART_GKV,
-                "plz": normalize_text(row[2]) if len(row) > 2 else "",
-                "ort": normalize_text(row[3]) if len(row) > 3 else "",
-                "strasse": normalize_text(row[4]) if len(row) > 4 else "",
-                "quelle": "gkvliste",
-            })
+            record.update(
+                {
+                    "name": normalize_text(row[1]),
+                    "art": ART_GKV,
+                    "plz": normalize_text(row[2]) if len(row) > 2 else "",
+                    "ort": normalize_text(row[3]) if len(row) > 3 else "",
+                    "strasse": normalize_text(row[4]) if len(row) > 4 else "",
+                    "quelle": "gkvliste",
+                }
+            )
             if record["name"]:
                 result[ik] = record
     return result
 
 
-def lade_bgliste(pfad: Path) -> Dict[str, Dict[str, Any]]:
+def lade_bgliste(pfad: Path) -> dict[str, dict[str, Any]]:
     """Read bgliste.txt (semicolon-delimited UV carrier directory).
 
     Columns: IK / Nachfolge-IK / Gültig ab / Gültig bis / Name1 / Name2 /
@@ -226,7 +236,7 @@ def lade_bgliste(pfad: Path) -> Dict[str, Dict[str, Any]]:
     Returns:
         Dictionary mapping 9-digit IKs to normalized payer entries.
     """
-    result: Dict[str, Dict[str, Any]] = {}
+    result: dict[str, dict[str, Any]] = {}
     with pfad.open("r", encoding="utf-8", errors="replace", newline="") as fh:
         for row in csv.reader(fh, delimiter=";"):
             if len(row) < 5:
@@ -236,18 +246,20 @@ def lade_bgliste(pfad: Path) -> Dict[str, Dict[str, Any]]:
                 continue
             record = _empty_record()
             successor = normalize_text(row[1])
-            record.update({
-                "name": normalize_text(row[4]),
-                "zusatz": normalize_text(row[5]) if len(row) > 5 else "",
-                "art": ART_UV,
-                "strasse": normalize_text(row[6]) if len(row) > 6 else "",
-                "plz": normalize_text(row[8]) if len(row) > 8 else "",
-                "ort": normalize_text(row[9]) if len(row) > 9 else "",
-                "gueltig_ab": normalize_text(row[2]),
-                "gueltig_bis": normalize_text(row[3]),
-                "nachfolge_ik": successor if _is_ik(successor) else "",
-                "quelle": "bgliste",
-            })
+            record.update(
+                {
+                    "name": normalize_text(row[4]),
+                    "zusatz": normalize_text(row[5]) if len(row) > 5 else "",
+                    "art": ART_UV,
+                    "strasse": normalize_text(row[6]) if len(row) > 6 else "",
+                    "plz": normalize_text(row[8]) if len(row) > 8 else "",
+                    "ort": normalize_text(row[9]) if len(row) > 9 else "",
+                    "gueltig_ab": normalize_text(row[2]),
+                    "gueltig_bis": normalize_text(row[3]),
+                    "nachfolge_ik": successor if _is_ik(successor) else "",
+                    "quelle": "bgliste",
+                }
+            )
             if len(row) > 14 and "@" in normalize_text(row[14]):
                 record["email"] = normalize_text(row[14])
             if record["name"]:
@@ -255,7 +267,7 @@ def lade_bgliste(pfad: Path) -> Dict[str, Dict[str, Any]]:
     return result
 
 
-def build_table(quellen: Path) -> Dict[str, Any]:
+def build_table(quellen: Path) -> dict[str, Any]:
     """Merge all available payer directories in *quellen*.
 
     Missing files are skipped and noted in the output metadata so a partial set
@@ -279,8 +291,8 @@ def build_table(quellen: Path) -> Dict[str, Any]:
         ("gkvliste.txt", lade_gkvliste),
     ]
 
-    carriers: Dict[str, Dict[str, Any]] = {}
-    read_counts: Dict[str, int] = {}
+    carriers: dict[str, dict[str, Any]] = {}
+    read_counts: dict[str, int] = {}
     missing_files: list[str] = []
 
     for filename, reader in order:
@@ -298,7 +310,9 @@ def build_table(quellen: Path) -> Dict[str, Any]:
 
     if not carriers:
         raise ValueError(
-            tr("None of the payer sources found. Expected in {quellen}: {liste}").format(quellen=quellen, liste=", ".join(name for name, _ in order))
+            tr("None of the payer sources found. Expected in {quellen}: {liste}").format(
+                quellen=quellen, liste=", ".join(name for name, _ in order)
+            )
         )
 
     type_counts = Counter(record.get("art", "") for record in carriers.values())
@@ -320,7 +334,10 @@ def build_table(quellen: Path) -> Dict[str, Any]:
             "gelesen": read_counts,
             "fehlende_dateien": missing_files,
             "anzahl_ik": len(carriers),
-            "arten": {_CARRIER_TYPE_TEXT.get(a, a or "ohne Art"): n for a, n in sorted(type_counts.items())},
+            "arten": {
+                _CARRIER_TYPE_TEXT.get(a, a or "ohne Art"): n
+                for a, n in sorted(type_counts.items())
+            },
             "mit_annahmestelle": with_receiving_office,
         },
         "traeger": dict(sorted(carriers.items())),
@@ -337,8 +354,12 @@ def main() -> None:
     )
     add_lang_argument(parser)
     parser.add_argument(
-        "--sources", "-s", default=str(STANDARD_QUELLEN),
-        help=tr("Directory with the source files (default: {name}/)").format(name=STANDARD_QUELLEN.name),
+        "--sources",
+        "-s",
+        default=str(STANDARD_QUELLEN),
+        help=tr("Directory with the source files (default: {name}/)").format(
+            name=STANDARD_QUELLEN.name
+        ),
     )
     parser.add_argument("--out", "-o", default=str(STANDARD_ZIEL), help=tr("Target file"))
     args = parser.parse_args()
@@ -358,11 +379,15 @@ def main() -> None:
     for name, count in meta["gelesen"].items():
         print(f"  {count:6}  {name}")
     if meta["fehlende_dateien"]:
-        print(tr("  not found: {liste}").format(liste=', '.join(meta['fehlende_dateien'])))
-    print(tr("\n  {anzahl_ik} institution codes in total").format(anzahl_ik=meta['anzahl_ik']))
+        print(tr("  not found: {liste}").format(liste=", ".join(meta["fehlende_dateien"])))
+    print(tr("\n  {anzahl_ik} institution codes in total").format(anzahl_ik=meta["anzahl_ik"]))
     for carrier_type, count in meta["arten"].items():
         print(f"    {count:6}  {carrier_type}")
-    print(tr("    {mit_annahmestelle:6}  of which with data receiving office").format(mit_annahmestelle=meta['mit_annahmestelle']))
+    print(
+        tr("    {mit_annahmestelle:6}  of which with data receiving office").format(
+            mit_annahmestelle=meta["mit_annahmestelle"]
+        )
+    )
     print(tr("\nWritten: {ziel}").format(ziel=target_path))
 
 

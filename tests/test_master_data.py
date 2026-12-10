@@ -30,14 +30,18 @@ def fresh_sources():
 
 # --------------------------------------------------------------- Files present?
 
-@pytest.mark.parametrize("name", [
-    "codelisten.json",
-    "heilmittelpreise.json",
-    "heilmittelkatalog.json",
-    "kostentraeger.json",
-    "diagnosegruppen.json",
-    "verordnungsbedarf.json",
-])
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "codelisten.json",
+        "heilmittelpreise.json",
+        "heilmittelkatalog.json",
+        "kostentraeger.json",
+        "diagnosegruppen.json",
+        "verordnungsbedarf.json",
+    ],
+)
 def test_data_file_is_valid_json(name):
     path = DATA / name
     assert path.is_file(), f"{name} missing — run the matching importer in tools/"
@@ -59,12 +63,18 @@ def test_source_descriptions_mention_every_source():
     lines = code_lists.source_descriptions()
     assert len(lines) == 5
     text = " | ".join(lines)
-    for keyword in ("item descriptions", "remedy catalogue",
-                    "institution codes", "diagnosis groups", "prescription requirement"):
+    for keyword in (
+        "item descriptions",
+        "remedy catalogue",
+        "institution codes",
+        "diagnosis groups",
+        "prescription requirement",
+    ):
         assert keyword in text
 
 
 # ---------------------------------------------------------- Diagnosis groups
+
 
 def test_diagnosis_groups_come_from_kbv_master_file():
     info = code_lists.diagnosis_group_info("EN3")
@@ -138,6 +148,7 @@ def test_zhe_plain_text_uses_new_source():
 
 # ------------------------------------------------------ Institution codes (IK)
 
+
 def test_ik_resolves_to_insurer_name():
     entry = code_lists.payer_info("101777502")
     assert entry["name"] == "TECHNIKER KRANKENKASSE"
@@ -180,8 +191,7 @@ def test_describe_ik_with_empty_value():
 
 
 def test_describe_ik_appends_regional_office():
-    assert code_lists.describe_ik("120390887") == \
-        "120390887 — BG der Bauwirtschaft, Region Nord"
+    assert code_lists.describe_ik("120390887") == "120390887 — BG der Bauwirtschaft, Region Nord"
 
 
 def test_describe_ik_omits_origin_column():
@@ -225,16 +235,20 @@ def test_custom_payer_name_overrides_directory(tmp_path, monkeypatch):
 
 # ------------------------------------------------------------- ICD codes
 
-@pytest.mark.parametrize("raw_input,code,certainty", [
-    ("G35.30", "G35.30", ""),
-    ("F90.0 G", "F90.0", "G"),
-    ("F89G", "F89", "G"),
-    ("  M54.5  ", "M54.5", ""),
-    ("G35.1-", "G35.1-", ""),
-    ("f03v", "F03", "V"),
-    ("", "", ""),
-    ("Unsinn", "Unsinn", ""),
-])
+
+@pytest.mark.parametrize(
+    "raw_input,code,certainty",
+    [
+        ("G35.30", "G35.30", ""),
+        ("F90.0 G", "F90.0", "G"),
+        ("F89G", "F89", "G"),
+        ("  M54.5  ", "M54.5", ""),
+        ("G35.1-", "G35.1-", ""),
+        ("f03v", "F03", "V"),
+        ("", "", ""),
+        ("Unsinn", "Unsinn", ""),
+    ],
+)
 def test_normalize_icd(raw_input, code, certainty):
     assert code_lists.normalize_icd(raw_input) == (code, certainty)
 
@@ -284,12 +298,12 @@ def test_prescription_requirement_lines_include_groups_and_version():
 
 
 def test_icd_candidate_order():
-    assert code_lists._icd_kandidaten("G35.30")[:4] == \
-        ["G35.30", "G35.30-", "G35.3", "G35.3-"]
+    assert code_lists._icd_kandidaten("G35.30")[:4] == ["G35.30", "G35.30-", "G35.3", "G35.3-"]
     assert code_lists._icd_kandidaten("G35") == ["G35", "G35.-"]
 
 
 # ------------------------------------------------------- Item numbers
+
 
 def test_item_number_third_tier_remedy_catalog():
     """
@@ -320,8 +334,7 @@ def test_gkv_master_file_wins_over_catalog():
 
 def test_unknown_item_number_is_not_guessed():
     assert code_lists.lookup_position("99999", "26") == ""
-    assert code_lists.describe_position("99999", "26") == \
-        f"99999 ({code_lists.NO_PLAIN_TEXT})"
+    assert code_lists.describe_position("99999", "26") == f"99999 ({code_lists.NO_PLAIN_TEXT})"
 
 
 def test_service_group_is_prepended():
@@ -339,14 +352,19 @@ def test_service_group_is_prepended():
 
 # --------------------------------------------------- Source resilience
 
+
 def test_missing_extra_sources_break_nothing(tmp_path, monkeypatch):
     """
     Anyone distributing the EXE without import files should still get a working
     program — just without plain-text descriptions.
     """
     missing = tmp_path / "does-not-exist.json"
-    for var in ("PY_ESOL_KOSTENTRAEGER", "PY_ESOL_DIAGNOSEGRUPPEN",
-                "PY_ESOL_VERORDNUNGSBEDARF", "PY_ESOL_HEILMITTELKATALOG"):
+    for var in (
+        "PY_ESOL_KOSTENTRAEGER",
+        "PY_ESOL_DIAGNOSEGRUPPEN",
+        "PY_ESOL_VERORDNUNGSBEDARF",
+        "PY_ESOL_HEILMITTELKATALOG",
+    ):
         monkeypatch.setenv(var, str(missing))
     code_lists.reload()
     # Falls back to project files; what matters is that nothing raises.
@@ -366,9 +384,14 @@ def test_corrupt_extra_source_breaks_nothing(tmp_path, monkeypatch):
 def test_empty_extra_source_yields_no_plain_text(tmp_path, monkeypatch):
     empty = tmp_path / "empty.json"
     empty.write_text("{}", encoding="utf-8")
-    for var in ("PY_ESOL_KOSTENTRAEGER", "PY_ESOL_DIAGNOSEGRUPPEN",
-                "PY_ESOL_VERORDNUNGSBEDARF", "PY_ESOL_HEILMITTELKATALOG",
-                "PY_ESOL_HEILMITTELPREISE", "PY_ESOL_CODELISTEN"):
+    for var in (
+        "PY_ESOL_KOSTENTRAEGER",
+        "PY_ESOL_DIAGNOSEGRUPPEN",
+        "PY_ESOL_VERORDNUNGSBEDARF",
+        "PY_ESOL_HEILMITTELKATALOG",
+        "PY_ESOL_HEILMITTELPREISE",
+        "PY_ESOL_CODELISTEN",
+    ):
         monkeypatch.setenv(var, str(empty))
     code_lists.reload()
     assert code_lists.describe_ik("101777502") == f"101777502 ({code_lists.NO_IK_ENTRY})"

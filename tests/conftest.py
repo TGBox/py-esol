@@ -1,6 +1,6 @@
 import os
 import sys
-from pathlib import Path
+
 import pytest
 
 # Force English before importing py_esol modules that evaluate tr() at import time
@@ -85,6 +85,7 @@ def pytest_configure(config):
 # dependent bugs are hard to diagnose, so we reload before and after each test.
 # ---------------------------------------------------------------------------
 
+
 @pytest.fixture(autouse=True)
 def default_test_language(monkeypatch):
     """Ensure deterministic English output during tests regardless of OS locale."""
@@ -100,6 +101,7 @@ def default_test_language(monkeypatch):
 @pytest.fixture(autouse=True)
 def fresh_code_lists():
     from py_esol.core import code_lists
+
     code_lists.reload()
     yield
     code_lists.reload()

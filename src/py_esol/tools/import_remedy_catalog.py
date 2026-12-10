@@ -38,8 +38,10 @@ import csv
 import json
 import sys
 from collections import Counter
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, Dict, Iterable, List
+from typing import Any
+
 from py_esol.i18n import add_lang_argument, tr
 from py_esol.paths import PROJECT_ROOT, get_sources_dir
 
@@ -62,13 +64,12 @@ def normalize_text(text: Any) -> str:
     if text is None:
         return ""
     text = str(text)
-    for char, replacement in ((" ", " "), (" ", " "), (" ", " "),
-                              ("–", "-"), ("—", "-")):
+    for char, replacement in ((" ", " "), (" ", " "), (" ", " "), ("–", "-"), ("—", "-")):
         text = text.replace(char, replacement)
     return " ".join(text.split())
 
 
-def _read_csv(path: Path) -> Iterable[Dict[str, str]]:
+def _read_csv(path: Path) -> Iterable[dict[str, str]]:
     """Read a semicolon-delimited CSV with header row across common encodings."""
     for encoding_name in ("utf-8-sig", "utf-8", "iso-8859-15"):
         try:
@@ -80,8 +81,9 @@ def _read_csv(path: Path) -> Iterable[Dict[str, str]]:
     raise ValueError(tr("{name}: character encoding not recognised").format(name=path.name))
 
 
-def _store_entry(target: Dict[str, Dict[str, str]], code: str, entry: Dict[str, str],
-                 duplicates: List[str]) -> None:
+def _store_entry(
+    target: dict[str, dict[str, str]], code: str, entry: dict[str, str], duplicates: list[str]
+) -> None:
     """Store an entry without overwriting an existing description (first source wins)."""
     code = normalize_text(code)
     if not code or not entry.get("bezeichnung"):
@@ -97,8 +99,9 @@ def _store_entry(target: Dict[str, Dict[str, str]], code: str, entry: Dict[str, 
             existing[key] = value
 
 
-def lade_heilmittelpreise_csv(pfad: Path, ziel: Dict[str, Dict[str, str]],
-                              doppelt: List[str]) -> int:
+def lade_heilmittelpreise_csv(
+    pfad: Path, ziel: dict[str, dict[str, str]], doppelt: list[str]
+) -> int:
     """Load ``heilmittelpreise.csv`` (columns: ``kapitel;hmcode;preis;bezeichnung``).
 
     Read before ``codes.csv`` because descriptions are fully spelled out
@@ -112,18 +115,22 @@ def lade_heilmittelpreise_csv(pfad: Path, ziel: Dict[str, Dict[str, str]],
         if not code or not description:
             continue
         chapter = normalize_text(row.get("kapitel"))
-        _store_entry(ziel, code, {
-            "bezeichnung": description,
-            "bereich": _CHAPTER_AREA.get(chapter, ""),
-            "kapitel": chapter,
-            "quelle": "heilmittelpreise",
-        }, doppelt)
+        _store_entry(
+            ziel,
+            code,
+            {
+                "bezeichnung": description,
+                "bereich": _CHAPTER_AREA.get(chapter, ""),
+                "kapitel": chapter,
+                "quelle": "heilmittelpreise",
+            },
+            doppelt,
+        )
         count += 1
     return count
 
 
-def lade_codes_csv(pfad: Path, ziel: Dict[str, Dict[str, str]],
-                   doppelt: List[str]) -> int:
+def lade_codes_csv(pfad: Path, ziel: dict[str, dict[str, str]], doppelt: list[str]) -> int:
     """Load ``codes.csv`` (columns: ``code;hmcode;leistung``).
 
     The service text is often only the suffix to the service group. The group
@@ -136,17 +143,21 @@ def lade_codes_csv(pfad: Path, ziel: Dict[str, Dict[str, str]],
         description = normalize_text(row.get("leistung"))
         if not code or not description or description.upper() == "UNBESETZT":
             continue
-        _store_entry(ziel, code, {
-            "bezeichnung": description,
-            "gruppe": code[1:3] if len(code) >= 3 else "",
-            "quelle": "heilmittelkatalog",
-        }, doppelt)
+        _store_entry(
+            ziel,
+            code,
+            {
+                "bezeichnung": description,
+                "gruppe": code[1:3] if len(code) >= 3 else "",
+                "quelle": "heilmittelkatalog",
+            },
+            doppelt,
+        )
         count += 1
     return count
 
 
-def lade_bgleistungen(pfad: Path, ziel: Dict[str, Dict[str, str]],
-                      doppelt: List[str]) -> int:
+def lade_bgleistungen(pfad: Path, ziel: dict[str, dict[str, str]], doppelt: list[str]) -> int:
     """Load UV carrier item CSV (columns: ``bezeichnung;code;einzelpreis;gruppe;hmcode``).
 
     Uses the UV carriers' own numbering scheme (8401, 9401, 11.1.). ``gruppe``
@@ -159,17 +170,21 @@ def lade_bgleistungen(pfad: Path, ziel: Dict[str, Dict[str, str]],
         description = normalize_text(row.get("bezeichnung"))
         if not code or not description:
             continue
-        _store_entry(ziel, code, {
-            "bezeichnung": description,
-            "bereich": normalize_text(row.get("gruppe")),
-            "quelle": "bg",
-        }, doppelt)
+        _store_entry(
+            ziel,
+            code,
+            {
+                "bezeichnung": description,
+                "bereich": normalize_text(row.get("gruppe")),
+                "quelle": "bg",
+            },
+            doppelt,
+        )
         count += 1
     return count
 
 
-def lade_heilpraktiker(pfad: Path, ziel: Dict[str, Dict[str, str]],
-                       doppelt: List[str]) -> int:
+def lade_heilpraktiker(pfad: Path, ziel: dict[str, dict[str, str]], doppelt: list[str]) -> int:
     """Load alternative practitioner CSV (columns: ``code;bezeichnung;einzelpreis;gruppe``).
 
     Prices are discarded.
@@ -180,16 +195,21 @@ def lade_heilpraktiker(pfad: Path, ziel: Dict[str, Dict[str, str]],
         description = normalize_text(row.get("bezeichnung"))
         if not code or not description:
             continue
-        _store_entry(ziel, code, {
-            "bezeichnung": description,
-            "bereich": normalize_text(row.get("gruppe")),
-            "quelle": "heilpraktiker",
-        }, doppelt)
+        _store_entry(
+            ziel,
+            code,
+            {
+                "bezeichnung": description,
+                "bereich": normalize_text(row.get("gruppe")),
+                "quelle": "heilpraktiker",
+            },
+            doppelt,
+        )
         count += 1
     return count
 
 
-def lade_leistungsgruppen(pfad: Path) -> Dict[str, str]:
+def lade_leistungsgruppen(pfad: Path) -> dict[str, str]:
     """Load two-digit service groups from ``codesgroups.csv`` (``id;group``).
 
     The source file contains mid-word line breaks ("Nagelspangenbehand lung")
@@ -197,7 +217,7 @@ def lade_leistungsgruppen(pfad: Path) -> Dict[str, str]:
     The last line ("99;44") is a data error (99 is already assigned to
     "Hausbesuch/Wegegeld"), so purely numeric descriptions are discarded.
     """
-    groups: Dict[str, str] = {}
+    groups: dict[str, str] = {}
     for row in _read_csv(pfad):
         code = normalize_text(row.get("id"))
         description = normalize_text(row.get("group"))
@@ -207,7 +227,7 @@ def lade_leistungsgruppen(pfad: Path) -> Dict[str, str]:
     return groups
 
 
-def build_catalog(quellen: Path) -> Dict[str, Any]:
+def build_catalog(quellen: Path) -> dict[str, Any]:
     """Build the fallback remedy catalog structure from CSV files in *quellen*.
 
     Args:
@@ -219,11 +239,11 @@ def build_catalog(quellen: Path) -> Dict[str, Any]:
     Raises:
         ValueError: If no item positions could be loaded.
     """
-    positions: Dict[str, Dict[str, str]] = {}
-    duplicates: List[str] = []
-    read_counts: Dict[str, int] = {}
-    missing_files: List[str] = []
-    service_groups: Dict[str, str] = {}
+    positions: dict[str, dict[str, str]] = {}
+    duplicates: list[str] = []
+    read_counts: dict[str, int] = {}
+    missing_files: list[str] = []
+    service_groups: dict[str, str] = {}
 
     order = [
         ("heilmittelpreise.csv", lade_heilmittelpreise_csv),
@@ -249,7 +269,9 @@ def build_catalog(quellen: Path) -> Dict[str, Any]:
 
     if not positions:
         raise ValueError(
-            tr("No item directories found in {quellen}. Expected: {liste}").format(quellen=quellen, liste=", ".join(name for name, _ in order))
+            tr("No item directories found in {quellen}. Expected: {liste}").format(
+                quellen=quellen, liste=", ".join(name for name, _ in order)
+            )
         )
 
     source_counts = Counter(p.get("quelle", "") for p in positions.values())
@@ -298,8 +320,14 @@ def main() -> None:
         description=tr("Generates data/heilmittelkatalog.json from the item directories."),
     )
     add_lang_argument(parser)
-    parser.add_argument("--sources", "-s", default=str(STANDARD_QUELLEN),
-                        help=tr("Directory with the source files (default: {name}/)").format(name=STANDARD_QUELLEN.name))
+    parser.add_argument(
+        "--sources",
+        "-s",
+        default=str(STANDARD_QUELLEN),
+        help=tr("Directory with the source files (default: {name}/)").format(
+            name=STANDARD_QUELLEN.name
+        ),
+    )
     parser.add_argument("--out", "-o", default=str(STANDARD_ZIEL), help=tr("Target file"))
     args = parser.parse_args()
 
@@ -318,15 +346,31 @@ def main() -> None:
     for name, count in meta["gelesen"].items():
         print(f"  {count:6}  {name}")
     if meta["fehlende_dateien"]:
-        print(tr("  not found: {liste}").format(liste=', '.join(meta['fehlende_dateien'])))
-    print(tr("\n  {anzahl_positionen} item numbers in total").format(anzahl_positionen=meta['anzahl_positionen']))
+        print(tr("  not found: {liste}").format(liste=", ".join(meta["fehlende_dateien"])))
+    print(
+        tr("\n  {anzahl_positionen} item numbers in total").format(
+            anzahl_positionen=meta["anzahl_positionen"]
+        )
+    )
     for source, count in meta["nach_quelle"].items():
         print(f"    {count:6}  {source}")
-    print(tr("  {anzahl_leistungsgruppen} service groups").format(anzahl_leistungsgruppen=meta['anzahl_leistungsgruppen']))
+    print(
+        tr("  {anzahl_leistungsgruppen} service groups").format(
+            anzahl_leistungsgruppen=meta["anzahl_leistungsgruppen"]
+        )
+    )
     if data["_abweichende_bezeichnungen"]:
         codes = data["_abweichende_bezeichnungen"]
-        print(tr("\n  {n_codes} codes with differing descriptions between the sources").format(n_codes=len(codes)))
-        print(tr("    (first one read wins): {liste}{v2}").format(liste=', '.join(codes[:12]), v2=" ..." if len(codes) > 12 else ""))
+        print(
+            tr("\n  {n_codes} codes with differing descriptions between the sources").format(
+                n_codes=len(codes)
+            )
+        )
+        print(
+            tr("    (first one read wins): {liste}{v2}").format(
+                liste=", ".join(codes[:12]), v2=" ..." if len(codes) > 12 else ""
+            )
+        )
     print(tr("\nWritten: {ziel}").format(ziel=target_path))
 
 

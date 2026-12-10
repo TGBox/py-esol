@@ -32,27 +32,33 @@ from __future__ import annotations
 import copy
 import datetime
 import re
+from collections.abc import Iterable, Sequence
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Set
+from typing import Any
+
 from py_esol.i18n import tr
 
 STYLE_READABLE = "lesbar"
 STYLE_FORMAT_PRESERVING = "formattreu"
 
 # Selectable field groups. 'standard' marks the default preselection in the export dialog.
-FIELD_GROUPS: Dict[str, Dict[str, Any]] = {
+FIELD_GROUPS: dict[str, dict[str, Any]] = {
     "versicherter": {
         "label": tr("Insured person"),
         "felder": tr("Last name, first name, date of birth, insurance number"),
         "standard": True,
-        "hinweis": tr("The insurance status is kept — it is a key value, not an identifier, and is needed for troubleshooting."),
+        "hinweis": tr(
+            "The insurance status is kept — it is a key value, not an identifier, "
+            "and is needed for troubleshooting."
+        ),
     },
     "arzt": {
         "label": tr("Prescribing physician"),
         "felder": tr("LANR (lifetime physician number)"),
         "standard": True,
         "hinweis": tr(
-            "The BSNR is kept — it identifies the practice site, not a person, and without it the case can hardly be traced."
+            "The BSNR is kept — it identifies the practice site, not a person, "
+            "and without it the case can hardly be traced."
         ),
     },
     "diagnosen": {
@@ -60,7 +66,8 @@ FIELD_GROUPS: Dict[str, Dict[str, Any]] = {
         "felder": tr("ICD-10 codes and diagnosis free text"),
         "standard": False,
         "hinweis": tr(
-            "Health data. For troubleshooting, however, they are often exactly what matters — therefore off by default."
+            "Health data. For troubleshooting, however, they are often exactly "
+            "what matters — therefore off by default."
         ),
     },
     "praxis": {
@@ -68,7 +75,8 @@ FIELD_GROUPS: Dict[str, Dict[str, Any]] = {
         "felder": tr("Name and e-mail from the NAM segment"),
         "standard": False,
         "hinweis": tr(
-            "A business, not a private person — the e-mail address, however, is often a personal one."
+            "A business, not a private person — the e-mail address, however, "
+            "is often a personal one."
         ),
     },
     "belegnummer": {
@@ -76,19 +84,20 @@ FIELD_GROUPS: Dict[str, Dict[str, Any]] = {
         "felder": tr("Record number, IK of payer, health insurer and service provider"),
         "standard": False,
         "hinweis": tr(
-            "Only select if the report leaves the company: without this information the case can no longer be traced."
+            "Only select if the report leaves the company: without this information "
+            "the case can no longer be traced."
         ),
     },
 }
 
 
-def default_groups() -> Set[str]:
+def default_groups() -> set[str]:
     """Return the field groups preselected by default in the export dialog."""
     return {name for name, g in FIELD_GROUPS.items() if g["standard"]}
 
 
 def _buchstaben(nummer: int) -> str:
-    """Convert 1-based index to letters (1 -> A, 2 -> B, ..., 27 -> AA) for short readable pseudonyms."""
+    """Convert 1-based index to letters (1 -> A, 2 -> B, ..., 27 -> AA)."""
     text = ""
     while nummer > 0:
         nummer, remainder = divmod(nummer - 1, 26)
@@ -104,19 +113,20 @@ class Anonymizer:
     and is never persisted; a new export assigns fresh pseudonyms.
     """
 
-    def __init__(self, gruppen: Optional[Iterable[str]] = None,
-                 stil: str = STYLE_READABLE):
+    def __init__(self, gruppen: Iterable[str] | None = None, stil: str = STYLE_READABLE):
         unknown = set(gruppen or ()) - set(FIELD_GROUPS)
         if unknown:
             raise ValueError(
-                tr("Unknown field group(s): {liste}. Permitted: {liste2}").format(liste=', '.join(sorted(unknown)), liste2=', '.join(sorted(FIELD_GROUPS)))
+                tr("Unknown field group(s): {liste}. Permitted: {liste2}").format(
+                    liste=", ".join(sorted(unknown)), liste2=", ".join(sorted(FIELD_GROUPS))
+                )
             )
-        self.gruppen: Set[str] = set(gruppen) if gruppen is not None else default_groups()
+        self.gruppen: set[str] = set(gruppen) if gruppen is not None else default_groups()
         self.stil = stil
         # category -> {original_value: pseudonym}
-        self._zuordnung: Dict[str, Dict[str, str]] = {}
+        self._zuordnung: dict[str, dict[str, str]] = {}
         # All replacements so they can also be applied to free text
-        self._replacements: Dict[str, str] = {}
+        self._replacements: dict[str, str] = {}
 
     # ------------------------------------------------------------ Core helpers
 
@@ -162,7 +172,7 @@ class Anonymizer:
             return ""
 
         digits = f"{number:0{max(1, sum(c.isdigit() for c in template))}d}"
-        digits_iter = iter(digits[-max(1, sum(c.isdigit() for c in template)):])
+        digits_iter = iter(digits[-max(1, sum(c.isdigit() for c in template)) :])
 
         result = []
         for ch in template:
@@ -170,8 +180,9 @@ class Anonymizer:
                 result.append(next(digits_iter, "0"))
             elif ch.isalpha():
                 # Keep leading/alphabetic positions alphabetic (KVNR format)
-                result.append(_buchstaben(number)[0] if ch.isupper()
-                              else _buchstaben(number)[0].lower())
+                result.append(
+                    _buchstaben(number)[0] if ch.isupper() else _buchstaben(number)[0].lower()
+                )
             else:
                 result.append(ch)
         return "".join(result)
@@ -195,7 +206,7 @@ class Anonymizer:
 
         weights = [2, 1, 2, 1, 2, 1]
         total = 0
-        for digit, weight in zip((int(d) for d in middle), weights):
+        for digit, weight in zip((int(d) for d in middle), weights, strict=True):
             product = digit * weight
             total += (product // 10) + (product % 10)
         check_digit = total % 10
@@ -216,11 +227,11 @@ class Anonymizer:
 
     # -------------------------------------------------------------- Reports
 
-    def beleg(self, beleg: Dict[str, Any]) -> Dict[str, Any]:
+    def beleg(self, beleg: dict[str, Any]) -> dict[str, Any]:
         """Anonymize a single record dictionary from ``parse_esol_records_summary``."""
         return self.belege([beleg])[0]
 
-    def belege(self, belege: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    def belege(self, belege: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
         """Deep-copy the record list and replace selected personal fields.
 
         The original sequence remains untouched so the interactive UI can
@@ -233,10 +244,13 @@ class Anonymizer:
         for rec in result:
             if "versicherter" in self.gruppen:
                 # Identify insured person by insurance number, or fall back to name + DOB.
-                person_key = str(rec.get("versichertennummer") or "").strip() or "|".join([
-                    str(rec.get("nachname") or ""), str(rec.get("vorname") or ""),
-                    str(rec.get("geburtstag") or ""),
-                ])
+                person_key = str(rec.get("versichertennummer") or "").strip() or "|".join(
+                    [
+                        str(rec.get("nachname") or ""),
+                        str(rec.get("vorname") or ""),
+                        str(rec.get("geburtstag") or ""),
+                    ]
+                )
                 alias = self._pseudonym("versicherter", person_key)
 
                 if rec.get("nachname") or rec.get("vorname"):
@@ -245,9 +259,15 @@ class Anonymizer:
                     rec["nachname"] = alias
                     rec["vorname"] = ""
                 if rec.get("versichertennummer"):
-                    replacement = self._pseudonym(
-                        "versichertennummer", rec["versichertennummer"], rec["versichertennummer"]
-                    ) if self.stil == STYLE_FORMAT_PRESERVING else alias
+                    replacement = (
+                        self._pseudonym(
+                            "versichertennummer",
+                            rec["versichertennummer"],
+                            rec["versichertennummer"],
+                        )
+                        if self.stil == STYLE_FORMAT_PRESERVING
+                        else alias
+                    )
                     self._remember(rec["versichertennummer"], replacement)
                     rec["versichertennummer"] = replacement
                 if rec.get("geburtstag"):
@@ -272,10 +292,12 @@ class Anonymizer:
                         diag["text"] = ""
 
             if "belegnummer" in self.gruppen:
-                for field_name, category in (("belegnr", "beleg"),
-                                             ("kostentraeger_ik", "ik"),
-                                             ("krankenkasse_ik", "ik"),
-                                             ("leistungserbringer_ik", "ik")):
+                for field_name, category in (
+                    ("belegnr", "beleg"),
+                    ("kostentraeger_ik", "ik"),
+                    ("krankenkasse_ik", "ik"),
+                    ("leistungserbringer_ik", "ik"),
+                ):
                     if rec.get(field_name):
                         replacement = self._pseudonym(category, rec[field_name], rec[field_name])
                         self._remember(rec[field_name], replacement)
@@ -325,7 +347,7 @@ class Anonymizer:
             return replacement if replacement else "***"
         return value
 
-    def _replace_physician(self, record: Dict[str, Any]) -> None:
+    def _replace_physician(self, record: dict[str, Any]) -> None:
         """Replace only LANR (identifies a person) while keeping BSNR (practice site)."""
         zhe = record.get("verordnung")
         if not isinstance(zhe, dict) or not zhe.get("lanr"):
@@ -335,10 +357,14 @@ class Anonymizer:
         zhe["lanr"] = replacement
         # Rebuild the combined display string so the real LANR does not leak
         if zhe.get("arzt_text"):
-            zhe["arzt_text"] = " · ".join(p for p in [
-                f"BSNR {zhe.get('bsnr')}" if zhe.get("bsnr") else "",
-                f"LANR {replacement}",
-            ] if p)
+            zhe["arzt_text"] = " · ".join(
+                p
+                for p in [
+                    f"BSNR {zhe.get('bsnr')}" if zhe.get("bsnr") else "",
+                    f"LANR {replacement}",
+                ]
+                if p
+            )
         if isinstance(zhe.get("rohfelder"), list) and len(zhe["rohfelder"]) > 1:
             zhe["rohfelder"][1] = replacement
 
@@ -374,7 +400,7 @@ class Anonymizer:
             )
         return result_text
 
-    def texte(self, werte: Iterable[Any]) -> List[str]:
+    def texte(self, werte: Iterable[Any]) -> list[str]:
         """Apply ``text()`` to each item in *werte*."""
         return [self.text(w) for w in werte]
 
@@ -391,11 +417,11 @@ class Anonymizer:
             return raw_content
 
         lines = raw_content.splitlines(keepends=True)
-        result: List[str] = []
+        result: list[str] = []
 
         for line in lines:
             body = line.rstrip("\r\n")
-            line_ending = line[len(body):]
+            line_ending = line[len(body) :]
             if not body:
                 result.append(line)
                 continue
@@ -403,9 +429,7 @@ class Anonymizer:
             tag = body[:3]
             if tag == "NAD" and "versicherter" in self.gruppen:
                 body = self._replace_fields(body, {0: "name", 1: "leer", 2: "geburt"})
-            elif tag == "INV" and (
-                "versicherter" in self.gruppen or "belegnummer" in self.gruppen
-            ):
+            elif tag == "INV" and ("versicherter" in self.gruppen or "belegnummer" in self.gruppen):
                 mapping = {}
                 if "versicherter" in self.gruppen:
                     mapping[0] = "versnr"
@@ -426,14 +450,13 @@ class Anonymizer:
             elif tag == "DIA" and "diagnosen" in self.gruppen:
                 body = self._replace_fields(body, {0: "diagnose", 1: "leer"})
             elif tag == "NAM" and "praxis" in self.gruppen:
-                body = self._replace_fields(body, {0: "praxis", 1: "leer",
-                                                   2: "leer", 3: "leer"})
+                body = self._replace_fields(body, {0: "praxis", 1: "leer", 2: "leer", 3: "leer"})
 
             result.append(body + line_ending)
 
         return "".join(result)
 
-    def _replace_fields(self, segment: str, mapping: Dict[int, str]) -> str:
+    def _replace_fields(self, segment: str, mapping: dict[int, str]) -> str:
         """Replace selected fields of *segment*, splitting on unescaped ``'+'``."""
         terminator = "'" if segment.endswith("'") else ""
         core = segment[:-1] if terminator else segment
@@ -456,8 +479,11 @@ class Anonymizer:
         if kind == "geburt":
             return self._birth_date(original)
         category = {
-            "name": "versicherter", "versnr": "versichertennummer",
-            "lanr": "arzt", "diagnose": "diagnose", "praxis": "praxis",
+            "name": "versicherter",
+            "versnr": "versichertennummer",
+            "lanr": "arzt",
+            "diagnose": "diagnose",
+            "praxis": "praxis",
             "beleg": "beleg",
         }.get(kind, kind)
         replacement = self._pseudonym(category, original, original)
@@ -466,8 +492,8 @@ class Anonymizer:
 
     # ------------------------------------------------------------- Summary
 
-    def bericht(self) -> List[str]:
-        """Return summary lines for a report header (categories and counts only, never originals)."""
+    def bericht(self) -> list[str]:
+        """Return summary lines for a report header (categories and counts only)."""
         if not self.aktiv:
             return [tr("Anonymisation: off — the report contains plain-text data.")]
 
@@ -475,7 +501,11 @@ class Anonymizer:
         for name in sorted(self.gruppen):
             lines.append(f"  {FIELD_GROUPS[name]['label']}: {FIELD_GROUPS[name]['felder']}")
         for category, table in sorted(self._zuordnung.items()):
-            lines.append(tr("  {n_tabelle}× {kategorie} replaced").format(n_tabelle=len(table), kategorie=category))
+            lines.append(
+                tr("  {n_tabelle}× {kategorie} replaced").format(
+                    n_tabelle=len(table), kategorie=category
+                )
+            )
         if "versicherter" in self.gruppen:
             lines.append(tr("  Date of birth shortened to the year of birth"))
         lines.append(tr("  Pseudonyms are only valid within this export."))
@@ -498,13 +528,13 @@ _READABLE_NAMES = {
 }
 
 
-def _teile_felder(kern: str) -> List[str]:
+def _teile_felder(kern: str) -> list[str]:
     """Split a segment body on ``'+'`` while respecting the ESOL escape character ``'?'``.
 
     Example: ``'NAD+Mü?+ller+Max'`` yields three fields, not four.
     """
-    fields: List[str] = []
-    current: List[str] = []
+    fields: list[str] = []
+    current: list[str] = []
     escaped = False
     for ch in kern:
         if escaped:
@@ -524,7 +554,7 @@ def _teile_felder(kern: str) -> List[str]:
     return fields
 
 
-def esol_header_lines(anonymisierer: "Anonymizer", quelldatei: str = "") -> str:
+def esol_header_lines(anonymisierer: Anonymizer, quelldatei: str = "") -> str:
     """Build companion notice text for an anonymized ESOL file.
 
     Intentionally NOT written into the ESOL file itself because ESOL has no
@@ -537,30 +567,27 @@ def esol_header_lines(anonymisierer: "Anonymizer", quelldatei: str = "") -> str:
     if quelldatei:
         lines.append(tr("Source file: {quelldatei}").format(quelldatei=quelldatei))
     lines.append(
-        tr("Generated on: {v2}").format(v2=datetime.datetime.now().strftime('%d.%m.%Y %H:%M'))
+        tr("Generated on: {v2}").format(v2=datetime.datetime.now().strftime("%d.%m.%Y %H:%M"))
     )
     lines.append("")
     lines.extend(anonymisierer.bericht())
     lines.append("")
     lines.append(
         tr(
-            "The date of birth was set to 1 January of the year of birth so that the file contains a valid date. The day is made up — only the year comes from the original."
+            "The date of birth was set to 1 January of the year of birth so that the file "
+            "contains a valid date. The day is made up — only the year comes from the original."
         )
     )
-    lines.append(
-        tr(
-            "This file is intended for error analysis and must NOT be billed."
-        )
-    )
+    lines.append(tr("This file is intended for error analysis and must NOT be billed."))
     return "\n".join(lines) + "\n"
 
 
 def anonymize_file(
     quelle: Path,
     ziel: Path,
-    gruppen=None,
+    gruppen: Iterable[str] | None = None,
     begleitdatei: bool = True,
-) -> tuple:
+) -> tuple[Path, Anonymizer]:
     """Write an anonymized copy of *quelle* to *ziel* and return ``(target_path, anonymizer)``.
 
     Args:
@@ -575,9 +602,7 @@ def anonymize_file(
     from py_esol.core.correction import read_esol_file_text
 
     content = read_esol_file_text(quelle)
-    anon = Anonymizer(
-        gruppen=gruppen, stil=STYLE_FORMAT_PRESERVING
-    )
+    anon = Anonymizer(gruppen=gruppen, stil=STYLE_FORMAT_PRESERVING)
     anonymized_content = anon.esol(content)
 
     ziel.parent.mkdir(parents=True, exist_ok=True)

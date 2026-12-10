@@ -11,12 +11,12 @@ Usage:
 import datetime
 import re
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple, Any
+from typing import Any
 
-from py_esol.parser.segment_tokenizer import SegmentTokenizer
-from py_esol.rules.level3.content_helper import ContentHelper
 from py_esol.core import prescription as rx_mod
 from py_esol.i18n import tr
+from py_esol.parser.segment_tokenizer import SegmentTokenizer
+from py_esol.rules.level3.content_helper import ContentHelper
 
 
 def read_esol_file_text(file_path: Path) -> str:
@@ -33,14 +33,14 @@ def read_esol_file_text(file_path: Path) -> str:
         return raw_bytes.decode("iso-8859-1")
 
 
-def parse_segment_fields(raw_segment: str) -> Tuple[str, List[Any]]:
+def parse_segment_fields(raw_segment: str) -> tuple[str, list[Any]]:
     """Splits a raw EDIFACT segment into tag and field elements."""
     raw = raw_segment.strip().rstrip("'")
     if not raw:
         return "", []
     parts = raw.split("+")
     tag = parts[0]
-    fields = []
+    fields: list[Any] = []
     for p in parts[1:]:
         if ":" in p:
             fields.append(p.split(":"))
@@ -63,8 +63,8 @@ def format_date_german(date_str: str) -> str:
 
 
 def parse_date_to_iso(date_str: str) -> str:
-    """
-    Converts a German date string (DD.MM.YYYY or D.M.YYYY) or ISO date (YYYYMMDD) to 8-digit YYYYMMDD format.
+    """Converts DD.MM.YYYY / D.M.YYYY or YYYYMMDD to 8-digit YYYYMMDD format.
+
     If format is invalid or empty, returns original date_str.
     """
     if not date_str:
@@ -80,7 +80,7 @@ def parse_date_to_iso(date_str: str) -> str:
     return s
 
 
-def build_segment_string(tag: str, fields: List[Any]) -> str:
+def build_segment_string(tag: str, fields: list[Any]) -> str:
     """Builds a formatted raw EDIFACT segment string from tag and fields."""
     parts = [tag]
     for f in fields:
@@ -91,7 +91,7 @@ def build_segment_string(tag: str, fields: List[Any]) -> str:
     return "+".join(parts) + "'"
 
 
-def _finalize_record(record: Dict[str, Any]) -> Dict[str, Any]:
+def _finalize_record(record: dict[str, Any]) -> dict[str, Any]:
     """Enrich a parsed record with decoded prescription data, grouped items, and hints.
 
     Existing keys remain unchanged.
@@ -108,7 +108,7 @@ def _finalize_record(record: Dict[str, Any]) -> Dict[str, Any]:
     return record
 
 
-def parse_esol_records_summary(raw_content: str) -> List[Dict[str, Any]]:
+def parse_esol_records_summary(raw_content: str) -> list[dict[str, Any]]:
     """Parse ESOL content and return summary metadata for each record (INV block).
 
     Includes positions, prices, dates, tariff indicators, co-payments, decoded
@@ -120,10 +120,10 @@ def parse_esol_records_summary(raw_content: str) -> List[Dict[str, Any]]:
 
     records = []
     in_inv = False
-    current_record: Dict[str, Any] = {}
+    current_record: dict[str, Any] = {}
     # Message context (FKT/REC of the current SLLA message) attached to each
     # record so payer and invoice details are available in the prescription view.
-    ctx: Dict[str, str] = {}
+    ctx: dict[str, str] = {}
 
     for raw_seg in raw_segments:
         tag, fields = parse_segment_fields(raw_seg)
@@ -136,10 +136,16 @@ def parse_esol_records_summary(raw_content: str) -> List[Dict[str, Any]]:
             ctx["nachrichtentyp"] = msg_type
 
         elif tag == "FKT" and not in_inv:
-            def _f(i: int) -> str:
-                if len(fields) <= i or fields[i] in (None, ""):
+
+            def _f(i: int, seg_fields: list[Any] = fields) -> str:
+                if len(seg_fields) <= i or seg_fields[i] in (None, ""):
                     return ""
-                return ":".join(str(x) for x in fields[i]) if isinstance(fields[i], list) else str(fields[i])
+                return (
+                    ":".join(str(x) for x in seg_fields[i])
+                    if isinstance(seg_fields[i], list)
+                    else str(seg_fields[i])
+                )
+
             ctx["verarbeitungskennzeichen"] = _f(0)
             ctx["leistungserbringer_ik"] = _f(2)
             ctx["kostentraeger_ik"] = _f(3)
@@ -226,11 +232,13 @@ def parse_esol_records_summary(raw_content: str) -> List[Dict[str, Any]]:
                     current_record["diagnosen"].append({"code": dia_code, "text": dia_text})
 
             elif tag == "SKZ":
-                current_record["genehmigung"].append({
-                    "kennzeichen": str(fields[0]) if len(fields) > 0 and fields[0] else "",
-                    "datum": str(fields[1]) if len(fields) > 1 and fields[1] else "",
-                    "art": str(fields[2]) if len(fields) > 2 and fields[2] else "",
-                })
+                current_record["genehmigung"].append(
+                    {
+                        "kennzeichen": str(fields[0]) if len(fields) > 0 and fields[0] else "",
+                        "datum": str(fields[1]) if len(fields) > 1 and fields[1] else "",
+                        "art": str(fields[2]) if len(fields) > 2 and fields[2] else "",
+                    }
+                )
 
             elif tag == "URI":
                 current_record["ursprungsrechnung"].append(
@@ -242,8 +250,7 @@ def parse_esol_records_summary(raw_content: str) -> List[Dict[str, Any]]:
 
             elif tag == "TXT":
                 txt = " ".join(
-                    ":".join(str(x) for x in f) if isinstance(f, list) else str(f)
-                    for f in fields
+                    ":".join(str(x) for x in f) if isinstance(f, list) else str(f) for f in fields
                 ).strip()
                 if txt:
                     current_record["freitexte"].append(txt)
@@ -282,52 +289,118 @@ def parse_esol_records_summary(raw_content: str) -> List[Dict[str, Any]]:
 
                 if tag == "EHE":
                     code = str(fields[1]) if len(fields) > 1 and fields[1] else ""
-                    qty = float(str(fields[2]).replace(",", ".")) if len(fields) > 2 and fields[2] else 0.0
-                    unit_price = float(str(fields[3]).replace(",", ".")) if len(fields) > 3 and fields[3] else 0.0
+                    qty = (
+                        float(str(fields[2]).replace(",", "."))
+                        if len(fields) > 2 and fields[2]
+                        else 0.0
+                    )
+                    unit_price = (
+                        float(str(fields[3]).replace(",", "."))
+                        if len(fields) > 3 and fields[3]
+                        else 0.0
+                    )
                     service_date = str(fields[4]) if len(fields) > 4 and fields[4] else ""
-                    copay_per_unit = float(str(fields[5]).replace(",", ".")) if len(fields) > 5 and fields[5] else 0.0
+                    copay_per_unit = (
+                        float(str(fields[5]).replace(",", "."))
+                        if len(fields) > 5 and fields[5]
+                        else 0.0
+                    )
                 elif tag == "ENF":
                     code = str(fields[2]) if len(fields) > 2 and fields[2] else ""
-                    qty = float(str(fields[3]).replace(",", ".")) if len(fields) > 3 and fields[3] else 0.0
-                    unit_price = float(str(fields[4]).replace(",", ".")) if len(fields) > 4 and fields[4] else 0.0
+                    qty = (
+                        float(str(fields[3]).replace(",", "."))
+                        if len(fields) > 3 and fields[3]
+                        else 0.0
+                    )
+                    unit_price = (
+                        float(str(fields[4]).replace(",", "."))
+                        if len(fields) > 4 and fields[4]
+                        else 0.0
+                    )
                     service_date = str(fields[5]) if len(fields) > 5 and fields[5] else ""
-                    copay_per_unit = float(str(fields[6]).replace(",", ".")) if len(fields) > 6 and fields[6] else 0.0
+                    copay_per_unit = (
+                        float(str(fields[6]).replace(",", "."))
+                        if len(fields) > 6 and fields[6]
+                        else 0.0
+                    )
                 elif tag == "EHI":
                     code = str(fields[1]) if len(fields) > 1 and fields[1] else ""
-                    qty = float(str(fields[2]).replace(",", ".")) if len(fields) > 2 and fields[2] else 0.0
-                    unit_price = float(str(fields[4]).replace(",", ".")) if len(fields) > 4 and fields[4] else 0.0
+                    qty = (
+                        float(str(fields[2]).replace(",", "."))
+                        if len(fields) > 2 and fields[2]
+                        else 0.0
+                    )
+                    unit_price = (
+                        float(str(fields[4]).replace(",", "."))
+                        if len(fields) > 4 and fields[4]
+                        else 0.0
+                    )
                     service_date = str(fields[5]) if len(fields) > 5 and fields[5] else ""
-                    copay_per_unit = float(str(fields[6]).replace(",", ".")) if len(fields) > 6 and fields[6] else 0.0
+                    copay_per_unit = (
+                        float(str(fields[6]).replace(",", "."))
+                        if len(fields) > 6 and fields[6]
+                        else 0.0
+                    )
                 elif tag in ["EHK", "ESP"]:
                     code = str(fields[1]) if len(fields) > 1 and fields[1] else ""
-                    qty = float(str(fields[2]).replace(",", ".")) if len(fields) > 2 and fields[2] else 0.0
-                    unit_price = float(str(fields[3]).replace(",", ".")) if len(fields) > 3 and fields[3] else 0.0
-                    copay_per_unit = float(str(fields[4]).replace(",", ".")) if len(fields) > 4 and fields[4] else 0.0
+                    qty = (
+                        float(str(fields[2]).replace(",", "."))
+                        if len(fields) > 2 and fields[2]
+                        else 0.0
+                    )
+                    unit_price = (
+                        float(str(fields[3]).replace(",", "."))
+                        if len(fields) > 3 and fields[3]
+                        else 0.0
+                    )
+                    copay_per_unit = (
+                        float(str(fields[4]).replace(",", "."))
+                        if len(fields) > 4 and fields[4]
+                        else 0.0
+                    )
                 elif tag == "EKT":
                     code = str(fields[1]) if len(fields) > 1 and fields[1] else ""
-                    qty = float(str(fields[2]).replace(",", ".")) if len(fields) > 2 and fields[2] else 0.0
-                    unit_price = float(str(fields[3]).replace(",", ".")) if len(fields) > 3 and fields[3] else 0.0
+                    qty = (
+                        float(str(fields[2]).replace(",", "."))
+                        if len(fields) > 2 and fields[2]
+                        else 0.0
+                    )
+                    unit_price = (
+                        float(str(fields[3]).replace(",", "."))
+                        if len(fields) > 3 and fields[3]
+                        else 0.0
+                    )
                     service_date = str(fields[4]) if len(fields) > 4 and fields[4] else ""
                 elif tag == "EHB":
                     code = str(fields[1]) if len(fields) > 1 and fields[1] else ""
-                    qty = float(str(fields[2]).replace(",", ".")) if len(fields) > 2 and fields[2] else 0.0
-                    unit_price = float(str(fields[3]).replace(",", ".")) if len(fields) > 3 and fields[3] else 0.0
+                    qty = (
+                        float(str(fields[2]).replace(",", "."))
+                        if len(fields) > 2 and fields[2]
+                        else 0.0
+                    )
+                    unit_price = (
+                        float(str(fields[3]).replace(",", "."))
+                        if len(fields) > 3 and fields[3]
+                        else 0.0
+                    )
 
                 current_record["zuzahlung_proz"] += round(qty * copay_per_unit, 2)
-                current_record["positions"].append({
-                    "id": len(current_record["positions"]),
-                    "tag": tag,
-                    "code": code,
-                    "abr_code": abr_code,
-                    "tarif_kz": tariff_kz,
-                    "datum": service_date,
-                    "anzahl": qty,
-                    "einzelbetrag": unit_price,
-                    "gesamtbetrag": round(qty * unit_price, 2),
-                    "zuzahlung": copay_per_unit,
-                    "zuzahlung_gesamt": round(qty * copay_per_unit, 2),
-                    "raw_fields": fields,
-                })
+                current_record["positions"].append(
+                    {
+                        "id": len(current_record["positions"]),
+                        "tag": tag,
+                        "code": code,
+                        "abr_code": abr_code,
+                        "tarif_kz": tariff_kz,
+                        "datum": service_date,
+                        "anzahl": qty,
+                        "einzelbetrag": unit_price,
+                        "gesamtbetrag": round(qty * unit_price, 2),
+                        "zuzahlung": copay_per_unit,
+                        "zuzahlung_gesamt": round(qty * copay_per_unit, 2),
+                        "raw_fields": fields,
+                    }
+                )
 
             elif tag == "BES":
                 if len(fields) > 0 and fields[0]:
@@ -366,9 +439,9 @@ _ZKZ_TEXT = {
 
 
 def effective_copayment_indicator(
-    beleg: Dict[str, Any],
-    mods: Optional[Dict[str, Any]] = None,
-    global_zkz: Optional[str] = None,
+    beleg: dict[str, Any],
+    mods: dict[str, Any] | None = None,
+    global_zkz: str | None = None,
     target_vk: str = "03",
 ) -> str:
     """Determine the co-payment indicator written into the generated file.
@@ -396,7 +469,7 @@ def effective_copayment_indicator(
     return original
 
 
-def copayment_without_flat_fee(target_vk: str) -> Tuple[str, ...]:
+def copayment_without_flat_fee(target_vk: str) -> tuple[str, ...]:
     """Return co-payment indicators for which the 10 EUR flat fee becomes 0.00.
 
     For VKZ 03 only ``"0"`` qualifies because ``"1"`` represents case 7.4.2.2
@@ -407,8 +480,8 @@ def copayment_without_flat_fee(target_vk: str) -> Tuple[str, ...]:
 
 
 def _record_copay_indicator(
-    rec_mod: Optional[Dict[str, Any]],
-    global_zkz: Optional[str],
+    rec_mod: dict[str, Any] | None,
+    global_zkz: str | None,
     target_vk: str,
     zhe_original: str,
 ) -> str:
@@ -429,8 +502,8 @@ def _record_copay_indicator(
 
 def _record_flat_copay(
     zkz: str,
-    rec_mod: Optional[Dict[str, Any]],
-    bes_fields: List[Any],
+    rec_mod: dict[str, Any] | None,
+    bes_fields: list[Any],
     target_vk: str,
 ) -> float:
     """Return the flat co-payment amount for a record consistently across passes."""
@@ -443,7 +516,7 @@ def _record_flat_copay(
     return 10.0
 
 
-def _record_copayment(record: Dict[str, Any], mods: Optional[Dict[str, Any]] = None) -> float:
+def _record_copayment(record: dict[str, Any], mods: dict[str, Any] | None = None) -> float:
     """Compute the claimable co-payment for *record* after applying editor modifications."""
     rec_mod = _get_record_mod(str(record.get("belegnr", "")), mods)
 
@@ -465,10 +538,10 @@ def _record_copayment(record: Dict[str, Any], mods: Optional[Dict[str, Any]] = N
 
 def vk03_excluded_records(
     raw_content: str,
-    selected_belegnr_list: Optional[List[str]] = None,
-    zuzahlungskennzeichen: Optional[str] = None,
-    beleg_modifications: Optional[Dict[str, Any]] = None,
-) -> List[Dict[str, str]]:
+    selected_belegnr_list: list[str] | None = None,
+    zuzahlungskennzeichen: str | None = None,
+    beleg_modifications: dict[str, Any] | None = None,
+) -> list[dict[str, str]]:
     """Return records that cannot be included in a co-payment claim (VKZ 03).
 
     Excludes records where either the co-payment indicator precludes any
@@ -480,7 +553,7 @@ def vk03_excluded_records(
     """
     mods = beleg_modifications or {}
     selected = set(selected_belegnr_list) if selected_belegnr_list else None
-    excluded: List[Dict[str, str]] = []
+    excluded: list[dict[str, str]] = []
 
     for record in parse_esol_records_summary(raw_content):
         rec_nr = str(record.get("belegnr", ""))
@@ -493,26 +566,26 @@ def vk03_excluded_records(
         reason = ""
         if zkz in ZKZ_OHNE_ZUZAHLUNG:
             text = _ZKZ_TEXT.get(zkz, "keine Zuzahlung")
-            reason = (
-                tr(
-                    "Co-payment indicator {zkz} ({text}) — there is no co-payment that could be claimed"
-                ).format(zkz=zkz, text=text)
-            )
+            reason = tr(
+                "Co-payment indicator {zkz} ({text}) — there is no co-payment that could be claimed"
+            ).format(zkz=zkz, text=text)
         elif copay <= 0.005:
             reason = tr("Co-payment 0,00 € — there is no amount to claim")
 
         if reason:
-            excluded.append({
-                "belegnr": rec_nr,
-                "grund": reason,
-                "zuzahlungskennzeichen": zkz,
-                "zuzahlung": ContentHelper.format_decimal(copay),
-            })
+            excluded.append(
+                {
+                    "belegnr": rec_nr,
+                    "grund": reason,
+                    "zuzahlungskennzeichen": zkz,
+                    "zuzahlung": ContentHelper.format_decimal(copay),
+                }
+            )
 
     return excluded
 
 
-def _get_record_mod(belegnr: str, mods: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+def _get_record_mod(belegnr: str, mods: dict[str, Any] | None) -> dict[str, Any] | None:
     """Retrieve record modifications matching *belegnr* regardless of leading zeros."""
     if not mods or not belegnr:
         return None
@@ -540,9 +613,10 @@ def _get_record_mod(belegnr: str, mods: Optional[Dict[str, Any]]) -> Optional[Di
 _QUANTITY_TAGS = ("EHE",)
 
 
-def _time_interval_codes() -> Dict[str, str]:
+def _time_interval_codes() -> dict[str, str]:
     try:
         from py_esol.core import code_lists
+
         return code_lists.time_interval_positions()
     except Exception:
         return {}
@@ -550,10 +624,10 @@ def _time_interval_codes() -> Dict[str, str]:
 
 def quantity_diff_modifications(
     raw_content: str,
-    selected_belegnr_list: Optional[List[str]] = None,
+    selected_belegnr_list: list[str] | None = None,
     differenz: float = 1.0,
-    zeitintervall_codes: Optional[Any] = None,
-) -> Tuple[Dict[str, Dict[str, Any]], List[Dict[str, Any]]]:
+    zeitintervall_codes: Any | None = None,
+) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
     """Build ``beleg_modifications`` for a VKZ 02 quantity-difference claim.
 
     For each selected record:
@@ -574,59 +648,65 @@ def quantity_diff_modifications(
     if not codes:
         raise ValueError(
             tr(
-                "No time-interval items known — data/zeitintervall_positionen.json is missing or empty. Without this list it cannot be decided which items get a quantity difference."
+                "No time-interval items known — data/zeitintervall_positionen.json is missing "
+                "or empty. Without this list it cannot be decided which items get a quantity "
+                "difference."
             )
         )
 
     selected = set(selected_belegnr_list) if selected_belegnr_list else None
-    mods: Dict[str, Dict[str, Any]] = {}
-    report: List[Dict[str, Any]] = []
+    mods: dict[str, dict[str, Any]] = {}
+    report: list[dict[str, Any]] = []
 
     for record in parse_esol_records_summary(raw_content):
         rec_nr = str(record.get("belegnr", ""))
         if selected is not None and rec_nr not in selected:
             continue
 
-        kept: List[Dict[str, Any]] = []
-        removed: List[str] = []
+        kept: list[dict[str, Any]] = []
+        removed: list[str] = []
         for pos in record.get("positions", []):
             code = str(pos.get("code", "")).strip()
             if pos.get("tag") in _QUANTITY_TAGS and code in codes:
                 unit_price = float(pos.get("einzelbetrag", 0.0))
                 copay = float(pos.get("zuzahlung", 0.0))
-                kept.append({
-                    "id": len(kept),
-                    "tag": pos.get("tag", "EHE"),
-                    "code": code,
-                    "abr_code": pos.get("abr_code", ""),
-                    "tarif_kz": pos.get("tarif_kz", ""),
-                    "datum": pos.get("datum", ""),
-                    "anzahl": float(differenz),
-                    "einzelbetrag": unit_price,
-                    "gesamtbetrag": round(differenz * unit_price, 2),
-                    "zuzahlung": copay,
-                    "zuzahlung_gesamt": round(differenz * copay, 2),
-                })
+                kept.append(
+                    {
+                        "id": len(kept),
+                        "tag": pos.get("tag", "EHE"),
+                        "code": code,
+                        "abr_code": pos.get("abr_code", ""),
+                        "tarif_kz": pos.get("tarif_kz", ""),
+                        "datum": pos.get("datum", ""),
+                        "anzahl": float(differenz),
+                        "einzelbetrag": unit_price,
+                        "gesamtbetrag": round(differenz * unit_price, 2),
+                        "zuzahlung": copay,
+                        "zuzahlung_gesamt": round(differenz * copay, 2),
+                    }
+                )
             else:
                 removed.append(code or pos.get("tag", "?"))
 
         has_freetext = any(t in ("TXT", "MWS") for t, _ in record.get("raw_segments", []))
         name = f"{record.get('nachname', '')}, {record.get('vorname', '')}".strip(", ")
-        report.append({
-            "belegnr": rec_nr,
-            "name": name,
-            "positionen": len(kept),
-            "entfernt": removed,
-            "freitext": has_freetext,
-            "ausgelassen": not kept,
-        })
+        report.append(
+            {
+                "belegnr": rec_nr,
+                "name": name,
+                "positionen": len(kept),
+                "entfernt": removed,
+                "freitext": has_freetext,
+                "ausgelassen": not kept,
+            }
+        )
         if kept:
             mods[rec_nr] = {"positions": kept, "zuzahlung_pausch": 0.0}
 
     return mods, report
 
 
-def _positions_signature(positions: List[Dict[str, Any]]) -> List[Tuple[Any, ...]]:
+def _positions_signature(positions: list[dict[str, Any]]) -> list[tuple[Any, ...]]:
     return sorted(
         (
             str(p.get("tag", "")),
@@ -641,9 +721,9 @@ def _positions_signature(positions: List[Dict[str, Any]]) -> List[Tuple[Any, ...
 
 def vk02_unchanged_records(
     raw_content: str,
-    selected_belegnr_list: Optional[List[str]] = None,
-    beleg_modifications: Optional[Dict[str, Any]] = None,
-) -> List[Dict[str, str]]:
+    selected_belegnr_list: list[str] | None = None,
+    beleg_modifications: dict[str, Any] | None = None,
+) -> list[dict[str, str]]:
     """Return records whose items in a VKZ 02 claim match the initial invoice verbatim.
 
     Returns:
@@ -651,7 +731,7 @@ def vk02_unchanged_records(
     """
     mods = beleg_modifications or {}
     selected = set(selected_belegnr_list) if selected_belegnr_list else None
-    matches: List[Dict[str, str]] = []
+    matches: list[dict[str, str]] = []
 
     for record in parse_esol_records_summary(raw_content):
         rec_nr = str(record.get("belegnr", ""))
@@ -673,12 +753,12 @@ def vk02_unchanged_records(
 
 def generate_correction_esol(
     raw_content: str,
-    target_vk: str = "03",  # "02" supplementary claim, "03" co-payment claim, "04" corrective invoice
-    selected_belegnr_list: Optional[List[str]] = None,
-    new_rec_nr: Optional[str] = None,
-    new_rec_date: Optional[str] = None,
-    zuzahlungskennzeichen: Optional[str] = None,
-    beleg_modifications: Optional[Dict[str, Any]] = None,
+    target_vk: str = "03",  # "02" supplementary, "03" co-payment, "04" corrective invoice
+    selected_belegnr_list: list[str] | None = None,
+    new_rec_nr: str | None = None,
+    new_rec_date: str | None = None,
+    zuzahlungskennzeichen: str | None = None,
+    beleg_modifications: dict[str, Any] | None = None,
 ) -> str:
     """Generate a new ESOL string with target VKZ (02, 03, 04, 10) from *raw_content*.
 
@@ -717,21 +797,24 @@ def generate_correction_esol(
 
             if not selected_set:
                 lines_str = "\n".join(
-                    tr("  Record {belegnr}: {grund}").format(belegnr=e['belegnr'], grund=e['grund']) for e in excluded
+                    tr("  Record {belegnr}: {grund}").format(belegnr=e["belegnr"], grund=e["grund"])
+                    for e in excluded
                 )
                 raise ValueError(
                     tr(
-                        "No record is left for a co-payment claim:\n{zeilen}\n\nA co-payment claim under § 43c SGB V requires a co-payment that could not be collected."
+                        "No record is left for a co-payment claim:\n{zeilen}\n\n"
+                        "A co-payment claim under § 43c SGB V requires a co-payment "
+                        "that could not be collected."
                     ).format(zeilen=lines_str)
                 )
 
-    # First pass: extract original header metadata and calculate per-status totals for selected records
+    # First pass: extract header metadata and calculate per-status totals for selected records
     orig_rec_nr = ""
     orig_rec_date = ""
     orig_ik_le = ""
 
-    gross_by_status: Dict[str, float] = {}
-    copay_by_status: Dict[str, float] = {}
+    gross_by_status: dict[str, float] = {}
+    copay_by_status: dict[str, float] = {}
 
     in_inv_block_p1 = False
     keep_block_p1 = False
@@ -759,7 +842,9 @@ def generate_correction_esol(
             if len(fields) > 0:
                 if isinstance(fields[0], list):
                     orig_batch_nr = str(fields[0][0])
-                    orig_single_nr = str(fields[0][1]) if len(fields[0]) > 1 and str(fields[0][1]) != "" else "0"
+                    orig_single_nr = (
+                        str(fields[0][1]) if len(fields[0]) > 1 and str(fields[0][1]) != "" else "0"
+                    )
                     orig_rec_nr = ":".join([str(x) for x in fields[0]])
                 else:
                     raw_str = str(fields[0])
@@ -797,9 +882,17 @@ def generate_correction_esol(
                 # Calculate totals from modified positions
                 if tag == "BES":
                     mod_positions = rec_mod["positions"]
-                    mod_gross = sum(round(p.get("anzahl", 0.0) * p.get("einzelbetrag", 0.0), 2) for p in mod_positions)
-                    mod_copay_pct = sum(round(p.get("anzahl", 0.0) * p.get("zuzahlung", 0.0), 2) for p in mod_positions)
-                    zkz = _record_copay_indicator(rec_mod, zuzahlungskennzeichen, target_vk, current_zhe_zkz_p1)
+                    mod_gross = sum(
+                        round(p.get("anzahl", 0.0) * p.get("einzelbetrag", 0.0), 2)
+                        for p in mod_positions
+                    )
+                    mod_copay_pct = sum(
+                        round(p.get("anzahl", 0.0) * p.get("zuzahlung", 0.0), 2)
+                        for p in mod_positions
+                    )
+                    zkz = _record_copay_indicator(
+                        rec_mod, zuzahlungskennzeichen, target_vk, current_zhe_zkz_p1
+                    )
                     mod_copay_flat = _record_flat_copay(zkz, rec_mod, fields, target_vk)
 
                     gross_by_status[current_ges_code_p1] = round(
@@ -817,32 +910,86 @@ def generate_correction_esol(
                 copay_per_unit = 0.0
                 unit_price = 0.0
                 if tag == "EHE":
-                    qty = float(str(fields[2]).replace(",", ".")) if len(fields) > 2 and fields[2] else 0.0
-                    unit_price = float(str(fields[3]).replace(",", ".")) if len(fields) > 3 and fields[3] else 0.0
-                    copay_per_unit = float(str(fields[5]).replace(",", ".")) if len(fields) > 5 and fields[5] else 0.0
+                    qty = (
+                        float(str(fields[2]).replace(",", "."))
+                        if len(fields) > 2 and fields[2]
+                        else 0.0
+                    )
+                    unit_price = (
+                        float(str(fields[3]).replace(",", "."))
+                        if len(fields) > 3 and fields[3]
+                        else 0.0
+                    )
+                    copay_per_unit = (
+                        float(str(fields[5]).replace(",", "."))
+                        if len(fields) > 5 and fields[5]
+                        else 0.0
+                    )
                 elif tag == "ENF":
-                    qty = float(str(fields[3]).replace(",", ".")) if len(fields) > 3 and fields[3] else 0.0
-                    unit_price = float(str(fields[4]).replace(",", ".")) if len(fields) > 4 and fields[4] else 0.0
-                    copay_per_unit = float(str(fields[6]).replace(",", ".")) if len(fields) > 6 and fields[6] else 0.0
+                    qty = (
+                        float(str(fields[3]).replace(",", "."))
+                        if len(fields) > 3 and fields[3]
+                        else 0.0
+                    )
+                    unit_price = (
+                        float(str(fields[4]).replace(",", "."))
+                        if len(fields) > 4 and fields[4]
+                        else 0.0
+                    )
+                    copay_per_unit = (
+                        float(str(fields[6]).replace(",", "."))
+                        if len(fields) > 6 and fields[6]
+                        else 0.0
+                    )
                 elif tag == "EHI":
-                    qty = float(str(fields[2]).replace(",", ".")) if len(fields) > 2 and fields[2] else 0.0
-                    unit_price = float(str(fields[4]).replace(",", ".")) if len(fields) > 4 and fields[4] else 0.0
-                    copay_per_unit = float(str(fields[6]).replace(",", ".")) if len(fields) > 6 and fields[6] else 0.0
+                    qty = (
+                        float(str(fields[2]).replace(",", "."))
+                        if len(fields) > 2 and fields[2]
+                        else 0.0
+                    )
+                    unit_price = (
+                        float(str(fields[4]).replace(",", "."))
+                        if len(fields) > 4 and fields[4]
+                        else 0.0
+                    )
+                    copay_per_unit = (
+                        float(str(fields[6]).replace(",", "."))
+                        if len(fields) > 6 and fields[6]
+                        else 0.0
+                    )
                 elif tag in ["EHK", "EKT", "EHB", "ESP"]:
-                    qty = float(str(fields[2]).replace(",", ".")) if len(fields) > 2 and fields[2] else 0.0
-                    unit_price = float(str(fields[3]).replace(",", ".")) if len(fields) > 3 and fields[3] else 0.0
-                    copay_per_unit = float(str(fields[4]).replace(",", ".")) if len(fields) > 4 and fields[4] else 0.0
+                    qty = (
+                        float(str(fields[2]).replace(",", "."))
+                        if len(fields) > 2 and fields[2]
+                        else 0.0
+                    )
+                    unit_price = (
+                        float(str(fields[3]).replace(",", "."))
+                        if len(fields) > 3 and fields[3]
+                        else 0.0
+                    )
+                    copay_per_unit = (
+                        float(str(fields[4]).replace(",", "."))
+                        if len(fields) > 4 and fields[4]
+                        else 0.0
+                    )
                 current_inv_gross_p1 += round(qty * unit_price, 2)
                 current_inv_copay_pct_p1 += round(qty * copay_per_unit, 2)
 
             elif tag == "BES":
                 if keep_block_p1:
-                    gross_val = float(str(fields[0]).replace(",", ".")) if (len(fields) > 0 and fields[0]) else current_inv_gross_p1
+                    gross_val = (
+                        float(str(fields[0]).replace(",", "."))
+                        if (len(fields) > 0 and fields[0])
+                        else current_inv_gross_p1
+                    )
                     gross_by_status[current_ges_code_p1] = round(
                         gross_by_status.get(current_ges_code_p1, 0.0) + gross_val, 2
                     )
 
-                    zkz = _record_copay_indicator(rec_mod, zuzahlungskennzeichen, target_vk, current_zhe_zkz_p1)
+                    zkz = _record_copay_indicator(
+                        rec_mod, zuzahlungskennzeichen, target_vk, current_zhe_zkz_p1
+                    )
                     current_inv_copay_flat_p1 = _record_flat_copay(zkz, rec_mod, fields, target_vk)
                     inv_copay = round(current_inv_copay_pct_p1 + current_inv_copay_flat_p1, 2)
 
@@ -856,11 +1003,12 @@ def generate_correction_esol(
     total_copay_file = round(sum(copay_by_status.values()), 2)
 
     if not new_rec_nr:
-        suffix = "Z" if target_vk == "03" else ("K" if target_vk == "04" else ("W" if target_vk == "10" else "N"))
-        if orig_batch_nr:
-            new_batch_nr = f"{orig_batch_nr}{suffix}"
-        else:
-            new_batch_nr = f"RE{today_str}{suffix}"
+        suffix = (
+            "Z"
+            if target_vk == "03"
+            else ("K" if target_vk == "04" else ("W" if target_vk == "10" else "N"))
+        )
+        new_batch_nr = f"{orig_batch_nr}{suffix}" if orig_batch_nr else f"RE{today_str}{suffix}"
         new_single_nr = orig_single_nr if orig_single_nr != "" else ("0" if orig_batch_nr else "")
     else:
         if ":" in new_rec_nr:
@@ -869,7 +1017,9 @@ def generate_correction_esol(
             new_single_nr = parts[1]
         else:
             new_batch_nr = new_rec_nr
-            new_single_nr = orig_single_nr if orig_single_nr != "" else ("0" if orig_batch_nr else "")
+            new_single_nr = (
+                orig_single_nr if orig_single_nr != "" else ("0" if orig_batch_nr else "")
+            )
 
     if new_single_nr != "":
         rec_nr_fields: Any = [new_batch_nr, new_single_nr]
@@ -884,9 +1034,9 @@ def generate_correction_esol(
     current_inv_rec_nr = ""
     current_inv_copay_pct = 0.0
     current_inv_copay_flat = 0.0
-    current_inv_zhe_zkz = ""   # Indicator from the original record's ZHE
+    current_inv_zhe_zkz = ""  # Indicator from the original record's ZHE
     current_inv_gross = 0.0
-    inv_block_segments: List[Tuple[str, List[Any]]] = []
+    inv_block_segments: list[tuple[str, list[Any]]] = []
     written_ges_statuses = set()
     positions_inserted = False
 
@@ -904,7 +1054,7 @@ def generate_correction_esol(
             f3 = ContentHelper.format_decimal(st_z)
         return build_segment_string("GES", [st_code, f1, f2, f3])
 
-    def format_pos_segment(pos: Dict[str, Any]) -> Tuple[str, List[Any]]:
+    def format_pos_segment(pos: dict[str, Any]) -> tuple[str, list[Any]]:
         tag = pos.get("tag", "EHE")
         abr_code = str(pos.get("abr_code") or "26")
         code = str(pos.get("code", "59702"))
@@ -917,7 +1067,7 @@ def generate_correction_esol(
         code_val: Any = [abr_code, tariff_kz] if tariff_kz else abr_code
 
         if tag == "EHE":
-            fields: List[Any] = [
+            fields: list[Any] = [
                 code_val,
                 code,
                 ContentHelper.format_decimal(qty),
@@ -969,8 +1119,11 @@ def generate_correction_esol(
 
         if tag != "GES" and "00" in written_ges_statuses:
             active_statuses = set(
-                ([] if target_vk == "03"
-                 else [code for code, val in gross_by_status.items() if val > 0])
+                (
+                    []
+                    if target_vk == "03"
+                    else [code for code, val in gross_by_status.items() if val > 0]
+                )
                 + [code for code, val in copay_by_status.items() if val > 0]
             )
             for st_code in sorted(active_statuses):
@@ -997,7 +1150,11 @@ def generate_correction_esol(
             if len(fields) > 4:
                 fields[4] = new_rec_ref
 
-            month_str = new_rec_date[4:6] if len(new_rec_date) >= 6 else datetime.datetime.now().strftime("%m")
+            month_str = (
+                new_rec_date[4:6]
+                if len(new_rec_date) >= 6
+                else datetime.datetime.now().strftime("%m")
+            )
             if len(fields) > 6 and fields[6]:
                 if isinstance(fields[6], str) and len(fields[6]) >= 2:
                     fields[6] = fields[6][:-2] + month_str
@@ -1054,9 +1211,21 @@ def generate_correction_esol(
 
             rec_mod = _get_record_mod(current_inv_rec_nr, mods)
 
-            # Insert modified position segments at correct EDIFACT segment location (before ZHE / DIA / BES)
-            if rec_mod and "positions" in rec_mod and not positions_inserted:
-                if tag in ["ZHE", "ZHI", "ZHK", "ZKT", "ZHB", "ZSP", "DIA", "BES"] or tag in [
+            # Insert modified position segments at EDIFACT segment location (before ZHE / DIA / BES)
+            if (
+                rec_mod
+                and "positions" in rec_mod
+                and not positions_inserted
+                and tag
+                in [
+                    "ZHE",
+                    "ZHI",
+                    "ZHK",
+                    "ZKT",
+                    "ZHB",
+                    "ZSP",
+                    "DIA",
+                    "BES",
                     "EHE",
                     "ENF",
                     "EHI",
@@ -1064,18 +1233,19 @@ def generate_correction_esol(
                     "EKT",
                     "EHB",
                     "ESP",
-                ]:
-                    current_inv_gross = 0.0
-                    current_inv_copay_pct = 0.0
-                    for pos in rec_mod["positions"]:
-                        p_tag, p_fields = format_pos_segment(pos)
-                        inv_block_segments.append((p_tag, p_fields))
-                        p_qty = float(pos.get("anzahl", 0.0))
-                        p_unit = float(pos.get("einzelbetrag", 0.0))
-                        p_copay = float(pos.get("zuzahlung", 0.0))
-                        current_inv_gross += round(p_qty * p_unit, 2)
-                        current_inv_copay_pct += round(p_qty * p_copay, 2)
-                    positions_inserted = True
+                ]
+            ):
+                current_inv_gross = 0.0
+                current_inv_copay_pct = 0.0
+                for pos in rec_mod["positions"]:
+                    p_tag, p_fields = format_pos_segment(pos)
+                    inv_block_segments.append((p_tag, p_fields))
+                    p_qty = float(pos.get("anzahl", 0.0))
+                    p_unit = float(pos.get("einzelbetrag", 0.0))
+                    p_copay = float(pos.get("zuzahlung", 0.0))
+                    current_inv_gross += round(p_qty * p_unit, 2)
+                    current_inv_copay_pct += round(p_qty * p_copay, 2)
+                positions_inserted = True
 
             if tag in ["ZHE", "ZHI", "ZHK", "ZKT", "ZHB", "ZSP"]:
                 # Same precedence as effective_copayment_indicator() so the written
@@ -1087,8 +1257,7 @@ def generate_correction_esol(
                 elif zuzahlungskennzeichen is not None:
                     zkz_val = zuzahlungskennzeichen
                 elif target_vk == "03":
-                    zkz_val = (zhe_original
-                               if zhe_original in ZKZ_EIGENER_VK03_FALL else "2")
+                    zkz_val = zhe_original if zhe_original in ZKZ_EIGENER_VK03_FALL else "2"
                 else:
                     zkz_val = None
                 if zkz_val is not None and len(fields) > 3:
@@ -1097,28 +1266,76 @@ def generate_correction_esol(
 
             elif tag in ["EHE", "ENF", "EHI", "EHK", "EKT", "EHB", "ESP"]:
                 if rec_mod and "positions" in rec_mod:
-                    # Skip original position segments as modified positions have already been inserted above
+                    # Skip original position segments (modified positions inserted above)
                     pass
                 else:
                     qty = 0.0
                     copay_per_unit = 0.0
                     unit_price = 0.0
                     if tag == "EHE":
-                        qty = float(str(fields[2]).replace(",", ".")) if len(fields) > 2 and fields[2] else 0.0
-                        unit_price = float(str(fields[3]).replace(",", ".")) if len(fields) > 3 and fields[3] else 0.0
-                        copay_per_unit = float(str(fields[5]).replace(",", ".")) if len(fields) > 5 and fields[5] else 0.0
+                        qty = (
+                            float(str(fields[2]).replace(",", "."))
+                            if len(fields) > 2 and fields[2]
+                            else 0.0
+                        )
+                        unit_price = (
+                            float(str(fields[3]).replace(",", "."))
+                            if len(fields) > 3 and fields[3]
+                            else 0.0
+                        )
+                        copay_per_unit = (
+                            float(str(fields[5]).replace(",", "."))
+                            if len(fields) > 5 and fields[5]
+                            else 0.0
+                        )
                     elif tag == "ENF":
-                        qty = float(str(fields[3]).replace(",", ".")) if len(fields) > 3 and fields[3] else 0.0
-                        unit_price = float(str(fields[4]).replace(",", ".")) if len(fields) > 4 and fields[4] else 0.0
-                        copay_per_unit = float(str(fields[6]).replace(",", ".")) if len(fields) > 6 and fields[6] else 0.0
+                        qty = (
+                            float(str(fields[3]).replace(",", "."))
+                            if len(fields) > 3 and fields[3]
+                            else 0.0
+                        )
+                        unit_price = (
+                            float(str(fields[4]).replace(",", "."))
+                            if len(fields) > 4 and fields[4]
+                            else 0.0
+                        )
+                        copay_per_unit = (
+                            float(str(fields[6]).replace(",", "."))
+                            if len(fields) > 6 and fields[6]
+                            else 0.0
+                        )
                     elif tag == "EHI":
-                        qty = float(str(fields[2]).replace(",", ".")) if len(fields) > 2 and fields[2] else 0.0
-                        unit_price = float(str(fields[4]).replace(",", ".")) if len(fields) > 4 and fields[4] else 0.0
-                        copay_per_unit = float(str(fields[6]).replace(",", ".")) if len(fields) > 6 and fields[6] else 0.0
+                        qty = (
+                            float(str(fields[2]).replace(",", "."))
+                            if len(fields) > 2 and fields[2]
+                            else 0.0
+                        )
+                        unit_price = (
+                            float(str(fields[4]).replace(",", "."))
+                            if len(fields) > 4 and fields[4]
+                            else 0.0
+                        )
+                        copay_per_unit = (
+                            float(str(fields[6]).replace(",", "."))
+                            if len(fields) > 6 and fields[6]
+                            else 0.0
+                        )
                     elif tag in ["EHK", "EKT", "EHB", "ESP"]:
-                        qty = float(str(fields[2]).replace(",", ".")) if len(fields) > 2 and fields[2] else 0.0
-                        unit_price = float(str(fields[3]).replace(",", ".")) if len(fields) > 3 and fields[3] else 0.0
-                        copay_per_unit = float(str(fields[4]).replace(",", ".")) if len(fields) > 4 and fields[4] else 0.0
+                        qty = (
+                            float(str(fields[2]).replace(",", "."))
+                            if len(fields) > 2 and fields[2]
+                            else 0.0
+                        )
+                        unit_price = (
+                            float(str(fields[3]).replace(",", "."))
+                            if len(fields) > 3 and fields[3]
+                            else 0.0
+                        )
+                        copay_per_unit = (
+                            float(str(fields[4]).replace(",", "."))
+                            if len(fields) > 4 and fields[4]
+                            else 0.0
+                        )
 
                     current_inv_gross += round(qty * unit_price, 2)
                     current_inv_copay_pct += round(qty * copay_per_unit, 2)
@@ -1142,7 +1359,11 @@ def generate_correction_esol(
                 # Use record number without leading zeros only as fallback for
                 # the individual invoice number (URI field 2, part 2, max 6 chars).
                 fallback_single_nr = current_inv_rec_nr.lstrip("0") or "0"
-                uri_single = orig_single_nr if (orig_single_nr and orig_single_nr != "0") else fallback_single_nr
+                uri_single = (
+                    orig_single_nr
+                    if (orig_single_nr and orig_single_nr != "0")
+                    else fallback_single_nr
+                )
 
                 if orig_batch_nr:
                     orig_rec_composite: Any = [orig_batch_nr, uri_single]
@@ -1153,7 +1374,9 @@ def generate_correction_esol(
                         parts[1] if (len(parts) > 1 and parts[1] != "0") else fallback_single_nr,
                     ]
                 else:
-                    orig_rec_composite = [orig_rec_nr, fallback_single_nr] if orig_rec_nr else orig_rec_nr
+                    orig_rec_composite = (
+                        [orig_rec_nr, fallback_single_nr] if orig_rec_nr else orig_rec_nr
+                    )
 
                 uri_fields = [
                     orig_ik_le,
@@ -1164,7 +1387,9 @@ def generate_correction_esol(
 
                 # Must use the same precedence as the ZHE pass above so a global
                 # exemption indicator also zeros the flat co-payment.
-                zkz = _record_copay_indicator(rec_mod, zuzahlungskennzeichen, target_vk, current_inv_zhe_zkz)
+                zkz = _record_copay_indicator(
+                    rec_mod, zuzahlungskennzeichen, target_vk, current_inv_zhe_zkz
+                )
                 current_inv_copay_flat = _record_flat_copay(zkz, rec_mod, fields, target_vk)
 
                 if len(fields) > 0:
@@ -1233,7 +1458,7 @@ def generate_correction_esol(
             new_raw_segments.append(build_segment_string(tag, fields))
 
     # Recalculate UNT segment counts (number of segments between UNH and UNT inclusive)
-    final_segments = []
+    final_segments: list[str] = []
     unh_seg_index = -1
     seg_counter = 0
 
@@ -1279,7 +1504,7 @@ def _unh_auf_aktuelle_version(seg_str: str) -> str:
     return seg_str
 
 
-def next_free_esol_number(*ordner: Optional[Path]) -> str:
+def next_free_esol_number(*ordner: Path | None) -> str:
     """Return the next free invoice number (highest ``ESOL<digits>`` number + 1).
 
     Counts any file starting with ``ESOL`` followed by digits (including
@@ -1300,15 +1525,15 @@ def next_free_esol_number(*ordner: Optional[Path]) -> str:
 
 def generate_correction_file(
     input_path: Path,
-    output_path: Optional[Path] = None,
+    output_path: Path | None = None,
     target_vk: str = "03",
-    selected_belegnr_list: Optional[List[str]] = None,
-    new_rec_nr: Optional[str] = None,
-    new_rec_date: Optional[str] = None,
-    zuzahlungskennzeichen: Optional[str] = None,
-    out_dir: Optional[Path] = None,
-    beleg_modifications: Optional[Dict[str, Any]] = None,
-    content_override: Optional[str] = None,
+    selected_belegnr_list: list[str] | None = None,
+    new_rec_nr: str | None = None,
+    new_rec_date: str | None = None,
+    zuzahlungskennzeichen: str | None = None,
+    out_dir: Path | None = None,
+    beleg_modifications: dict[str, Any] | None = None,
+    content_override: str | None = None,
 ) -> Path:
     """Read an ESOL file and write the generated correction/claim file.
 
@@ -1336,7 +1561,9 @@ def generate_correction_file(
         out_dir.mkdir(parents=True, exist_ok=True)
         if new_rec_nr:
             batch_nr = new_rec_nr.split(":")[0]
-            formatted_nr = batch_nr.zfill(4) if (batch_nr.isdigit() and len(batch_nr) < 4) else batch_nr
+            formatted_nr = (
+                batch_nr.zfill(4) if (batch_nr.isdigit() and len(batch_nr) < 4) else batch_nr
+            )
             output_filename = f"ESOL{formatted_nr}"
         else:
             output_filename = f"{input_path.name}_VK{target_vk}"
@@ -1344,7 +1571,9 @@ def generate_correction_file(
     elif not output_path:
         if new_rec_nr:
             batch_nr = new_rec_nr.split(":")[0]
-            formatted_nr = batch_nr.zfill(4) if (batch_nr.isdigit() and len(batch_nr) < 4) else batch_nr
+            formatted_nr = (
+                batch_nr.zfill(4) if (batch_nr.isdigit() and len(batch_nr) < 4) else batch_nr
+            )
             output_filename = f"ESOL{formatted_nr}"
         else:
             output_filename = f"{input_path.name}_VK{target_vk}"
@@ -1367,7 +1596,7 @@ def generate_correction_file(
     return output_path
 
 
-def check_iso_8859_1(text: str) -> List[Tuple[int, int, str]]:
+def check_iso_8859_1(text: str) -> list[tuple[int, int, str]]:
     """Find characters that cannot be encoded in ISO-8859-1.
 
     Used before saving manually edited ESOL text (e.g. pasted from Word or
@@ -1376,7 +1605,7 @@ def check_iso_8859_1(text: str) -> List[Tuple[int, int, str]]:
     Returns:
         List of 1-based ``(line, column, character)`` tuples.
     """
-    findings: List[Tuple[int, int, str]] = []
+    findings: list[tuple[int, int, str]] = []
     for line_no, line in enumerate(text.splitlines(), start=1):
         for col_no, ch in enumerate(line, start=1):
             try:

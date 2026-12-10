@@ -1,9 +1,9 @@
 import re
-from typing import List
-from py_esol.rules.base import RuleInterface
+
 from py_esol.core.context import ValidationContext
 from py_esol.core.error import ValidationError
 from py_esol.i18n import tr
+from py_esol.rules.base import RuleInterface
 
 
 class ReferenceNumberRule(RuleInterface):
@@ -12,14 +12,15 @@ class ReferenceNumberRule(RuleInterface):
 
     1.1.7:  UNZ.Datenaustauschreferenz must equal UNB.Datenaustauschreferenz.
     1.1.8:  UNT.Nachrichtenreferenznummer must equal corresponding UNH.Nachrichtenreferenznummer.
-    1.1.10: UNH.Nachrichtenreferenznummer must be sequential (00001, 00002, ...) with 5-digit leading zeros.
+    1.1.10: UNH.Nachrichtenreferenznummer must be sequential (00001, 00002, ...)
+            with 5-digit leading zeros.
     """
 
     def get_level(self) -> int:
         return 1
 
-    def validate(self, context) -> List:
-        errors = []
+    def validate(self, context: ValidationContext) -> list[ValidationError]:
+        errors: list[ValidationError] = []
 
         errors.extend(self._check_interchange_reference(context))
         errors.extend(self._check_message_reference_numbers(context))
@@ -27,8 +28,8 @@ class ReferenceNumberRule(RuleInterface):
 
         return errors
 
-    def _check_interchange_reference(self, context) -> List:
-        errors = []
+    def _check_interchange_reference(self, context: ValidationContext) -> list[ValidationError]:
+        errors: list[ValidationError] = []
 
         unb_segment = context.find_first_segment("UNB")
         unz_segment = context.find_last_segment("UNZ")
@@ -45,7 +46,8 @@ class ReferenceNumberRule(RuleInterface):
                     1,
                     "1.1.7",
                     tr(
-                        "UNZ interchange reference ({unz_ref}) does not match UNB interchange reference ({unb_ref})."
+                        "UNZ interchange reference ({unz_ref}) does not match "
+                        "UNB interchange reference ({unb_ref})."
                     ).format(unz_ref=unz_ref, unb_ref=unb_ref),
                     "UNZ",
                     context.find_last_segment_index("UNZ"),
@@ -54,8 +56,8 @@ class ReferenceNumberRule(RuleInterface):
 
         return errors
 
-    def _check_message_reference_numbers(self, context) -> List:
-        errors = []
+    def _check_message_reference_numbers(self, context: ValidationContext) -> list[ValidationError]:
+        errors: list[ValidationError] = []
         messages = context.get_messages()
 
         for msg in messages:
@@ -78,8 +80,10 @@ class ReferenceNumberRule(RuleInterface):
                         1,
                         "1.1.8",
                         tr(
-                            "UNT message reference number ({unt_ref_nr}) does not match UNH message reference number ({unh_ref_nr}) (message at position {start})."
-                        ).format(unt_ref_nr=unt_ref_nr, unh_ref_nr=unh_ref_nr, start=msg['start']),
+                            "UNT message reference number ({unt_ref_nr}) does not match "
+                            "UNH message reference number ({unh_ref_nr}) "
+                            "(message at position {start})."
+                        ).format(unt_ref_nr=unt_ref_nr, unh_ref_nr=unh_ref_nr, start=msg["start"]),
                         "UNT",
                         msg["end"],
                     )
@@ -87,8 +91,8 @@ class ReferenceNumberRule(RuleInterface):
 
         return errors
 
-    def _check_sequential_numbering(self, context) -> List:
-        errors = []
+    def _check_sequential_numbering(self, context: ValidationContext) -> list[ValidationError]:
+        errors: list[ValidationError] = []
         unh_segments = context.find_all_segments("UNH")
         expected_number = 1
 
@@ -100,7 +104,9 @@ class ReferenceNumberRule(RuleInterface):
                     context.create_validation_error(
                         1,
                         "1.1.10",
-                        tr("UNH segment at position {index}: Message reference number missing.").format(index=index),
+                        tr(
+                            "UNH segment at position {index}: Message reference number missing."
+                        ).format(index=index),
                         "UNH",
                         index,
                     )
@@ -117,7 +123,9 @@ class ReferenceNumberRule(RuleInterface):
                             1,
                             "1.1.10",
                             tr(
-                                "UNH segment at position {index}: Message reference number \"{ref_nr}\" does not have the expected format (5 digits with leading zeros). Expected: {expected_str}."
+                                "UNH segment at position {index}: Message reference number "
+                                '"{ref_nr}" does not have the expected format (5 digits with '
+                                "leading zeros). Expected: {expected_str}."
                             ).format(index=index, ref_nr=ref_nr, expected_str=expected_str),
                             "UNH",
                             index,
@@ -129,7 +137,8 @@ class ReferenceNumberRule(RuleInterface):
                             1,
                             "1.1.10",
                             tr(
-                                "UNH segment at position {index}: Message reference number \"{ref_nr}\" is not sequential. Expected: {expected_str}."
+                                "UNH segment at position {index}: Message reference number "
+                                '"{ref_nr}" is not sequential. Expected: {expected_str}.'
                             ).format(index=index, ref_nr=ref_nr, expected_str=expected_str),
                             "UNH",
                             index,

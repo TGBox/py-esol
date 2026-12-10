@@ -1,4 +1,4 @@
-from typing import Any, Dict, List, Optional, Union
+from typing import Any
 
 from py_esol.core.error import ValidationError
 
@@ -16,46 +16,72 @@ class ValidationContext:
     def __init__(self) -> None:
         self.raw_content: str | bytes = ""
         self.file_path: str = ""
-        self.raw_segments: List[str] = []
-        self.parsed_segments: List[Dict[str, Any]] = []
-        self.messages: List[Dict[str, Any]] = []
+        self.raw_segments: list[str] = []
+        self.parsed_segments: list[dict[str, Any]] = []
+        self.messages: list[dict[str, Any]] = []
 
     # Accessor aliases for compatibility
-    def set_raw_content(self, c: str | bytes) -> None: self.raw_content = c
-    def get_raw_content(self) -> str | bytes: return self.raw_content
-    def set_file_path(self, p: str) -> None: self.file_path = p
-    def get_file_path(self) -> str: return self.file_path
-    def set_raw_segments(self, s: List[str]) -> None: self.raw_segments = s
-    def get_raw_segments(self) -> List[str]: return self.raw_segments
-    def set_parsed_segments(self, s: List[Dict[str, Any]]) -> None: self.parsed_segments = s
-    def get_parsed_segments(self) -> List[Dict[str, Any]]: return self.parsed_segments
-    def set_messages(self, m: List[Dict[str, Any]]) -> None: self.messages = m
-    def get_messages(self) -> List[Dict[str, Any]]: return self.messages
+    def set_raw_content(self, c: str | bytes) -> None:
+        self.raw_content = c
 
-    def find_first_segment(self, tag: str) -> Optional[Dict[str, Any]]:
+    def get_raw_content(self) -> str | bytes:
+        return self.raw_content
+
+    def set_file_path(self, p: str) -> None:
+        self.file_path = p
+
+    def get_file_path(self) -> str:
+        return self.file_path
+
+    def set_raw_segments(self, s: list[str]) -> None:
+        self.raw_segments = s
+
+    def get_raw_segments(self) -> list[str]:
+        return self.raw_segments
+
+    def set_parsed_segments(self, s: list[dict[str, Any]]) -> None:
+        self.parsed_segments = s
+
+    def get_parsed_segments(self) -> list[dict[str, Any]]:
+        return self.parsed_segments
+
+    def set_messages(self, m: list[dict[str, Any]]) -> None:
+        self.messages = m
+
+    def get_messages(self) -> list[dict[str, Any]]:
+        return self.messages
+
+    def find_first_segment(self, tag: str) -> dict[str, Any] | None:
         """Get the first parsed segment with a given tag."""
         return next((s for s in self.parsed_segments if s.get("tag") == tag), None)
 
-    def find_last_segment(self, tag: str) -> Optional[Dict[str, Any]]:
+    def find_last_segment(self, tag: str) -> dict[str, Any] | None:
         """Get the last parsed segment with a given tag."""
         return next((s for s in reversed(self.parsed_segments) if s.get("tag") == tag), None)
 
-    def find_all_segments(self, tag: str) -> Dict[int, Dict[str, Any]]:
+    def find_all_segments(self, tag: str) -> dict[int, dict[str, Any]]:
         """Get all parsed segments with a given tag mapped by index."""
         return {idx: s for idx, s in enumerate(self.parsed_segments) if s.get("tag") == tag}
 
-    def find_first_segment_index(self, tag: str) -> Optional[int]:
+    def find_first_segment_index(self, tag: str) -> int | None:
         """Get the index of the first segment with a given tag."""
         return next((i for i, s in enumerate(self.parsed_segments) if s.get("tag") == tag), None)
 
-    def find_last_segment_index(self, tag: str) -> Optional[int]:
+    def find_last_segment_index(self, tag: str) -> int | None:
         """Get the index of the last segment with a given tag."""
-        return next((i for i in range(len(self.parsed_segments) - 1, -1, -1) if self.parsed_segments[i].get("tag") == tag), None)
+        return next(
+            (
+                i
+                for i in range(len(self.parsed_segments) - 1, -1, -1)
+                if self.parsed_segments[i].get("tag") == tag
+            ),
+            None,
+        )
 
     @staticmethod
     def get_field_value(
-        segment: Dict[str, Any], field_index: int, sub_index: Optional[int] = None
-    ) -> Optional[str]:
+        segment: dict[str, Any], field_index: int, sub_index: int | None = None
+    ) -> str | None:
         """Get a field value from a parsed segment. Handles both simple and composite fields."""
         fields = segment.get("fields", [])
         if field_index >= len(fields):
@@ -72,14 +98,14 @@ class ValidationContext:
             return ":".join(str(val) for val in field)
 
         return str(field) if field is not None else None
-    
+
     def create_validation_error(
         self,
         level: int,
         code: str,
         message: str,
-        segment: Optional[str] = None,
-        segment_index: Optional[int] = None,
+        segment: str | None = None,
+        segment_index: int | None = None,
         severity: str = "error",
     ) -> ValidationError:
         """Build a :class:`ValidationError` instance.

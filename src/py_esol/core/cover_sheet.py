@@ -3,12 +3,13 @@ Module for generating Begleitzettel PDF documents for ESOL invoicing/corrections
 Matches the exact layout, font sizing, line positioning, and labels of BegleitzettelBsp.pdf.
 """
 
-from typing import Dict, Any, Optional
+from typing import Any
+
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
 
 
-def generate_cover_sheet_pdf(data: Dict[str, Any], output_path: str) -> str:
+def generate_cover_sheet_pdf(data: dict[str, Any], output_path: str) -> str:
     """
     Generates a Begleitzettel PDF file according to the specifications in BegleitzettelBsp.pdf.
 

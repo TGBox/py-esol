@@ -1,12 +1,11 @@
 import re
-from typing import Any, Dict, List
+from typing import Any
 
-from py_esol.core.error import ValidationError
-from py_esol.rules.level3.content_helper import ContentHelper
-from py_esol.rules.base import RuleInterface
 from py_esol.core.context import ValidationContext
 from py_esol.core.error import ValidationError
 from py_esol.i18n import tr
+from py_esol.rules.base import RuleInterface
+from py_esol.rules.level3.content_helper import ContentHelper
 
 
 class NadContentRule(RuleInterface):
@@ -15,8 +14,8 @@ class NadContentRule(RuleInterface):
     def get_level(self) -> int:
         return 3
 
-    def validate(self, context: Any) -> List[Any]:
-        errors = []
+    def validate(self, context: ValidationContext) -> list[ValidationError]:
+        errors: list[ValidationError] = []
         messages = context.get_messages()
 
         for msg in messages:
@@ -44,7 +43,9 @@ class NadContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.7.1",
-                                tr("NAD (block {block_idx}): Last name exceeds 47 characters.").format(block_idx=block_idx),
+                                tr(
+                                    "NAD (block {block_idx}): Last name exceeds 47 characters."
+                                ).format(block_idx=block_idx),
                                 "NAD",
                                 seg_index,
                             )
@@ -57,7 +58,9 @@ class NadContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.7.2",
-                                tr("NAD (block {block_idx}): First name exceeds 30 characters.").format(block_idx=block_idx),
+                                tr(
+                                    "NAD (block {block_idx}): First name exceeds 30 characters."
+                                ).format(block_idx=block_idx),
                                 "NAD",
                                 seg_index,
                             )
@@ -66,14 +69,15 @@ class NadContentRule(RuleInterface):
                     # 1.3.7.3: Date of birth
                     birth_date = ContentHelper.get_field(seg, 2)
                     if birth_date:
-                        if not ContentHelper.is_valid_date(
-                            birth_date, allow_partial_zero=True
-                        ):
+                        if not ContentHelper.is_valid_date(birth_date, allow_partial_zero=True):
                             errors.append(
                                 ValidationError.error(
                                     3,
                                     "1.3.7.3",
-                                    tr("NAD (block {block_idx}): Date of birth \"{geb_datum}\" is not a valid date.").format(block_idx=block_idx, geb_datum=birth_date),
+                                    tr(
+                                        'NAD (block {block_idx}): Date of birth "{geb_datum}" '
+                                        "is not a valid date."
+                                    ).format(block_idx=block_idx, geb_datum=birth_date),
                                     "NAD",
                                     seg_index,
                                 )
@@ -83,7 +87,10 @@ class NadContentRule(RuleInterface):
                                 ValidationError.warning(
                                     3,
                                     "1.3.7.3",
-                                    tr("NAD (block {block_idx}): Date of birth \"{geb_datum}\" is in the future.").format(block_idx=block_idx, geb_datum=birth_date),
+                                    tr(
+                                        'NAD (block {block_idx}): Date of birth "{geb_datum}" '
+                                        "is in the future."
+                                    ).format(block_idx=block_idx, geb_datum=birth_date),
                                     "NAD",
                                     seg_index,
                                 )
@@ -100,7 +107,10 @@ class NadContentRule(RuleInterface):
                                 ValidationError.error(
                                     3,
                                     "1.3.7.4",
-                                    tr("NAD (block {block_idx}): Street is mandatory if insurance number/status is unknown.").format(block_idx=block_idx),
+                                    tr(
+                                        "NAD (block {block_idx}): Street is mandatory if "
+                                        "insurance number/status is unknown."
+                                    ).format(block_idx=block_idx),
                                     "NAD",
                                     seg_index,
                                 )
@@ -110,7 +120,10 @@ class NadContentRule(RuleInterface):
                                 ValidationError.error(
                                     3,
                                     "1.3.7.4",
-                                    tr("NAD (block {block_idx}): Postal code is mandatory if insurance number/status is unknown.").format(block_idx=block_idx),
+                                    tr(
+                                        "NAD (block {block_idx}): Postal code is mandatory if "
+                                        "insurance number/status is unknown."
+                                    ).format(block_idx=block_idx),
                                     "NAD",
                                     seg_index,
                                 )
@@ -120,32 +133,35 @@ class NadContentRule(RuleInterface):
                                 ValidationError.error(
                                     3,
                                     "1.3.7.4",
-                                    tr("NAD (block {block_idx}): City is mandatory if insurance number/status is unknown.").format(block_idx=block_idx),
+                                    tr(
+                                        "NAD (block {block_idx}): City is mandatory if "
+                                        "insurance number/status is unknown."
+                                    ).format(block_idx=block_idx),
                                     "NAD",
                                     seg_index,
                                 )
                             )
 
                         country = ContentHelper.get_field(seg, 6)
-                        if not country and postal_code:
-                            if not re.match(r"^\d{5}$", postal_code):
-                                errors.append(
-                                    ValidationError.error(
-                                        3,
-                                        "1.3.7.4",
-                                        tr("NAD (block {block_idx}): Postal code \"{plz}\" must be 5 numeric digits (domestic).").format(block_idx=block_idx, plz=postal_code),
-                                        "NAD",
-                                        seg_index,
-                                    )
+                        if not country and postal_code and not re.match(r"^\d{5}$", postal_code):
+                            errors.append(
+                                ValidationError.error(
+                                    3,
+                                    "1.3.7.4",
+                                    tr(
+                                        'NAD (block {block_idx}): Postal code "{plz}" '
+                                        "must be 5 numeric digits (domestic)."
+                                    ).format(block_idx=block_idx, plz=postal_code),
+                                    "NAD",
+                                    seg_index,
                                 )
+                            )
 
                     break  # One NAD per INV block
 
         return errors
 
-    def _find_global_index(
-        self, msg: Dict[str, Any], target_seg: Dict[str, Any]
-    ) -> int:
+    def _find_global_index(self, msg: dict[str, Any], target_seg: dict[str, Any]) -> int:
         for idx, seg in enumerate(msg.get("segments", [])):
             if seg == target_seg:
                 return msg["start"] + idx

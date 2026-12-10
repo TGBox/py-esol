@@ -22,7 +22,6 @@ output directory matches the source directory), the cleaned file is written to
 import re
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
 
 from py_esol.core.correction import check_iso_8859_1, read_esol_file_text
 from py_esol.i18n import tr
@@ -35,9 +34,9 @@ _SEGMENT_RE = re.compile(r"((?:\?.|[^'?])*)'([ \t\r\n]*)", re.S)
 _SEPARATOR_RE = re.compile(r"(?<!\?)\+")
 
 
-def _split_segments(text: str) -> Tuple[List[Tuple[str, str]], str]:
+def _split_segments(text: str) -> tuple[list[tuple[str, str]], str]:
     """Split text into ``(segment, trailing_whitespace)`` pairs and trailing remainder."""
-    parts: List[Tuple[str, str]] = []
+    parts: list[tuple[str, str]] = []
     pos = 0
     for match in _SEGMENT_RE.finditer(text):
         if match.start() != pos:
@@ -47,13 +46,13 @@ def _split_segments(text: str) -> Tuple[List[Tuple[str, str]], str]:
     return parts, text[pos:]
 
 
-def _split_elements(segment: str) -> List[str]:
+def _split_elements(segment: str) -> list[str]:
     # Split on unescaped "+"; "?" before "+" keeps it part of the value.
     # "??+" (escaped question mark before separator) does not occur in EHE segments.
     return _SEPARATOR_RE.split(segment)
 
 
-def _parse_decimal(value: str) -> Optional[Decimal]:
+def _parse_decimal(value: str) -> Decimal | None:
     try:
         return Decimal(value.replace(",", "."))
     except InvalidOperation:
@@ -67,7 +66,7 @@ def _format_decimal(number: Decimal, template: str) -> str:
     return text.replace(".", ",")
 
 
-def merge_ehe_segments(text: str) -> Tuple[str, List[str]]:
+def merge_ehe_segments(text: str) -> tuple[str, list[str]]:
     """Merge identical same-day EHE segments in raw ESOL *text*.
 
     Args:
@@ -78,15 +77,15 @@ def merge_ehe_segments(text: str) -> Tuple[str, List[str]]:
         needed merging or reporting.
     """
     parts, remainder = _split_segments(text)
-    report: List[str] = []
+    report: list[str] = []
 
     to_remove: set = set()
-    new_quantities: Dict[int, Tuple[Decimal, str]] = {}
-    unt_adjustments: Dict[int, int] = {}  # UNT segment index -> count of removed segments
+    new_quantities: dict[int, tuple[Decimal, str]] = {}
+    unt_adjustments: dict[int, int] = {}  # UNT segment index -> count of removed segments
 
     record_nr = ""
-    groups: Dict[Tuple[str, ...], int] = {}        # key -> index of first EHE
-    first_per_day: Dict[Tuple[str, str], int] = {}  # (item, date) -> first EHE index
+    groups: dict[tuple[str, ...], int] = {}  # key -> index of first EHE
+    first_per_day: dict[tuple[str, str], int] = {}  # (item, date) -> first EHE index
     removed_in_msg = 0
 
     for i, (segment, _) in enumerate(parts):
@@ -111,7 +110,11 @@ def merge_ehe_segments(text: str) -> Tuple[str, List[str]]:
                 first_idx = groups[key]
                 if first_idx not in new_quantities:
                     template = _split_elements(parts[first_idx][0].strip())[3]
-                    new_quantities[first_idx] = (_parse_decimal(template), template)
+                    first_qty = _parse_decimal(template)
+                    if first_qty is None:
+                        groups[key] = i
+                        continue
+                    new_quantities[first_idx] = (first_qty, template)
                 total_qty, template = new_quantities[first_idx]
                 new_quantities[first_idx] = (total_qty + qty, template)
                 to_remove.add(i)
@@ -121,8 +124,9 @@ def merge_ehe_segments(text: str) -> Tuple[str, List[str]]:
             if (item_code, service_date) in first_per_day:
                 report.append(
                     tr(
-                        "Record {v2}: item {position} on {datum} occurs more than once but differs in price, co-payment etc. - not merged."
-                    ).format(v2=record_nr or '?', position=item_code, datum=service_date)
+                        "Record {v2}: item {position} on {datum} occurs more than once "
+                        "but differs in price, co-payment etc. - not merged."
+                    ).format(v2=record_nr or "?", position=item_code, datum=service_date)
                 )
             else:
                 first_per_day[(item_code, service_date)] = i
@@ -131,8 +135,8 @@ def merge_ehe_segments(text: str) -> Tuple[str, List[str]]:
     if not to_remove:
         return text, report
 
-    merged_lines: List[str] = []
-    chunks: List[str] = []
+    merged_lines: list[str] = []
+    chunks: list[str] = []
     for i, (segment, whitespace) in enumerate(parts):
         if i in to_remove:
             continue
@@ -142,7 +146,11 @@ def merge_ehe_segments(text: str) -> Tuple[str, List[str]]:
             old_val = el[3]
             el[3] = _format_decimal(total_qty, template)
             segment = "+".join(el)
-            merged_lines.append(tr("Item {v2} on {v3}: quantity {alt} -> {v4}").format(v2=el[2], v3=el[5], alt=old_val, v4=el[3]))
+            merged_lines.append(
+                tr("Item {v2} on {v3}: quantity {alt} -> {v4}").format(
+                    v2=el[2], v3=el[5], alt=old_val, v4=el[3]
+                )
+            )
         elif i in unt_adjustments:
             el = _split_elements(segment)
             old_val = el[1]
@@ -158,7 +166,7 @@ def merge_ehe_segments(text: str) -> Tuple[str, List[str]]:
     return "".join(chunks) + remainder, report
 
 
-def target_path(quelle: Path, out_dir: Optional[Path]) -> Path:
+def target_path(quelle: Path, out_dir: Path | None) -> Path:
     """Compute target output path without ever overwriting the original file.
 
     Without a distinct *out_dir*, writes into the ``bereinigt`` subdirectory.
@@ -168,7 +176,7 @@ def target_path(quelle: Path, out_dir: Optional[Path]) -> Path:
     return out_dir / quelle.name
 
 
-def merge_ehe_file(quelle: Path, out_dir: Optional[Path] = None) -> Tuple[Optional[Path], List[str]]:
+def merge_ehe_file(quelle: Path, out_dir: Path | None = None) -> tuple[Path | None, list[str]]:
     """Write a cleaned copy of *quelle* with identical same-day EHE segments merged.
 
     Args:
@@ -192,7 +200,8 @@ def merge_ehe_file(quelle: Path, out_dir: Optional[Path] = None) -> Tuple[Option
         line_no, col_no, char = unencodable[0]
         raise ValueError(
             tr(
-                "Line {zeile}, column {spalte}: '{zeichen}' (U+{v2:04X}) cannot be saved in ISO-8859-1."
+                "Line {zeile}, column {spalte}: '{zeichen}' (U+{v2:04X}) "
+                "cannot be saved in ISO-8859-1."
             ).format(zeile=line_no, spalte=col_no, zeichen=char, v2=ord(char))
         )
 

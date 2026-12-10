@@ -1,12 +1,11 @@
 import re
-from typing import Any, Dict, List
+from typing import Any
 
-from py_esol.core.error import ValidationError
-from py_esol.rules.level3.content_helper import ContentHelper
-from py_esol.rules.base import RuleInterface
 from py_esol.core.context import ValidationContext
 from py_esol.core.error import ValidationError
 from py_esol.i18n import tr
+from py_esol.rules.base import RuleInterface
+from py_esol.rules.level3.content_helper import ContentHelper
 
 
 class ZheContentRule(RuleInterface):
@@ -32,8 +31,8 @@ class ZheContentRule(RuleInterface):
     def get_level(self) -> int:
         return 3
 
-    def validate(self, context: Any) -> List[Any]:
-        errors = []
+    def validate(self, context: ValidationContext) -> list[ValidationError]:
+        errors: list[ValidationError] = []
         messages = context.get_messages()
 
         for msg in messages:
@@ -56,10 +55,10 @@ class ZheContentRule(RuleInterface):
 
     def _validate_zhe(
         self,
-        seg: Dict[str, Any],
+        seg: dict[str, Any],
         seg_index: int,
         block_idx: int,
-        errors: List[Any],
+        errors: list[ValidationError],
     ) -> None:
         # 1.3.9.1: BSNR
         bsnr = ContentHelper.get_field(seg, 0)
@@ -68,7 +67,9 @@ class ZheContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.9.1",
-                    tr("ZHE (block {block_idx}): BSNR \"{bsnr}\" must be numeric (max. 9 digits).").format(block_idx=block_idx, bsnr=bsnr),
+                    tr(
+                        'ZHE (block {block_idx}): BSNR "{bsnr}" must be numeric (max. 9 digits).'
+                    ).format(block_idx=block_idx, bsnr=bsnr),
                     "ZHE",
                     seg_index,
                 )
@@ -81,7 +82,9 @@ class ZheContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.9.2",
-                    tr("ZHE (block {block_idx}): LANR \"{lanr}\" must be numeric (max. 9 digits).").format(block_idx=block_idx, lanr=lanr),
+                    tr(
+                        'ZHE (block {block_idx}): LANR "{lanr}" must be numeric (max. 9 digits).'
+                    ).format(block_idx=block_idx, lanr=lanr),
                     "ZHE",
                     seg_index,
                 )
@@ -89,14 +92,15 @@ class ZheContentRule(RuleInterface):
 
         # 1.3.9.3: Prescription date
         prescription_date = ContentHelper.get_field(seg, 2)
-        if prescription_date and not ContentHelper.is_valid_date(
-            prescription_date
-        ):
+        if prescription_date and not ContentHelper.is_valid_date(prescription_date):
             errors.append(
                 ValidationError.error(
                     3,
                     "1.3.9.3",
-                    tr("ZHE (block {block_idx}): Prescription date \"{verordnungs_datum}\" is not a valid date.").format(block_idx=block_idx, verordnungs_datum=prescription_date),
+                    tr(
+                        'ZHE (block {block_idx}): Prescription date "{verordnungs_datum}" '
+                        "is not a valid date."
+                    ).format(block_idx=block_idx, verordnungs_datum=prescription_date),
                     "ZHE",
                     seg_index,
                 )
@@ -109,7 +113,10 @@ class ZheContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.9.4",
-                    tr("ZHE (block {block_idx}): Co-payment indicator \"{zuz_kz}\" is invalid according to key 8.1.3.").format(block_idx=block_idx, zuz_kz=copay_ind),
+                    tr(
+                        'ZHE (block {block_idx}): Co-payment indicator "{zuz_kz}" '
+                        "is invalid according to key 8.1.3."
+                    ).format(block_idx=block_idx, zuz_kz=copay_ind),
                     "ZHE",
                     seg_index,
                 )
@@ -123,7 +130,10 @@ class ZheContentRule(RuleInterface):
                     ValidationError.error(
                         3,
                         "1.3.9.5",
-                        tr("ZHE (block {block_idx}): Diagnosis group \"{diag_gruppe}\" exceeds 4 characters.").format(block_idx=block_idx, diag_gruppe=diag_group),
+                        tr(
+                            'ZHE (block {block_idx}): Diagnosis group "{diag_gruppe}" '
+                            "exceeds 4 characters."
+                        ).format(block_idx=block_idx, diag_gruppe=diag_group),
                         "ZHE",
                         seg_index,
                     )
@@ -133,7 +143,10 @@ class ZheContentRule(RuleInterface):
                     ValidationError.error(
                         3,
                         "1.3.9.5",
-                        tr("ZHE (block {block_idx}): Diagnosis group \"{diag_gruppe}\" may only contain digits and letters (no umlauts, no spaces).").format(block_idx=block_idx, diag_gruppe=diag_group),
+                        tr(
+                            'ZHE (block {block_idx}): Diagnosis group "{diag_gruppe}" '
+                            "may only contain digits and letters (no umlauts, no spaces)."
+                        ).format(block_idx=block_idx, diag_gruppe=diag_group),
                         "ZHE",
                         seg_index,
                     )
@@ -146,7 +159,10 @@ class ZheContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.9.6",
-                    tr("ZHE (block {block_idx}): Prescription type \"{verordnungsart}\" must be 2 numeric digits.").format(block_idx=block_idx, verordnungsart=prescription_type),
+                    tr(
+                        'ZHE (block {block_idx}): Prescription type "{verordnungsart}" '
+                        "must be 2 numeric digits."
+                    ).format(block_idx=block_idx, verordnungsart=prescription_type),
                     "ZHE",
                     seg_index,
                 )
@@ -157,8 +173,13 @@ class ZheContentRule(RuleInterface):
                     3,
                     "1.3.9.6",
                     tr(
-                        "ZHE (block {block_idx}): Prescription type \"{verordnungsart}\" is not a key value according to Annex 3 section 8.1.12. Permitted: {liste}."
-                    ).format(block_idx=block_idx, verordnungsart=prescription_type, liste=", ".join(self.VALID_VERORDNUNGSART)),
+                        'ZHE (block {block_idx}): Prescription type "{verordnungsart}" is not '
+                        "a key value according to Annex 3 section 8.1.12. Permitted: {liste}."
+                    ).format(
+                        block_idx=block_idx,
+                        verordnungsart=prescription_type,
+                        liste=", ".join(self.VALID_VERORDNUNGSART),
+                    ),
                     "ZHE",
                     seg_index,
                 )
@@ -172,8 +193,14 @@ class ZheContentRule(RuleInterface):
                     3,
                     "1.3.9.12",
                     tr(
-                        "ZHE (block {block_idx}): Indicator prescription particularities \"{besonderheit}\" is not a key value according to Annex 3 section 8.1.11. Permitted: {liste}."
-                    ).format(block_idx=block_idx, besonderheit=particularity, liste=", ".join(self.VALID_VERORDNUNGSBESONDERHEIT)),
+                        "ZHE (block {block_idx}): Indicator prescription particularities "
+                        '"{besonderheit}" is not a key value according to '
+                        "Annex 3 section 8.1.11. Permitted: {liste}."
+                    ).format(
+                        block_idx=block_idx,
+                        besonderheit=particularity,
+                        liste=", ".join(self.VALID_VERORDNUNGSBESONDERHEIT),
+                    ),
                     "ZHE",
                     seg_index,
                 )
@@ -187,8 +214,13 @@ class ZheContentRule(RuleInterface):
                     3,
                     "1.3.9.13",
                     tr(
-                        "ZHE (block {block_idx}): Accident indicator \"{unfall}\" is not a key value according to Annex 3 section 8.1.2. Permitted: {liste}."
-                    ).format(block_idx=block_idx, unfall=accident_ind, liste=", ".join(self.VALID_UNFALLKENNZEICHEN)),
+                        'ZHE (block {block_idx}): Accident indicator "{unfall}" is not '
+                        "a key value according to Annex 3 section 8.1.2. Permitted: {liste}."
+                    ).format(
+                        block_idx=block_idx,
+                        unfall=accident_ind,
+                        liste=", ".join(self.VALID_UNFALLKENNZEICHEN),
+                    ),
                     "ZHE",
                     seg_index,
                 )
@@ -202,7 +234,8 @@ class ZheContentRule(RuleInterface):
                     3,
                     "1.3.9.14",
                     tr(
-                        "ZHE (block {block_idx}): Indicator BVG/other/SER \"{bvg}\" is not a key value according to Annex 3 section 8.1.2.1. Only 6 is permitted."
+                        'ZHE (block {block_idx}): Indicator BVG/other/SER "{bvg}" is not '
+                        "a key value according to Annex 3 section 8.1.2.1. Only 6 is permitted."
                     ).format(block_idx=block_idx, bvg=bvg),
                     "ZHE",
                     seg_index,
@@ -218,7 +251,9 @@ class ZheContentRule(RuleInterface):
                     3,
                     "1.3.9.15",
                     tr(
-                        "ZHE (block {block_idx}): The treatment start field is filled with \"{behandlungsbeginn}\". According to Annex 1 it is no longer filled and is transmitted as an empty field."
+                        "ZHE (block {block_idx}): The treatment start field is filled with "
+                        '"{behandlungsbeginn}". According to Annex 1 it is no longer filled '
+                        "and is transmitted as an empty field."
                     ).format(block_idx=block_idx, behandlungsbeginn=treatment_start),
                     "ZHE",
                     seg_index,
@@ -233,7 +268,10 @@ class ZheContentRule(RuleInterface):
                     ValidationError.error(
                         3,
                         "1.3.9.7",
-                        tr("ZHE (block {block_idx}): Leading symptoms \"{leitsym}\" must have 4 digits.").format(block_idx=block_idx, leitsym=leading_sym),
+                        tr(
+                            'ZHE (block {block_idx}): Leading symptoms "{leitsym}" '
+                            "must have 4 digits."
+                        ).format(block_idx=block_idx, leitsym=leading_sym),
                         "ZHE",
                         seg_index,
                     )
@@ -243,7 +281,10 @@ class ZheContentRule(RuleInterface):
                     ValidationError.error(
                         3,
                         "1.3.9.7",
-                        tr("ZHE (block {block_idx}): Leading symptoms \"{leitsym}\" must consist of 0 and 1 (or 9999).").format(block_idx=block_idx, leitsym=leading_sym),
+                        tr(
+                            'ZHE (block {block_idx}): Leading symptoms "{leitsym}" '
+                            "must consist of 0 and 1 (or 9999)."
+                        ).format(block_idx=block_idx, leitsym=leading_sym),
                         "ZHE",
                         seg_index,
                     )
@@ -253,9 +294,7 @@ class ZheContentRule(RuleInterface):
             indiv_leading_sym = ContentHelper.get_field(seg, 13)
             if leading_sym != "9999":
                 needs_individual = False
-                if leading_sym == "0000":
-                    needs_individual = True
-                elif len(leading_sym) == 4 and leading_sym[3] == "1":
+                if leading_sym == "0000" or len(leading_sym) == 4 and leading_sym[3] == "1":
                     needs_individual = True
 
                 if needs_individual and not indiv_leading_sym:
@@ -263,7 +302,10 @@ class ZheContentRule(RuleInterface):
                         ValidationError.warning(
                             3,
                             "1.3.9.8",
-                            tr("ZHE (block {block_idx}): Individual leading symptoms missing (mandatory if leading symptoms=\"{leitsym}\").").format(block_idx=block_idx, leitsym=leading_sym),
+                            tr(
+                                "ZHE (block {block_idx}): Individual leading symptoms missing "
+                                '(mandatory if leading symptoms="{leitsym}").'
+                            ).format(block_idx=block_idx, leitsym=leading_sym),
                             "ZHE",
                             seg_index,
                         )
@@ -276,7 +318,10 @@ class ZheContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.9.9",
-                    tr("ZHE (block {block_idx}): Urgent need for treatment \"{dringend}\" must be 0 or 1.").format(block_idx=block_idx, dringend=urgent),
+                    tr(
+                        'ZHE (block {block_idx}): Urgent need for treatment "{dringend}" '
+                        "must be 0 or 1."
+                    ).format(block_idx=block_idx, dringend=urgent),
                     "ZHE",
                     seg_index,
                 )
@@ -289,7 +334,9 @@ class ZheContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.9.10",
-                    tr("ZHE (block {block_idx}): Remedy area \"{hm_bereich}\" must be 1-5.").format(block_idx=block_idx, hm_bereich=remedy_area),
+                    tr('ZHE (block {block_idx}): Remedy area "{hm_bereich}" must be 1-5.').format(
+                        block_idx=block_idx, hm_bereich=remedy_area
+                    ),
                     "ZHE",
                     seg_index,
                 )
@@ -302,15 +349,16 @@ class ZheContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.9.11",
-                    tr("ZHE (block {block_idx}): Therapy frequency \"{therapie_freq}\" must be a single digit.").format(block_idx=block_idx, therapie_freq=therapy_freq),
+                    tr(
+                        'ZHE (block {block_idx}): Therapy frequency "{therapie_freq}" '
+                        "must be a single digit."
+                    ).format(block_idx=block_idx, therapie_freq=therapy_freq),
                     "ZHE",
                     seg_index,
                 )
             )
 
-    def _find_global_index(
-        self, msg: Dict[str, Any], target_seg: Dict[str, Any]
-    ) -> int:
+    def _find_global_index(self, msg: dict[str, Any], target_seg: dict[str, Any]) -> int:
         for idx, seg in enumerate(msg.get("segments", [])):
             if seg == target_seg:
                 return msg["start"] + idx

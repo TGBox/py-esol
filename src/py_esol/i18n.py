@@ -30,7 +30,7 @@ import os
 import re
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 SUPPORTED_LANGUAGES = ("en", "de")
 DEFAULT_LANGUAGE = "en"
@@ -40,12 +40,12 @@ LANGUAGE_NAMES = {"en": "English", "de": "Deutsch"}
 # CLI tools do not pull in tkinter.
 CONFIG_FILE = Path.home() / ".pyesol_config.json"
 
-_language: Optional[str] = None
-_catalogs: Dict[str, Dict[str, str]] = {}
+_language: str | None = None
+_catalogs: dict[str, dict[str, str]] = {}
 _WS = re.compile(r"^(\s*)(.*?)(\s*)$", re.S)
 
 
-def _normalize(lang: Optional[str]) -> Optional[str]:
+def _normalize(lang: str | None) -> str | None:
     if not lang:
         return None
     lang = str(lang).strip().lower()[:2]
@@ -58,9 +58,8 @@ def _detect_system_language() -> str:
         val = os.environ.get(var, "").strip().lower()
         if val.startswith("de"):
             return "de"
-        if val and not val.startswith(("c.", "posix", "c")):
-            if val[:2] in SUPPORTED_LANGUAGES:
-                return val[:2]
+        if val and not val.startswith(("c.", "posix", "c")) and val[:2] in SUPPORTED_LANGUAGES:
+            return val[:2]
 
     try:
         loc, _ = locale.getlocale()
@@ -93,7 +92,7 @@ def _read_config() -> dict[str, Any]:
     return {}
 
 
-def _lang_from_argv() -> Optional[str]:
+def _lang_from_argv() -> str | None:
     """Read ``--lang xx`` / ``--lang=xx`` from ``sys.argv`` without mutating it."""
     argv = sys.argv[1:]
     for i, arg in enumerate(argv):
@@ -125,9 +124,7 @@ def set_language(lang: str, persist: bool = True) -> str:
     if persist:
         try:
             data = {**_read_config(), "language": lang}
-            CONFIG_FILE.write_text(
-                json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8"
-            )
+            CONFIG_FILE.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
         except Exception as e:  # pragma: no cover - filesystem error only
             print(f"Warning: Could not save language to {CONFIG_FILE}: {e}", file=sys.stderr)
     return lang
@@ -147,7 +144,7 @@ def add_lang_argument(parser: Any) -> None:
     )
 
 
-def consume_lang_arg(argv: Optional[List[str]] = None) -> None:
+def consume_lang_arg(argv: list[str] | None = None) -> None:
     """Strip ``--lang xx`` / ``--lang=xx`` from *argv* and apply it for this run."""
     argv = sys.argv if argv is None else argv
     i = 1
@@ -164,15 +161,15 @@ def consume_lang_arg(argv: Optional[List[str]] = None) -> None:
         i += 1
 
 
-def _locale_dirs() -> List[Path]:
+def _locale_dirs() -> list[Path]:
     from py_esol.paths import get_locale_dirs
 
     return get_locale_dirs()
 
 
-def _catalog(lang: str) -> Dict[str, str]:
+def _catalog(lang: str) -> dict[str, str]:
     if lang not in _catalogs:
-        catalog: Dict[str, str] = {}
+        catalog: dict[str, str] = {}
         for d in _locale_dirs():
             path = d / f"{lang}.json"
             if path.is_file():

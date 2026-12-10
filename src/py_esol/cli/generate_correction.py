@@ -43,7 +43,10 @@ def main() -> None:
         "-t",
         default="03",
         choices=["02", "03", "04", "10"],
-        help=tr("Processing code: 02 (supplementary claim), 03 (co-payment claim), 04 (corrective invoice), 10 (resumption of blank prescription)"),
+        help=tr(
+            "Processing code: 02 (supplementary claim), 03 (co-payment claim), "
+            "04 (corrective invoice), 10 (resumption of blank prescription)"
+        ),
     )
     parser.add_argument(
         "--new-rec-nr",
@@ -60,7 +63,11 @@ def main() -> None:
         "-z",
         default=None,
         choices=["0", "1", "2", "3", "4", "5"],
-        help=tr("Co-payment indicator (0=no statutory co-payment, 1=exempt, 2=not paid despite request, 3=required, 4=required to exempt, 5=exempt to required)"),
+        help=tr(
+            "Co-payment indicator (0=no statutory co-payment, 1=exempt, "
+            "2=not paid despite request, 3=required, 4=required to exempt, "
+            "5=exempt to required)"
+        ),
     )
     parser.add_argument(
         "--records",
@@ -74,7 +81,9 @@ def main() -> None:
         default=None,
         metavar="QTY",
         help=tr(
-            "Only with --type=02: claim QUANTITY time intervals per appointment (e.g. 1). Other items and the €10 co-payment are dropped (Annex 1, 7.4.1). Item list: data/zeitintervall_positionen.json"
+            "Only with --type=02: claim QUANTITY time intervals per appointment "
+            "(e.g. 1). Other items and the €10 co-payment are dropped "
+            "(Annex 1, 7.4.1). Item list: data/zeitintervall_positionen.json"
         ),
     )
 
@@ -92,25 +101,44 @@ def main() -> None:
             raw = read_esol_file_text(input_path)
             if args.quantity_diff is not None:
                 record_modifications, report = quantity_diff_modifications(
-                    raw, selected_belegnr_list=args.records, differenz=args.quantity_diff,
+                    raw,
+                    selected_belegnr_list=args.records,
+                    differenz=args.quantity_diff,
                 )
                 skipped = [b for b in report if b["ausgelassen"]]
                 selected_records = [b["belegnr"] for b in report if not b["ausgelassen"]]
-                print(tr("Quantity difference {mengendifferenz:g} per appointment for {n_belege} record(s).").format(mengendifferenz=args.quantity_diff, n_belege=len(selected_records)))
+                print(
+                    tr(
+                        "Quantity difference {mengendifferenz:g} per appointment "
+                        "for {n_belege} record(s)."
+                    ).format(mengendifferenz=args.quantity_diff, n_belege=len(selected_records))
+                )
                 for entry in skipped:
-                    print(tr("  Record {belegnr}: no time-interval item — not included in the file").format(belegnr=entry['belegnr']))
+                    print(
+                        tr(
+                            "  Record {belegnr}: no time-interval item — not included in the file"
+                        ).format(belegnr=entry["belegnr"])
+                    )
                 for entry in report:
                     if entry["freitext"] and not entry["ausgelassen"]:
-                        print(tr("  Record {belegnr}: contains TXT/MWS — please check manually").format(belegnr=entry['belegnr']))
+                        print(
+                            tr(
+                                "  Record {belegnr}: contains TXT/MWS — please check manually"
+                            ).format(belegnr=entry["belegnr"])
+                        )
                 print()
                 if not selected_records:
                     raise ValueError(tr("No record with time-interval items — no file is created."))
             else:
                 unchanged = vk02_unchanged_records(raw, selected_belegnr_list=args.records)
                 if unchanged:
-                    print(tr(
-                        "WARNING: {n_unveraendert} record(s) are taken over unchanged and thus claim already billed items again (Annex 1, 7.4.1). Use --quantity-diff for missing quantities."
-                    ).format(n_unveraendert=len(unchanged)))
+                    print(
+                        tr(
+                            "WARNING: {n_unveraendert} record(s) are taken over "
+                            "unchanged and thus claim already billed items again "
+                            "(Annex 1, 7.4.1). Use --quantity-diff for missing quantities."
+                        ).format(n_unveraendert=len(unchanged))
+                    )
                     print()
 
         if args.type == "03" and input_path.is_file():
@@ -120,11 +148,17 @@ def main() -> None:
                 zuzahlungskennzeichen=args.copayment_indicator,
             )
             if excluded:
-                print(tr(
-                    "{n_ausgeschlossen} record(s) not claimable and therefore not in the file:"
-                ).format(n_ausgeschlossen=len(excluded)))
+                print(
+                    tr(
+                        "{n_ausgeschlossen} record(s) not claimable and therefore not in the file:"
+                    ).format(n_ausgeschlossen=len(excluded))
+                )
                 for entry in excluded:
-                    print(tr("  Record {belegnr}: {grund}").format(belegnr=entry['belegnr'], grund=entry['grund']))
+                    print(
+                        tr("  Record {belegnr}: {grund}").format(
+                            belegnr=entry["belegnr"], grund=entry["grund"]
+                        )
+                    )
                 print()
 
         res_path = generate_correction_file(
@@ -138,7 +172,11 @@ def main() -> None:
             out_dir=Path(args.out_dir) if args.out_dir else None,
             beleg_modifications=record_modifications,
         )
-        print(tr("Correction file (VKZ {type}) created successfully: {res_path}").format(type=args.type, res_path=res_path))
+        print(
+            tr("Correction file (VKZ {type}) created successfully: {res_path}").format(
+                type=args.type, res_path=res_path
+            )
+        )
     except Exception as e:
         print(tr("Error while creating the correction file: {e}").format(e=e), file=sys.stderr)
         sys.exit(1)

@@ -1,11 +1,10 @@
-from typing import Any, Dict, List, Optional
+from typing import Any
 
-from py_esol.core.error import ValidationError
-from py_esol.rules.level3.content_helper import ContentHelper
-from py_esol.rules.base import RuleInterface
 from py_esol.core.context import ValidationContext
 from py_esol.core.error import ValidationError
 from py_esol.i18n import tr
+from py_esol.rules.base import RuleInterface
+from py_esol.rules.level3.content_helper import ContentHelper
 
 
 class UriContentRule(RuleInterface):
@@ -14,8 +13,8 @@ class UriContentRule(RuleInterface):
     def get_level(self) -> int:
         return 3
 
-    def validate(self, context: Any) -> List[Any]:
-        errors = []
+    def validate(self, context: ValidationContext) -> list[ValidationError]:
+        errors: list[ValidationError] = []
         messages = context.get_messages()
         vk = ContentHelper.get_file_vk(context.get_parsed_segments())
 
@@ -43,7 +42,10 @@ class UriContentRule(RuleInterface):
                         ValidationError.error(
                             3,
                             "1.3.6.1",
-                            tr("URI (INV block {block_idx}): URI segment must not be present with VK 01 (initial invoice).").format(block_idx=block_idx),
+                            tr(
+                                "URI (INV block {block_idx}): URI segment must not be present "
+                                "with VK 01 (initial invoice)."
+                            ).format(block_idx=block_idx),
                             "URI",
                             uri_seg_index
                             if uri_seg_index is not None
@@ -57,25 +59,24 @@ class UriContentRule(RuleInterface):
                         ValidationError.error(
                             3,
                             "1.3.6.1",
-                            tr("INV block {block_idx}: URI segment missing. With VK {vk} a URI segment must be present.").format(block_idx=block_idx, vk=vk),
+                            tr(
+                                "INV block {block_idx}: URI segment missing. "
+                                "With VK {vk} a URI segment must be present."
+                            ).format(block_idx=block_idx, vk=vk),
                             "INV",
                             inv_seg_index,
                         )
                     )
 
                 if has_uri and uri_seg is not None:
-                    errors.extend(
-                        self._validate_uri_content(
-                            uri_seg, uri_seg_index, block_idx
-                        )
-                    )
+                    errors.extend(self._validate_uri_content(uri_seg, uri_seg_index, block_idx))
 
         return errors
 
     def _validate_uri_content(
-        self, seg: Dict[str, Any], seg_index: Optional[int], block_idx: int
-    ) -> List[Any]:
-        errors = []
+        self, seg: dict[str, Any], seg_index: int | None, block_idx: int
+    ) -> list[ValidationError]:
+        errors: list[ValidationError] = []
 
         # 1.3.6.2: URI IK
         ik = ContentHelper.get_field(seg, 0)
@@ -84,7 +85,9 @@ class UriContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.6.2",
-                    tr("URI (block {block_idx}): IK \"{ik}\" is not a valid 9-digit IK.").format(block_idx=block_idx, ik=ik),
+                    tr('URI (block {block_idx}): IK "{ik}" is not a valid 9-digit IK.').format(
+                        block_idx=block_idx, ik=ik
+                    ),
                     "URI",
                     seg_index,
                 )
@@ -100,7 +103,10 @@ class UriContentRule(RuleInterface):
                     ValidationError.error(
                         3,
                         "1.3.6.3",
-                        tr("URI (block {block_idx}): Collective invoice number \"{sammel_nr}\" exceeds 14 characters.").format(block_idx=block_idx, sammel_nr=collective_nr),
+                        tr(
+                            'URI (block {block_idx}): Collective invoice number "{sammel_nr}" '
+                            "exceeds 14 characters."
+                        ).format(block_idx=block_idx, sammel_nr=collective_nr),
                         "URI",
                         seg_index,
                     )
@@ -110,7 +116,10 @@ class UriContentRule(RuleInterface):
                     ValidationError.error(
                         3,
                         "1.3.6.3",
-                        tr("URI (block {block_idx}): Collective invoice number \"{sammel_nr}\" has an invalid format.").format(block_idx=block_idx, sammel_nr=collective_nr),
+                        tr(
+                            'URI (block {block_idx}): Collective invoice number "{sammel_nr}" '
+                            "has an invalid format."
+                        ).format(block_idx=block_idx, sammel_nr=collective_nr),
                         "URI",
                         seg_index,
                     )
@@ -121,7 +130,10 @@ class UriContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.6.3",
-                    tr("URI (block {block_idx}): Single invoice number \"{einzel_nr}\" exceeds 6 characters.").format(block_idx=block_idx, einzel_nr=single_nr),
+                    tr(
+                        'URI (block {block_idx}): Single invoice number "{einzel_nr}" '
+                        "exceeds 6 characters."
+                    ).format(block_idx=block_idx, einzel_nr=single_nr),
                     "URI",
                     seg_index,
                 )
@@ -134,7 +146,10 @@ class UriContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.6.4",
-                    tr("URI (block {block_idx}): Invoice date \"{datum}\" is not a valid date (YYYYMMDD).").format(block_idx=block_idx, datum=invoice_date),
+                    tr(
+                        'URI (block {block_idx}): Invoice date "{datum}" '
+                        "is not a valid date (YYYYMMDD)."
+                    ).format(block_idx=block_idx, datum=invoice_date),
                     "URI",
                     seg_index,
                 )
@@ -147,7 +162,9 @@ class UriContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.6.5",
-                    tr("URI (block {block_idx}): Record number \"{beleg_nr}\" exceeds 10 characters.").format(block_idx=block_idx, beleg_nr=record_nr),
+                    tr(
+                        'URI (block {block_idx}): Record number "{beleg_nr}" exceeds 10 characters.'
+                    ).format(block_idx=block_idx, beleg_nr=record_nr),
                     "URI",
                     seg_index,
                 )
@@ -155,9 +172,7 @@ class UriContentRule(RuleInterface):
 
         return errors
 
-    def _find_global_index(
-        self, msg: Dict[str, Any], target_seg: Dict[str, Any]
-    ) -> int:
+    def _find_global_index(self, msg: dict[str, Any], target_seg: dict[str, Any]) -> int:
         for idx, seg in enumerate(msg.get("segments", [])):
             if seg == target_seg:
                 return msg["start"] + idx

@@ -5,40 +5,54 @@ from pathlib import Path
 
 import pytest
 
-from py_esol.core import order_record
-from py_esol.core import code_lists
-from py_esol.core.order_record import ERROR, NOTE, OK
+from py_esol.core import code_lists, order_record
 from py_esol.core.auf_generator import generate_auf
+from py_esol.core.order_record import ERROR, NOTE, OK
 
 PROVIDER_IK = "480512931"
 RECEIVING_OFFICE = "661430035"
-PAYER = "109938503"          # has its own DFÜ data receiving office
-PAYER_REF = "104080005"      # points to another payer IK
+PAYER = "109938503"  # has its own DFÜ data receiving office
+PAYER_REF = "104080005"  # points to another payer IK
 PAYER_TARGET = "104940005"
 OTHER_OFFICE = "660510336"
 
 # Minimal payer lookup table so tests do not depend on imported master data
 _PAYERS = {
-    PAYER: {"name": "TEST-BKK", "annahmestelle": {
-        "dfu": {"ik": RECEIVING_OFFICE, "art_text": "Datenannahmestelle ohne Entschlüsselungsbefugnis"}}},
-    PAYER_REF: {"name": "TEST-KASSE", "annahmestelle": {
-        "zahlung": {"ik": PAYER_TARGET}}},
-    PAYER_TARGET: {"name": "TEST-KASSE", "annahmestelle": {
-        "dfu": {"ik": OTHER_OFFICE}}},
-    RECEIVING_OFFICE: {"name": "Annahmestelle A", "email": "annahme@example.org",
-                       "plz": "04310", "ort": "Leipzig"},
+    PAYER: {
+        "name": "TEST-BKK",
+        "annahmestelle": {
+            "dfu": {
+                "ik": RECEIVING_OFFICE,
+                "art_text": "Datenannahmestelle ohne Entschlüsselungsbefugnis",
+            }
+        },
+    },
+    PAYER_REF: {"name": "TEST-KASSE", "annahmestelle": {"zahlung": {"ik": PAYER_TARGET}}},
+    PAYER_TARGET: {"name": "TEST-KASSE", "annahmestelle": {"dfu": {"ik": OTHER_OFFICE}}},
+    RECEIVING_OFFICE: {
+        "name": "Annahmestelle A",
+        "email": "annahme@example.org",
+        "plz": "04310",
+        "ort": "Leipzig",
+    },
     OTHER_OFFICE: {"name": "Annahmestelle B", "email": "b@example.org"},
 }
 
 
 @pytest.fixture(autouse=True)
 def payer_directory(monkeypatch):
-    monkeypatch.setattr(code_lists, "payer_info",
-                        lambda ik: dict(_PAYERS.get(str(ik or "").strip(), {})))
+    monkeypatch.setattr(
+        code_lists, "payer_info", lambda ik: dict(_PAYERS.get(str(ik or "").strip(), {}))
+    )
 
 
-def _esol(tmp_path: Path, name="ESOL0179", recipient=RECEIVING_OFFICE,
-          payer_info=(PAYER,), line_ending="\n") -> Path:
+def _esol(
+    tmp_path: Path,
+    name="ESOL0179",
+    recipient=RECEIVING_OFFICE,
+    payer_info=(PAYER,),
+    line_ending="\n",
+) -> Path:
     segments = [f"UNB+UNOC:3+{PROVIDER_IK}+{recipient}+20260323:1040+00118+B+SL030179S03+2'"]
     for idx, payer_ik in enumerate(payer_info, start=1):
         segments += [
@@ -62,7 +76,9 @@ def test_consistent_order_record_has_no_errors(tmp_path):
     generate_auf(esol)
     report = order_record.check_order_record(esol)
     assert _levels(report, ERROR) == []
-    assert any("data receiving office according to the payer file" in t for t in _levels(report, OK))
+    assert any(
+        "data receiving office according to the payer file" in t for t in _levels(report, OK)
+    )
     text = order_record.format_report(report)
     assert "annahme@example.org" in text
     assert "Annahmestelle A" in text
@@ -95,8 +111,7 @@ def test_size_mismatch(tmp_path):
     with esol.open("ab") as fh:
         fh.write(b"X" * 10)
     report = order_record.check_order_record(esol)
-    assert any("File size does not match" in t and "+10" in t
-               for t in _levels(report, ERROR))
+    assert any("File size does not match" in t and "+10" in t for t in _levels(report, ERROR))
 
 
 def test_crlf_after_creation_is_detected(tmp_path):

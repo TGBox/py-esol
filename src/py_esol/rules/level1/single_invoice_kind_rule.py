@@ -1,8 +1,7 @@
-from typing import List
-from py_esol.rules.base import RuleInterface
 from py_esol.core.context import ValidationContext
 from py_esol.core.error import ValidationError
 from py_esol.i18n import tr
+from py_esol.rules.base import RuleInterface
 
 
 class SingleInvoiceKindRule(RuleInterface):
@@ -15,10 +14,10 @@ class SingleInvoiceKindRule(RuleInterface):
     def get_level(self) -> int:
         return 1
 
-    def validate(self, context) -> List:
-        errors = []
+    def validate(self, context: ValidationContext) -> list[ValidationError]:
+        errors: list[ValidationError] = []
         parsed_segments = context.get_parsed_segments()
-        
+
         invoice_kinds = set()
         for seg in parsed_segments:
             if seg.get("tag") == "REC":
@@ -32,7 +31,9 @@ class SingleInvoiceKindRule(RuleInterface):
                 context.create_validation_error(
                     1,
                     "1.1.11",
-                    tr("Mixed invoice types in one file are not allowed: {rechnungsarten}").format(rechnungsarten=invoice_kinds),
+                    tr("Mixed invoice types in one file are not allowed: {rechnungsarten}").format(
+                        rechnungsarten=invoice_kinds
+                    ),
                     "REC",
                 )
             )

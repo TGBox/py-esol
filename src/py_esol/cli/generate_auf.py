@@ -40,7 +40,9 @@ def main() -> None:
     input_path = Path(args.input_file)
 
     if not input_path.is_file():
-        print(tr("Error: File not found: {input_path}").format(input_path=input_path), file=sys.stderr)
+        print(
+            tr("Error: File not found: {input_path}").format(input_path=input_path), file=sys.stderr
+        )
         sys.exit(1)
 
     output_path = Path(args.output_file) if args.output_file else None

@@ -20,7 +20,12 @@ def main() -> None:
     )
     add_lang_argument(parser)
     parser.add_argument("files", nargs="+", help=tr("ESOL files"))
-    parser.add_argument("--out-dir", "-o", default=None, help=tr("Output folder (default: <source folder>/bereinigt)"))
+    parser.add_argument(
+        "--out-dir",
+        "-o",
+        default=None,
+        help=tr("Output folder (default: <source folder>/bereinigt)"),
+    )
     args = parser.parse_args()
 
     out_dir = Path(args.out_dir) if args.out_dir else None
@@ -40,7 +45,11 @@ def main() -> None:
         for line in report:
             print(line)
         if target_path is None:
-            print(tr("{name}: no identical EHE items found - nothing changed.").format(name=source_path.name))
+            print(
+                tr("{name}: no identical EHE items found - nothing changed.").format(
+                    name=source_path.name
+                )
+            )
         else:
             print(tr("Cleaned file written: {ziel}").format(ziel=target_path))
             print(tr("The original is unchanged."))

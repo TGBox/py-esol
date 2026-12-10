@@ -18,34 +18,37 @@ from py_esol.tools.import_hmp import normalize_text, parse_hmp
 
 # Excerpt of a real HMP file: one item under § 125a (real code) and one under
 # § 125 (masked code), plus an entry without description.
-HMP_XML = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<HMPRoot HMP_Version="3.0" HMP_Gueltig_ab="2024-01-01" Schema_Version="3.2">
-    <HMP>
-        <HMP4>54145</HMP4>
-        <Heilmittelbereich>Ergotherapie</Heilmittelbereich>
-        <Bezeichnung>Psychisch-funktionelle Behandlung: Einzelbehandlung zum Vertrag nach § 125a SGB V</Bezeichnung>
-        <Gueltig_ab>2026-07-01</Gueltig_ab>
-        <Hoechstpreis>19.76</Hoechstpreis>
-        <Bemerkungen>Preis gemäß Vertrag nach § 125a SGB V Blankoversorgung ab 01.07.2026</Bemerkungen>
-    </HMP>
-    <HMP>
-        <HMP4>X4103</HMP4>
-        <Heilmittelbereich>Ergotherapie</Heilmittelbereich>
-        <Bezeichnung>Sensomotorisch-perzeptive Behandlung: Einzelbehandlung </Bezeichnung>
-        <Gueltig_ab>2026-01-01</Gueltig_ab>
-        <Hoechstpreis>79.03</Hoechstpreis>
-        <Bemerkungen>Preis gemäß Vertrag nach § 125 SGB V ab 01.01.2026</Bemerkungen>
-    </HMP>
-    <HMP>
-        <HMP4>X9999</HMP4>
-        <Heilmittelbereich>Physiotherapie</Heilmittelbereich>
-        <Bezeichnung></Bezeichnung>
-        <Gueltig_ab>2026-01-01</Gueltig_ab>
-        <Hoechstpreis>0</Hoechstpreis>
-        <Bemerkungen></Bemerkungen>
-    </HMP>
-</HMPRoot>
-"""
+HMP_XML = (
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+    '<HMPRoot HMP_Version="3.0" HMP_Gueltig_ab="2024-01-01" Schema_Version="3.2">\n'
+    "    <HMP>\n"
+    "        <HMP4>54145</HMP4>\n"
+    "        <Heilmittelbereich>Ergotherapie</Heilmittelbereich>\n"
+    "        <Bezeichnung>Psychisch-funktionelle Behandlung: Einzelbehandlung zum Vertrag "
+    "nach § 125a SGB V</Bezeichnung>\n"
+    "        <Gueltig_ab>2026-07-01</Gueltig_ab>\n"
+    "        <Hoechstpreis>19.76</Hoechstpreis>\n"
+    "        <Bemerkungen>Preis gemäß Vertrag nach § 125a SGB V Blankoversorgung "
+    "ab 01.07.2026</Bemerkungen>\n"
+    "    </HMP>\n"
+    "    <HMP>\n"
+    "        <HMP4>X4103</HMP4>\n"
+    "        <Heilmittelbereich>Ergotherapie</Heilmittelbereich>\n"
+    "        <Bezeichnung>Sensomotorisch-perzeptive Behandlung: Einzelbehandlung </Bezeichnung>\n"
+    "        <Gueltig_ab>2026-01-01</Gueltig_ab>\n"
+    "        <Hoechstpreis>79.03</Hoechstpreis>\n"
+    "        <Bemerkungen>Preis gemäß Vertrag nach § 125 SGB V ab 01.01.2026</Bemerkungen>\n"
+    "    </HMP>\n"
+    "    <HMP>\n"
+    "        <HMP4>X9999</HMP4>\n"
+    "        <Heilmittelbereich>Physiotherapie</Heilmittelbereich>\n"
+    "        <Bezeichnung></Bezeichnung>\n"
+    "        <Gueltig_ab>2026-01-01</Gueltig_ab>\n"
+    "        <Hoechstpreis>0</Hoechstpreis>\n"
+    "        <Bemerkungen></Bemerkungen>\n"
+    "    </HMP>\n"
+    "</HMPRoot>\n"
+)
 
 
 @pytest.fixture
@@ -74,6 +77,7 @@ def hmp_json(tmp_path: Path, monkeypatch):
 
 
 # ------------------------------------------------------------- Normalization
+
 
 def test_normalize_replaces_non_breaking_space():
     """
@@ -105,6 +109,7 @@ def test_normalized_descriptions_are_iso_encodable():
     The euro sign is allowed; it is part of ISO-8859-15.
     """
     from py_esol.core import code_lists
+
     code_lists.reload()
     if not code_lists.hmp_source_path():
         pytest.skip("data/heilmittelpreise.json not present")
@@ -117,6 +122,7 @@ def test_normalized_descriptions_are_iso_encodable():
 
 
 # --------------------------------------------------------------------- Import
+
 
 def test_import_reads_metadata(hmp_json):
     src = hmp_json["_quelle"]
@@ -178,6 +184,7 @@ def test_import_aborts_on_empty_master_file(tmp_path: Path):
 
 # ------------------------------------------------------- X-mask resolution
 
+
 def test_real_code_is_found_directly(hmp_json):
     info = code_lists.position_info("54145", "26")
     assert info["quelle"] == "hmp"
@@ -214,9 +221,9 @@ def test_unknown_code_is_not_guessed(hmp_json):
 def test_custom_entries_take_precedence(tmp_path: Path, monkeypatch, hmp_json):
     """A custom-defined text must override the master file."""
     custom = tmp_path / "custom.json"
-    custom.write_text(json.dumps({
-        "positionsnummern": {"26": {"54145": "Eigene Bezeichnung"}}
-    }), encoding="utf-8")
+    custom.write_text(
+        json.dumps({"positionsnummern": {"26": {"54145": "Eigene Bezeichnung"}}}), encoding="utf-8"
+    )
 
     monkeypatch.setenv("PY_ESOL_CODELISTEN", str(custom))
     code_lists.reload()
@@ -287,6 +294,7 @@ def test_short_code_does_not_break_x_resolution(hmp_json):
 
 # --------------------------------------------- Shipped project file
 
+
 def test_project_file_covers_test_data():
     """
     The project's heilmittelpreise.json must cover all item numbers appearing
@@ -297,15 +305,32 @@ def test_project_file_covers_test_data():
         pytest.skip("data/heilmittelpreise.json not present (import not run yet)")
 
     # Item numbers occurring in testdata/in (occupational therapy, billing code 26)
-    item_codes = ["54002", "54003", "54102", "54103", "54104", "54105", "54142",
-                  "54144", "54145", "54251", "54503", "59702", "59741", "59952",
-                  "59953", "59973", "59974"]
+    item_codes = [
+        "54002",
+        "54003",
+        "54102",
+        "54103",
+        "54104",
+        "54105",
+        "54142",
+        "54144",
+        "54145",
+        "54251",
+        "54503",
+        "59702",
+        "59741",
+        "59952",
+        "59953",
+        "59973",
+        "59974",
+    ]
 
     missing = [c for c in item_codes if not code_lists.lookup_position(c, "26")]
     assert missing == [], f"Missing plain text: {missing}"
 
 
 # ------------------------------------------------- Paragraph hint in the GUI
+
 
 def test_legal_basis_suffix_only_when_informative():
     """
@@ -315,19 +340,26 @@ def test_legal_basis_suffix_only_when_informative():
     """
     from py_esol.core import prescription as vo
 
-    assert vo.legal_basis_suffix(
-        "Psychisch-funktionelle Behandlung: Einzelbehandlung zum Vertrag nach § 125a SGB V",
-        "125a") == ""
-    assert vo.legal_basis_suffix(
-        "Sensomotorisch-perzeptive Behandlung: Einzelbehandlung", "125") \
+    assert (
+        vo.legal_basis_suffix(
+            "Psychisch-funktionelle Behandlung: Einzelbehandlung zum Vertrag nach § 125a SGB V",
+            "125a",
+        )
+        == ""
+    )
+    assert (
+        vo.legal_basis_suffix("Sensomotorisch-perzeptive Behandlung: Einzelbehandlung", "125")
         == "§ 125 (Regelversorgung)"
-    assert vo.legal_basis_suffix(
-        "Versorgungsbezogene Pauschale je Blankoverordnung", "125a") \
+    )
+    assert (
+        vo.legal_basis_suffix("Versorgungsbezogene Pauschale je Blankoverordnung", "125a")
         == "§ 125a (Blankoversorgung)"
+    )
     assert vo.legal_basis_suffix("Irgendwas", "") == ""
 
 
 def test_legal_basis_suffix_tolerates_non_breaking_space():
     """In case an unnormalized description slips through."""
     from py_esol.core import prescription as vo
+
     assert vo.legal_basis_suffix("Vertrag nach \u00a7\u00a0125a SGB V", "125a") == ""

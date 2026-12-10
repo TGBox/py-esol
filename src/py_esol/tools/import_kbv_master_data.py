@@ -32,7 +32,8 @@ import sys
 import xml.etree.ElementTree as ET
 from collections import Counter, defaultdict
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
+
 from py_esol.i18n import add_lang_argument, tr
 from py_esol.paths import PROJECT_ROOT, get_sources_dir
 
@@ -83,8 +84,7 @@ def normalize_text(text: Any) -> str:
     if text is None:
         return ""
     text = repair_encoding(str(text))
-    for char, replacement in ((" ", " "), (" ", " "), (" ", " "),
-                              ("–", "-"), ("—", "-")):
+    for char, replacement in ((" ", " "), (" ", " "), (" ", " "), ("–", "-"), ("—", "-")):
         text = text.replace(char, replacement)
     return " ".join(text.split())
 
@@ -94,18 +94,20 @@ def _local_name(tag: str) -> str:
     return tag.split("}")[-1]
 
 
-def _find_all(element: ET.Element, name: str) -> List[ET.Element]:
+def _find_all(element: ET.Element, name: str) -> list[ET.Element]:
     """Find all matching elements in the subtree regardless of XML namespace."""
     return [e for e in element.iter() if _local_name(e.tag) == name]
 
 
-def _extract_header(root: ET.Element) -> Dict[str, str]:
+def _extract_header(root: ET.Element) -> dict[str, str]:
     """Extract version, validity range, and creation date from the ehd header."""
-    info: Dict[str, str] = {}
-    for xml_name, key in (("version", "version"),
-                          ("service_tmr", "gueltig"),
-                          ("origination_dttm", "erstellt"),
-                          ("interface.nm", "schnittstelle")):
+    info: dict[str, str] = {}
+    for xml_name, key in (
+        ("version", "version"),
+        ("service_tmr", "gueltig"),
+        ("origination_dttm", "erstellt"),
+        ("interface.nm", "schnittstelle"),
+    ):
         matches = _find_all(root, xml_name)
         if matches:
             info[key] = normalize_text(matches[0].get("V", ""))
@@ -116,7 +118,8 @@ def _extract_header(root: ET.Element) -> Dict[str, str]:
 # sdhm — Diagnosis groups
 # ---------------------------------------------------------------------------
 
-def parse_sdhm(xml_pfad: Path) -> Dict[str, Any]:
+
+def parse_sdhm(xml_pfad: Path) -> dict[str, Any]:
     """Read the KBV remedy master file (SDHM) and return data for data/diagnosegruppen.json.
 
     Args:
@@ -131,18 +134,21 @@ def parse_sdhm(xml_pfad: Path) -> Dict[str, Any]:
     try:
         root = ET.parse(xml_pfad).getroot()
     except ET.ParseError as e:
-        raise ValueError(tr("{name} is not a valid XML file: {e}").format(name=xml_pfad.name, e=e)) from e
+        raise ValueError(
+            tr("{name} is not a valid XML file: {e}").format(name=xml_pfad.name, e=e)
+        ) from e
 
     chapter_elements = _find_all(root, "kapitel")
     if not chapter_elements:
         raise ValueError(
             tr(
-                "{name} contains no <kapitel> elements. Is this really the KBV remedy master file (SDHM)?"
+                "{name} contains no <kapitel> elements. Is this really the KBV "
+                "remedy master file (SDHM)?"
             ).format(name=xml_pfad.name)
         )
 
-    groups: Dict[str, Dict[str, str]] = {}
-    chapter_list: List[Dict[str, Any]] = []
+    groups: dict[str, dict[str, str]] = {}
+    chapter_list: list[dict[str, Any]] = []
 
     for number, chapter_el in enumerate(chapter_elements, start=1):
         chapter_name = normalize_text(chapter_el.get("V") or chapter_el.get("DN") or "")
@@ -151,7 +157,7 @@ def parse_sdhm(xml_pfad: Path) -> Dict[str, Any]:
         roman, _, rest = chapter_name.partition(". ")
         area = normalize_text(rest) or chapter_name
 
-        codes: List[str] = []
+        codes: list[str] = []
         for dg_el in _find_all(chapter_el, "diagnosegruppe"):
             code = normalize_text(dg_el.get("V"))
             description = normalize_text(dg_el.get("DN"))
@@ -166,12 +172,14 @@ def parse_sdhm(xml_pfad: Path) -> Dict[str, Any]:
                 }
                 codes.append(code)
 
-        chapter_list.append({
-            "nummer": str(number),
-            "kapitel": roman if roman != chapter_name else "",
-            "bereich": area,
-            "diagnosegruppen": codes,
-        })
+        chapter_list.append(
+            {
+                "nummer": str(number),
+                "kapitel": roman if roman != chapter_name else "",
+                "bereich": area,
+                "diagnosegruppen": codes,
+            }
+        )
 
     return {
         "_hinweis": [
@@ -203,6 +211,7 @@ def parse_sdhm(xml_pfad: Path) -> Dict[str, Any]:
 # sdhma — Prescription requirements per ICD code
 # ---------------------------------------------------------------------------
 
+
 def _format_age_limit(element: ET.Element) -> str:
     """Format '<untere_altersgrenze V="18" U="a"/>' as '18 Jahre'."""
     value = normalize_text(element.get("V"))
@@ -213,7 +222,7 @@ def _format_age_limit(element: ET.Element) -> str:
     return f"{value} {unit_text}".strip()
 
 
-def parse_sdhma(xml_pfad: Path) -> Dict[str, Any]:
+def parse_sdhma(xml_pfad: Path) -> dict[str, Any]:
     """Read the KBV master file for remedy annexes (SDHMA) for data/verordnungsbedarf.json.
 
     An ICD code may appear multiple times (different annexes, different KV
@@ -231,17 +240,20 @@ def parse_sdhma(xml_pfad: Path) -> Dict[str, Any]:
     try:
         root = ET.parse(xml_pfad).getroot()
     except ET.ParseError as e:
-        raise ValueError(tr("{name} is not a valid XML file: {e}").format(name=xml_pfad.name, e=e)) from e
+        raise ValueError(
+            tr("{name} is not a valid XML file: {e}").format(name=xml_pfad.name, e=e)
+        ) from e
 
     requirements = _find_all(root, "verordnungsbedarf")
     if not requirements:
         raise ValueError(
             tr(
-                "{name} contains no <verordnungsbedarf> elements. Is this really the KBV master file for remedy annexes (SDHMA)?"
+                "{name} contains no <verordnungsbedarf> elements. Is this really "
+                "the KBV master file for remedy annexes (SDHMA)?"
             ).format(name=xml_pfad.name)
         )
 
-    by_icd: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+    by_icd: dict[str, list[dict[str, Any]]] = defaultdict(list)
     annex_counts: Counter = Counter()
     area_counts: Counter = Counter()
     without_icd = 0
@@ -253,7 +265,9 @@ def parse_sdhma(xml_pfad: Path) -> Dict[str, Any]:
             without_icd += 1
             continue
 
-        kv_regions = sorted({normalize_text(e.get("V")) for e in _find_all(req_el, "geltungsbereich_kv")} - {""})
+        kv_regions = sorted(
+            {normalize_text(e.get("V")) for e in _find_all(req_el, "geltungsbereich_kv")} - {""}
+        )
 
         for hm_el in _find_all(req_el, "heilmittel"):
             annex_el = _find_all(hm_el, "anlage_heilmittelvereinbarung")
@@ -261,40 +275,44 @@ def parse_sdhma(xml_pfad: Path) -> Dict[str, Any]:
             note_el = _find_all(hm_el, "hinweistext")
             note = normalize_text(note_el[0].get("V")) if note_el else ""
 
-            chapters: List[Dict[str, Any]] = []
+            chapters: list[dict[str, Any]] = []
             for kap_el in _find_all(hm_el, "kapitel"):
                 area = normalize_text(kap_el.get("DN"))
-                groups = sorted({
-                    normalize_text(dg.get("V"))
-                    for dg in _find_all(kap_el, "diagnosegruppe")
-                } - {""})
+                groups = sorted(
+                    {normalize_text(dg.get("V")) for dg in _find_all(kap_el, "diagnosegruppe")}
+                    - {""}
+                )
                 if area or groups:
-                    chapters.append({
-                        "kapitel": normalize_text(kap_el.get("V")),
-                        "bereich": area,
-                        "diagnosegruppen": groups,
-                    })
+                    chapters.append(
+                        {
+                            "kapitel": normalize_text(kap_el.get("V")),
+                            "bereich": area,
+                            "diagnosegruppen": groups,
+                        }
+                    )
                     if area:
                         area_counts[area] += 1
 
-            entry: Dict[str, Any] = {"anlage": annex, "anlage_text": _ANNEX_TEXT.get(annex, "")}
+            entry: dict[str, Any] = {"anlage": annex, "anlage_text": _ANNEX_TEXT.get(annex, "")}
             if note:
                 entry["hinweis"] = note
             if chapters:
                 entry["kapitel"] = chapters
             if kv_regions:
                 entry["geltungsbereich_kv"] = kv_regions
-            for xml_name, key in (("untere_altersgrenze", "alter_ab"),
-                                  ("obere_altersgrenze", "alter_bis"),
-                                  ("zeitraum_akutereignis", "zeitraum_akutereignis")):
+            for xml_name, key in (
+                ("untere_altersgrenze", "alter_ab"),
+                ("obere_altersgrenze", "alter_bis"),
+                ("zeitraum_akutereignis", "zeitraum_akutereignis"),
+            ):
                 matches = _find_all(hm_el, xml_name)
                 if matches:
                     val = _format_age_limit(matches[0])
                     if val:
                         entry[key] = val
-            secondary = sorted({
-                normalize_text(e.get("V")) for e in _find_all(hm_el, "sekundaercode")
-            } - {""})
+            secondary = sorted(
+                {normalize_text(e.get("V")) for e in _find_all(hm_el, "sekundaercode")} - {""}
+            )
             if secondary:
                 entry["sekundaercode"] = secondary
 
@@ -329,7 +347,9 @@ def parse_sdhma(xml_pfad: Path) -> Dict[str, Any]:
             "anzahl_icd": len(by_icd),
             "anzahl_verordnungsbedarfe": len(requirements),
             "ohne_icd_code": without_icd,
-            "anlagen": {f"{k} — {_ANNEX_TEXT.get(k, k)}": v for k, v in sorted(annex_counts.items())},
+            "anlagen": {
+                f"{k} — {_ANNEX_TEXT.get(k, k)}": v for k, v in sorted(annex_counts.items())
+            },
             "heilmittelbereiche": dict(sorted(area_counts.items())),
         },
         "icd": {k: v for k, v in sorted(by_icd.items())},
@@ -338,13 +358,15 @@ def parse_sdhma(xml_pfad: Path) -> Dict[str, Any]:
 
 # ---------------------------------------------------------------------------
 
-def _latest_file(sources_dir: Path, prefix: str, exclude_prefix: str = "") -> Optional[Path]:
+
+def _latest_file(sources_dir: Path, prefix: str, exclude_prefix: str = "") -> Path | None:
     """Return the newest XML file matching *prefix* while optionally excluding *exclude_prefix*.
 
     For example, ``sdhm`` would also match ``sdhma`` unless excluded.
     """
     matches = [
-        p for p in sorted(sources_dir.glob(f"{prefix}*.xml"))
+        p
+        for p in sorted(sources_dir.glob(f"{prefix}*.xml"))
         if not (exclude_prefix and p.name.lower().startswith(exclude_prefix))
     ]
     return matches[-1] if matches else None
@@ -357,22 +379,34 @@ def main() -> None:
 
     parser = argparse.ArgumentParser(
         description=tr(
-            "Generates data/diagnosegruppen.json and data/verordnungsbedarf.json from the KBV remedy master files."
+            "Generates data/diagnosegruppen.json and data/verordnungsbedarf.json "
+            "from the KBV remedy master files."
         ),
     )
     add_lang_argument(parser)
-    parser.add_argument("--sources", "-s", default=str(STANDARD_QUELLEN),
-                        help=tr("Directory with the XML files (default: {name}/)").format(name=STANDARD_QUELLEN.name))
+    parser.add_argument(
+        "--sources",
+        "-s",
+        default=str(STANDARD_QUELLEN),
+        help=tr("Directory with the XML files (default: {name}/)").format(
+            name=STANDARD_QUELLEN.name
+        ),
+    )
     parser.add_argument("--sdhm", help=tr("Path to the remedy master file (overrides the search)"))
     parser.add_argument("--sdhma", help=tr("Path to the master file for remedy annexes"))
     args = parser.parse_args()
 
     sources_dir = Path(args.sources)
-    sdhm_path = Path(args.sdhm) if args.sdhm else _latest_file(sources_dir, "sdhm", exclude_prefix="sdhma")
+    sdhm_path = (
+        Path(args.sdhm) if args.sdhm else _latest_file(sources_dir, "sdhm", exclude_prefix="sdhma")
+    )
     sdhma_path = Path(args.sdhma) if args.sdhma else _latest_file(sources_dir, "sdhma")
 
     if not sdhm_path and not sdhma_path:
-        print(tr("Error: no sdhm*/sdhma* XML found in {quellen}.").format(quellen=sources_dir), file=sys.stderr)
+        print(
+            tr("Error: no sdhm*/sdhma* XML found in {quellen}.").format(quellen=sources_dir),
+            file=sys.stderr,
+        )
         sys.exit(2)
 
     written_count = 0
@@ -393,22 +427,49 @@ def main() -> None:
             sys.exit(1)
 
         target_path.parent.mkdir(parents=True, exist_ok=True)
-        target_path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        target_path.write_text(
+            json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
         written_count += 1
 
         meta = data["_quelle"]
-        print(tr("{was} read: {datei}").format(was=label, datei=meta['datei']))
-        print(tr("  Interface {schnittstelle} version {version}, valid {gueltig}").format(schnittstelle=meta.get('schnittstelle', '?'), version=meta.get('version', '?'), gueltig=meta.get('gueltig', '?')))
+        print(tr("{was} read: {datei}").format(was=label, datei=meta["datei"]))
+        print(
+            tr("  Interface {schnittstelle} version {version}, valid {gueltig}").format(
+                schnittstelle=meta.get("schnittstelle", "?"),
+                version=meta.get("version", "?"),
+                gueltig=meta.get("gueltig", "?"),
+            )
+        )
         if label == "Diagnosegruppen":
-            print(tr("  {anzahl_diagnosegruppen} diagnosis groups in {anzahl_kapitel} chapters").format(anzahl_diagnosegruppen=meta['anzahl_diagnosegruppen'], anzahl_kapitel=meta['anzahl_kapitel']))
+            print(
+                tr(
+                    "  {anzahl_diagnosegruppen} diagnosis groups in {anzahl_kapitel} chapters"
+                ).format(
+                    anzahl_diagnosegruppen=meta["anzahl_diagnosegruppen"],
+                    anzahl_kapitel=meta["anzahl_kapitel"],
+                )
+            )
             for chap in data["kapitel"]:
                 print(f"    {len(chap['diagnosegruppen']):4}  {chap['kapitel']}. {chap['bereich']}")
         else:
-            print(tr("  {anzahl_icd} ICD codes from {anzahl_verordnungsbedarfe} prescription requirements").format(anzahl_icd=meta['anzahl_icd'], anzahl_verordnungsbedarfe=meta['anzahl_verordnungsbedarfe']))
+            print(
+                tr(
+                    "  {anzahl_icd} ICD codes from {anzahl_verordnungsbedarfe} "
+                    "prescription requirements"
+                ).format(
+                    anzahl_icd=meta["anzahl_icd"],
+                    anzahl_verordnungsbedarfe=meta["anzahl_verordnungsbedarfe"],
+                )
+            )
             for annex, count in meta["anlagen"].items():
                 print(f"    {count:4}  {annex}")
             if meta["ohne_icd_code"]:
-                print(tr("    {ohne_icd_code:4}  entries without ICD code skipped").format(ohne_icd_code=meta['ohne_icd_code']))
+                print(
+                    tr("    {ohne_icd_code:4}  entries without ICD code skipped").format(
+                        ohne_icd_code=meta["ohne_icd_code"]
+                    )
+                )
         print(tr("  Written: {ziel}\n").format(ziel=target_path))
 
     if written_count:

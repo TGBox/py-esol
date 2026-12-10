@@ -31,7 +31,8 @@ import os
 import re
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
+
 from py_esol.i18n import tr
 
 # Marker shown in the UI when no plain text is available for a code.
@@ -64,8 +65,9 @@ _ENV_ZEITINTERVALL = "PY_ESOL_ZEITINTERVALL"
 _AREA_SHORT = {
     "Maßnahmen der Physiotherapie": tr("Physiotherapy"),
     "Maßnahmen der Podologischen Therapie": tr("Podiatry"),
-    "Maßnahmen der Stimm-, Sprech-, Sprach- und Schlucktherapie":
-        tr("Voice/speech/language/swallowing therapy"),
+    "Maßnahmen der Stimm-, Sprech-, Sprach- und Schlucktherapie": tr(
+        "Voice/speech/language/swallowing therapy"
+    ),
     "Maßnahmen der Ergotherapie": tr("Occupational therapy"),
     "Maßnahmen der Ernährungstherapie": tr("Nutritional therapy"),
 }
@@ -80,9 +82,7 @@ _CARRIER_TYPE_TEXT = {
 # ICD-10 code with optional diagnostic certainty suffix.
 # In records this sometimes appears attached ("F89G") and sometimes space-separated
 # ("F90.0 G"). Terminal wildcards ('-', '+', '*') are part of the code.
-_ICD_PATTERN = re.compile(
-    r"^\s*([A-Z]\d{2}(?:\.\d{1,2})?[-+*]?)\s*([GVAZ])?\s*$", re.IGNORECASE
-)
+_ICD_PATTERN = re.compile(r"^\s*([A-Z]\d{2}(?:\.\d{1,2})?[-+*]?)\s*([GVAZ])?\s*$", re.IGNORECASE)
 
 
 class _Source:
@@ -91,15 +91,15 @@ class _Source:
     def __init__(self, filename: str, env_var: str):
         self.filename = filename
         self.env_var = env_var
-        self._data: Optional[Dict[str, Any]] = None
-        self._path: Optional[Path] = None
-        self._error: Optional[str] = None
+        self._data: dict[str, Any] | None = None
+        self._path: Path | None = None
+        self._error: str | None = None
 
-    def _candidates(self) -> List[Path]:
+    def _candidates(self) -> list[Path]:
         """Return candidate paths across dev checkout and PyInstaller bundles."""
         from py_esol.paths import get_data_dirs
 
-        paths: List[Path] = [d / self.filename for d in get_data_dirs()]
+        paths: list[Path] = [d / self.filename for d in get_data_dirs()]
 
         # Fallback: direct file next to EXE or inside _MEIPASS root
         if getattr(sys, "frozen", False):
@@ -115,7 +115,7 @@ class _Source:
 
         return paths
 
-    def load(self, force: bool = False) -> Dict[str, Any]:
+    def load(self, force: bool = False) -> dict[str, Any]:
         """Load and cache the JSON file, returning an empty dict on failure."""
         if self._data is not None and not force:
             return self._data
@@ -141,13 +141,13 @@ class _Source:
         return self._data
 
     @property
-    def path(self) -> Optional[Path]:
+    def path(self) -> Path | None:
         """Resolved path of the loaded file, or ``None`` if unavailable."""
         self.load()
         return self._path
 
     @property
-    def error(self) -> Optional[str]:
+    def error(self) -> str | None:
         """Last load error message, if any."""
         self.load()
         return self._error
@@ -162,12 +162,17 @@ _rx_need_src = _Source(_RX_NEED_FILENAME, _ENV_VERORDNUNGSBEDARF)
 _time_interval_src = _Source(_TIME_INTERVAL_FILENAME, _ENV_ZEITINTERVALL)
 
 _ALL_SOURCES = (
-    _code_lists_src, _hmp_src, _catalog_src, _payers_src, _diag_groups_src,
-    _rx_need_src, _time_interval_src,
+    _code_lists_src,
+    _hmp_src,
+    _catalog_src,
+    _payers_src,
+    _diag_groups_src,
+    _rx_need_src,
+    _time_interval_src,
 )
 
 
-def time_interval_positions() -> Dict[str, str]:
+def time_interval_positions() -> dict[str, str]:
     """Return time-interval (15-minute) item codes mapped to descriptions.
 
     Loaded from manually maintained ``data/zeitintervall_positionen.json``.
@@ -184,37 +189,38 @@ def time_interval_positions() -> Dict[str, str]:
 # Loading / state
 # ---------------------------------------------------------------------------
 
-def load(force: bool = False) -> Dict[str, Any]:
+
+def load(force: bool = False) -> dict[str, Any]:
     """Load manually maintained code lists (cached)."""
     return _code_lists_src.load(force=force)
 
 
-def load_hmp(force: bool = False) -> Dict[str, Any]:
+def load_hmp(force: bool = False) -> dict[str, Any]:
     """Load item descriptions imported from the GKV remedy price master file."""
     return _hmp_src.load(force=force)
 
 
-def load_catalog(force: bool = False) -> Dict[str, Any]:
+def load_catalog(force: bool = False) -> dict[str, Any]:
     """Load item descriptions from the remedy catalog, BG/UV, and HP directories."""
     return _catalog_src.load(force=force)
 
 
-def load_payers(force: bool = False) -> Dict[str, Any]:
+def load_payers(force: bool = False) -> dict[str, Any]:
     """Load the IK directory (health insurers, UV carriers, Heilfürsorge)."""
     return _payers_src.load(force=force)
 
 
-def load_diagnosis_groups(force: bool = False) -> Dict[str, Any]:
+def load_diagnosis_groups(force: bool = False) -> dict[str, Any]:
     """Load diagnosis groups from the KBV remedy master file."""
     return _diag_groups_src.load(force=force)
 
 
-def load_prescription_requirements(force: bool = False) -> Dict[str, Any]:
+def load_prescription_requirements(force: bool = False) -> dict[str, Any]:
     """Load ICD codes with long-term or special prescription need."""
     return _rx_need_src.load(force=force)
 
 
-def reload() -> Dict[str, Any]:
+def reload() -> dict[str, Any]:
     """Force-reload all code list sources (triggered by 'Reload code lists')."""
     for src in _ALL_SOURCES:
         if src is not _code_lists_src:
@@ -222,37 +228,37 @@ def reload() -> Dict[str, Any]:
     return _code_lists_src.load(force=True)
 
 
-def source_path() -> Optional[Path]:
+def source_path() -> Path | None:
     """Return path of the manual code list file (``None`` if not found)."""
     return _code_lists_src.path
 
 
-def hmp_source_path() -> Optional[Path]:
+def hmp_source_path() -> Path | None:
     """Return path of the imported remedy price master file."""
     return _hmp_src.path
 
 
-def catalog_source_path() -> Optional[Path]:
+def catalog_source_path() -> Path | None:
     """Return path of the imported fallback remedy catalog file."""
     return _catalog_src.path
 
 
-def payers_source_path() -> Optional[Path]:
+def payers_source_path() -> Path | None:
     """Return path of the imported payer directory file."""
     return _payers_src.path
 
 
-def diagnosis_groups_source_path() -> Optional[Path]:
+def diagnosis_groups_source_path() -> Path | None:
     """Return path of the imported diagnosis groups file."""
     return _diag_groups_src.path
 
 
-def prescription_requirements_source_path() -> Optional[Path]:
+def prescription_requirements_source_path() -> Path | None:
     """Return path of the imported prescription requirements file."""
     return _rx_need_src.path
 
 
-def last_error() -> Optional[str]:
+def last_error() -> str | None:
     """Return the first load error encountered across all sources, if any."""
     for src in _ALL_SOURCES:
         if src.error:
@@ -260,12 +266,12 @@ def last_error() -> Optional[str]:
     return None
 
 
-def _source_info(src: _Source) -> Dict[str, Any]:
+def _source_info(src: _Source) -> dict[str, Any]:
     info = src.load().get("_quelle")
     return info if isinstance(info, dict) else {}
 
 
-def hmp_info() -> Dict[str, Any]:
+def hmp_info() -> dict[str, Any]:
     """Return metadata of the last HMP import, or an empty dict if unloaded."""
     return _source_info(_hmp_src)
 
@@ -276,14 +282,16 @@ def hmp_description() -> str:
     if not info:
         return tr("No remedy price descriptions loaded")
     dates = ", ".join(info.get("gueltigkeitsstaende", {})) or tr("no date")
-    return (
-        tr("{anzahl_positionen} item descriptions from {datei} (version {staende})").format(anzahl_positionen=info.get('anzahl_positionen', 0), datei=info.get('datei', 'HMP-Stammdatei'), staende=dates)
+    return tr("{anzahl_positionen} item descriptions from {datei} (version {staende})").format(
+        anzahl_positionen=info.get("anzahl_positionen", 0),
+        datei=info.get("datei", "HMP-Stammdatei"),
+        staende=dates,
     )
 
 
-def source_descriptions() -> List[str]:
+def source_descriptions() -> list[str]:
     """Return one short status line per loaded auxiliary source."""
-    lines: List[str] = []
+    lines: list[str] = []
 
     # Require both a resolved file path AND non-empty metadata so empty or
     # unusable files do not falsely appear as loaded sources.
@@ -292,19 +300,34 @@ def source_descriptions() -> List[str]:
 
     catalog_meta = _source_info(_catalog_src)
     if _catalog_src.path and catalog_meta:
-        lines.append(tr("{anzahl_positionen} items from the remedy catalogue / BG / HP").format(anzahl_positionen=catalog_meta.get('anzahl_positionen', 0)))
+        lines.append(
+            tr("{anzahl_positionen} items from the remedy catalogue / BG / HP").format(
+                anzahl_positionen=catalog_meta.get("anzahl_positionen", 0)
+            )
+        )
 
     payers_meta = _source_info(_payers_src)
     if _payers_src.path and payers_meta:
-        lines.append(tr("{anzahl_ik} institution codes").format(anzahl_ik=payers_meta.get('anzahl_ik', 0)))
+        lines.append(
+            tr("{anzahl_ik} institution codes").format(anzahl_ik=payers_meta.get("anzahl_ik", 0))
+        )
 
     dg_meta = _source_info(_diag_groups_src)
     if _diag_groups_src.path and dg_meta:
-        lines.append(tr("{anzahl_diagnosegruppen} diagnosis groups ({datei})").format(anzahl_diagnosegruppen=dg_meta.get('anzahl_diagnosegruppen', 0), datei=dg_meta.get('datei', 'KBV-Stammdatei')))
+        lines.append(
+            tr("{anzahl_diagnosegruppen} diagnosis groups ({datei})").format(
+                anzahl_diagnosegruppen=dg_meta.get("anzahl_diagnosegruppen", 0),
+                datei=dg_meta.get("datei", "KBV-Stammdatei"),
+            )
+        )
 
     rx_meta = _source_info(_rx_need_src)
     if _rx_need_src.path and rx_meta:
-        lines.append(tr("{anzahl_icd} ICD codes with prescription requirement (valid {gueltig})").format(anzahl_icd=rx_meta.get('anzahl_icd', 0), gueltig=rx_meta.get('gueltig', '?')))
+        lines.append(
+            tr("{anzahl_icd} ICD codes with prescription requirement (valid {gueltig})").format(
+                anzahl_icd=rx_meta.get("anzahl_icd", 0), gueltig=rx_meta.get("gueltig", "?")
+            )
+        )
 
     return lines
 
@@ -312,6 +335,7 @@ def source_descriptions() -> List[str]:
 # ---------------------------------------------------------------------------
 # Simple lookups
 # ---------------------------------------------------------------------------
+
 
 def lookup(liste: str, code: Any, default: str = "") -> str:
     """Look up plain text for *code* in *liste*, returning *default* if absent.
@@ -358,13 +382,11 @@ def lookup(liste: str, code: Any, default: str = "") -> str:
 #
 # The last range covers "501" which appears throughout real test files.
 _SPECIAL_TARIFF_NONE = tr("no particularities")
-_SPECIAL_TARIFF_FREE = (tr(
-    "unassigned (assignment by the national associations of health insurers)"
-))
-_SPECIAL_TARIFF_ESTIMATE = (tr(
+_SPECIAL_TARIFF_FREE = tr("unassigned (assignment by the national associations of health insurers)")
+_SPECIAL_TARIFF_ESTIMATE = tr(
     "Service without price regulation, billing according to approved cost estimate"
-))
-_SPECIAL_TARIFF_AGREEMENT = (tr("Special tariff agreement between service providers and payers"))
+)
+_SPECIAL_TARIFF_AGREEMENT = tr("Special tariff agreement between service providers and payers")
 
 
 def special_tariff_range(code: Any) -> str:
@@ -398,7 +420,8 @@ def special_tariff_range(code: Any) -> str:
 # Diagnosis groups
 # ---------------------------------------------------------------------------
 
-def diagnosis_group_info(code: Any) -> Dict[str, str]:
+
+def diagnosis_group_info(code: Any) -> dict[str, str]:
     """Return metadata for a diagnosis group code.
 
     Note that ``kapitel_nummer`` is NOT the key of the 16th ZHE field: in real
@@ -410,8 +433,7 @@ def diagnosis_group_info(code: Any) -> Dict[str, str]:
         Dictionary with ``bezeichnung``, ``bereich``, ``kapitel``,
         ``kapitel_nummer``, and ``quelle`` (``'codelisten' | 'kbv' | ''``).
     """
-    empty = {"bezeichnung": "", "bereich": "", "kapitel": "",
-             "kapitel_nummer": "", "quelle": ""}
+    empty = {"bezeichnung": "", "bereich": "", "kapitel": "", "kapitel_nummer": "", "quelle": ""}
     if code is None:
         return dict(empty)
     key = str(code).strip().upper()
@@ -443,6 +465,7 @@ def diagnosis_group_info(code: Any) -> Dict[str, str]:
 # Item numbers
 # ---------------------------------------------------------------------------
 
+
 def _from_code_lists(key: str, billing_code: Any) -> str:
     """Look up manually maintained item description, scoped by billing code."""
     table = load().get("positionsnummern")
@@ -465,12 +488,12 @@ def _from_code_lists(key: str, billing_code: Any) -> str:
     return ""
 
 
-def hmp_position(code: Any) -> Dict[str, str]:
+def hmp_position(code: Any) -> dict[str, str]:
     """Look up a billing item number in the GKV master file (direct, then X-masked)."""
     return _from_position_table(load_hmp().get("positionen"), code)
 
 
-def catalog_position(code: Any) -> Dict[str, str]:
+def catalog_position(code: Any) -> dict[str, str]:
     """Look up an item in the fallback remedy catalog (including X-mask and group prefix)."""
     entry = _from_position_table(load_catalog().get("positionen"), code)
     if not entry:
@@ -488,7 +511,7 @@ def catalog_position(code: Any) -> Dict[str, str]:
     return entry
 
 
-def _from_position_table(positions: Any, code: Any) -> Dict[str, str]:
+def _from_position_table(positions: Any, code: Any) -> dict[str, str]:
     """Shared lookup for HMP and remedy catalog, including X-prefix masking."""
     if code is None or not isinstance(positions, dict):
         return {}
@@ -507,7 +530,7 @@ def _from_position_table(positions: Any, code: Any) -> Dict[str, str]:
     return {}
 
 
-def position_info(code: Any, abrechnungscode: Any = None) -> Dict[str, str]:
+def position_info(code: Any, abrechnungscode: Any = None) -> dict[str, str]:
     """Return full metadata for a billing item number across all three sources.
 
     Returns:
@@ -515,8 +538,15 @@ def position_info(code: Any, abrechnungscode: Any = None) -> Dict[str, str]:
         ``bereich``, ``grundlage`` (``'125'|'125a'|''``), ``gueltig_ab``,
         ``hmp_code``, and ``gruppe_text``.
     """
-    empty = {"bezeichnung": "", "quelle": "", "bereich": "", "grundlage": "",
-             "gueltig_ab": "", "hmp_code": "", "gruppe_text": ""}
+    empty = {
+        "bezeichnung": "",
+        "quelle": "",
+        "bereich": "",
+        "grundlage": "",
+        "gueltig_ab": "",
+        "hmp_code": "",
+        "gruppe_text": "",
+    }
     if code is None:
         return dict(empty)
     key = str(code).strip()
@@ -550,7 +580,7 @@ def lookup_position(code: Any, abrechnungscode: Any = None, default: str = "") -
     return description or default
 
 
-def all_positions(filter_text: str = "") -> List[Dict[str, str]]:
+def all_positions(filter_text: str = "") -> list[dict[str, str]]:
     """Return all known billing items across manual overrides, HMP, and catalog.
 
     Args:
@@ -562,7 +592,7 @@ def all_positions(filter_text: str = "") -> List[Dict[str, str]]:
         and ``'quelle'``.
     """
     seen: set[str] = set()
-    result: List[Dict[str, str]] = []
+    result: list[dict[str, str]] = []
     search_term = str(filter_text or "").strip().lower()
 
     # 1. Manual overrides (codelisten.json)
@@ -575,23 +605,27 @@ def all_positions(filter_text: str = "") -> List[Dict[str, str]]:
                     sub_desc = str(sub_v).strip()
                     if sub_code and sub_code not in seen:
                         seen.add(sub_code)
-                        result.append({
-                            "code": sub_code,
-                            "bezeichnung": sub_desc,
-                            "bereich": "",
-                            "quelle": "codelisten",
-                        })
+                        result.append(
+                            {
+                                "code": sub_code,
+                                "bezeichnung": sub_desc,
+                                "bereich": "",
+                                "quelle": "codelisten",
+                            }
+                        )
             elif isinstance(v, str):
                 code = str(k).strip()
                 desc = v.strip()
                 if code and code not in seen:
                     seen.add(code)
-                    result.append({
-                        "code": code,
-                        "bezeichnung": desc,
-                        "bereich": "",
-                        "quelle": "codelisten",
-                    })
+                    result.append(
+                        {
+                            "code": code,
+                            "bezeichnung": desc,
+                            "bereich": "",
+                            "quelle": "codelisten",
+                        }
+                    )
 
     # 2. GKV remedy price master file (HMP)
     hmp_data = load_hmp().get("positionen")
@@ -600,12 +634,14 @@ def all_positions(filter_text: str = "") -> List[Dict[str, str]]:
             c_str = str(code).strip()
             if c_str and c_str not in seen and isinstance(entry, dict):
                 seen.add(c_str)
-                result.append({
-                    "code": c_str,
-                    "bezeichnung": str(entry.get("bezeichnung", "")).strip(),
-                    "bereich": str(entry.get("bereich", "")).strip(),
-                    "quelle": "hmp",
-                })
+                result.append(
+                    {
+                        "code": c_str,
+                        "bezeichnung": str(entry.get("bezeichnung", "")).strip(),
+                        "bereich": str(entry.get("bereich", "")).strip(),
+                        "quelle": "hmp",
+                    }
+                )
 
     # 3. Remedy catalog / BG
     cat_data = load_catalog().get("positionen")
@@ -614,21 +650,26 @@ def all_positions(filter_text: str = "") -> List[Dict[str, str]]:
             c_str = str(code).strip()
             if c_str and c_str not in seen and isinstance(entry, dict):
                 seen.add(c_str)
-                result.append({
-                    "code": c_str,
-                    "bezeichnung": str(entry.get("bezeichnung", "")).strip(),
-                    "bereich": str(entry.get("bereich", "")).strip(),
-                    "quelle": "katalog",
-                })
+                result.append(
+                    {
+                        "code": c_str,
+                        "bezeichnung": str(entry.get("bezeichnung", "")).strip(),
+                        "bereich": str(entry.get("bereich", "")).strip(),
+                        "quelle": "katalog",
+                    }
+                )
 
     # Sort numeric codes before alphanumeric codes
     result.sort(key=lambda x: (0 if x["code"].isdigit() else 1, x["code"]))
 
     if search_term:
         # Also allow matching X-masked codes (e.g. searching '54103' finds 'X4103')
-        alt_term = ("x" + search_term[1:]) if (len(search_term) > 1 and search_term[0].isdigit()) else ""
+        alt_term = (
+            ("x" + search_term[1:]) if (len(search_term) > 1 and search_term[0].isdigit()) else ""
+        )
         result = [
-            p for p in result
+            p
+            for p in result
             if search_term in p["code"].lower()
             or (alt_term and alt_term in p["code"].lower())
             or search_term in p["bezeichnung"].lower()
@@ -642,7 +683,8 @@ def all_positions(filter_text: str = "") -> List[Dict[str, str]]:
 # Institution codes (IK)
 # ---------------------------------------------------------------------------
 
-def payer_info(ik: Any) -> Dict[str, Any]:
+
+def payer_info(ik: Any) -> dict[str, Any]:
     """Return directory information for an institution code (IK).
 
     Returns an empty dict if the IK is not listed (which is expected for
@@ -667,8 +709,13 @@ def payer_info(ik: Any) -> Dict[str, Any]:
 
     if not isinstance(entry, dict):
         if manual_name:
-            return {"ik": key, "name": manual_name, "art": "", "art_text": "",
-                    "quelle": "codelisten"}
+            return {
+                "ik": key,
+                "name": manual_name,
+                "art": "",
+                "art_text": "",
+                "quelle": "codelisten",
+            }
         return {}
 
     result = dict(entry)
@@ -702,7 +749,7 @@ def describe_ik(ik: Any, leer_text: str = "—") -> str:
     return f"{key} — {name}"
 
 
-def ik_lines(ik: Any) -> List[str]:
+def ik_lines(ik: Any) -> list[str]:
     """Return multi-line details for an IK for reports and ticket summaries."""
     entry = payer_info(ik)
     if not entry:
@@ -710,29 +757,39 @@ def ik_lines(ik: Any) -> List[str]:
 
     lines = [describe_ik(ik)]
     if entry.get("art_text"):
-        lines.append(tr("Type: {art_text}").format(art_text=entry['art_text']))
+        lines.append(tr("Type: {art_text}").format(art_text=entry["art_text"]))
 
-    address = " ".join(p for p in [
-        str(entry.get("strasse", "")).strip(),
-        f"{str(entry.get('plz', '')).strip()} {str(entry.get('ort', '')).strip()}".strip(),
-    ] if p)
+    address = " ".join(
+        p
+        for p in [
+            str(entry.get("strasse", "")).strip(),
+            f"{str(entry.get('plz', '')).strip()} {str(entry.get('ort', '')).strip()}".strip(),
+        ]
+        if p
+    )
     if address:
         lines.append(address)
     if entry.get("email"):
         lines.append(str(entry["email"]))
 
     if entry.get("nachfolge_ik"):
-        lines.append(tr("Successor IK: {v2}").format(v2=describe_ik(entry['nachfolge_ik'])))
-    valid_range = tr(" to ").join(p for p in [
-        str(entry.get("gueltig_ab", "")).strip(),
-        str(entry.get("gueltig_bis", "")).strip(),
-    ] if p)
+        lines.append(tr("Successor IK: {v2}").format(v2=describe_ik(entry["nachfolge_ik"])))
+    valid_range = tr(" to ").join(
+        p
+        for p in [
+            str(entry.get("gueltig_ab", "")).strip(),
+            str(entry.get("gueltig_bis", "")).strip(),
+        ]
+        if p
+    )
     if valid_range:
         lines.append(tr("Valid from {gueltig}").format(gueltig=valid_range))
 
-    for office_key, label in (("dfu", tr("Data receiving office (DFÜ)")),
-                              ("papier", tr("Paper receiving office")),
-                              ("zahlung", tr("Payment to"))):
+    for office_key, label in (
+        ("dfu", tr("Data receiving office (DFÜ)")),
+        ("papier", tr("Paper receiving office")),
+        ("zahlung", tr("Payment to")),
+    ):
         office = (entry.get("annahmestelle") or {}).get(office_key)
         if not isinstance(office, dict) or not office.get("ik"):
             continue
@@ -744,8 +801,8 @@ def ik_lines(ik: Any) -> List[str]:
     return lines
 
 
-def receiving_office(ik: Any, art: str = "dfu") -> Dict[str, str]:
-    """Return the receiving office entry for *ik* and channel *art* (``'dfu'|'papier'|'zahlung'``)."""
+def receiving_office(ik: Any, art: str = "dfu") -> dict[str, str]:
+    """Return the receiving office entry for *ik* and *art* (``'dfu'|'papier'|'zahlung'``)."""
     office = (payer_info(ik).get("annahmestelle") or {}).get(art)
     return dict(office) if isinstance(office, dict) else {}
 
@@ -754,7 +811,8 @@ def receiving_office(ik: Any, art: str = "dfu") -> Dict[str, str]:
 # Prescription requirements per ICD code
 # ---------------------------------------------------------------------------
 
-def normalize_icd(code: Any) -> Tuple[str, str]:
+
+def normalize_icd(code: Any) -> tuple[str, str]:
     """Split an ICD code from a DIA segment into ``(code, diagnostic_certainty)``.
 
     Examples:
@@ -775,7 +833,7 @@ def normalize_icd(code: Any) -> Tuple[str, str]:
     return match.group(1).upper(), (match.group(2) or "").upper()
 
 
-def _icd_kandidaten(icd: str) -> List[str]:
+def _icd_kandidaten(icd: str) -> list[str]:
     """Return ICD lookup candidates from most specific to parent code.
 
     Tries both exact and wildcard-suffixed forms (e.g. ``G35.1`` and
@@ -796,7 +854,7 @@ def _icd_kandidaten(icd: str) -> List[str]:
     return list(dict.fromkeys(c for c in candidates if c))
 
 
-def _requirement_entries(icd: str) -> List[Dict[str, Any]]:
+def _requirement_entries(icd: str) -> list[dict[str, Any]]:
     table = load_prescription_requirements().get("icd")
     if not isinstance(table, dict):
         return []
@@ -804,7 +862,7 @@ def _requirement_entries(icd: str) -> List[Dict[str, Any]]:
     return entries if isinstance(entries, list) else []
 
 
-def prescription_requirement(code: Any) -> Dict[str, Any]:
+def prescription_requirement(code: Any) -> dict[str, Any]:
     """Look up an ICD code in the KBV master file for remedy annexes.
 
     Tries (1) exact match, (2) parent truncation, and (3) collecting subcodes
@@ -815,9 +873,15 @@ def prescription_requirement(code: Any) -> Dict[str, Any]:
         ``quelle_code``, ``genau``, ``unterformen``, ``anlagen``, and ``text``.
     """
     icd, certainty = normalize_icd(code)
-    result: Dict[str, Any] = {
-        "icd": icd, "sicherheit": certainty, "treffer": [], "quelle_code": "",
-        "genau": False, "unterformen": {}, "anlagen": [], "text": "",
+    result: dict[str, Any] = {
+        "icd": icd,
+        "sicherheit": certainty,
+        "treffer": [],
+        "quelle_code": "",
+        "genau": False,
+        "unterformen": {},
+        "anlagen": [],
+        "text": "",
     }
     if not icd:
         return result
@@ -837,13 +901,12 @@ def prescription_requirement(code: Any) -> Dict[str, Any]:
         if isinstance(table, dict):
             prefix = result["icd"].rstrip("-+*") + "."
             subcodes = {
-                k: v for k, v in table.items()
-                if k.startswith(prefix) and isinstance(v, list) and v
+                k: v for k, v in table.items() if k.startswith(prefix) and isinstance(v, list) and v
             }
             if subcodes:
                 result["unterformen"] = subcodes
 
-    annexes: List[str] = []
+    annexes: list[str] = []
     for entries in [result["treffer"]] + list(result["unterformen"].values()):
         for entry in entries:
             annex = str(entry.get("anlage", "")).strip()
@@ -855,12 +918,12 @@ def prescription_requirement(code: Any) -> Dict[str, Any]:
     return result
 
 
-def _requirement_text(result: Dict[str, Any]) -> str:
+def _requirement_text(result: dict[str, Any]) -> str:
     """Format a one-line summary for ``prescription_requirement()``."""
     if not result["anlagen"]:
         return ""
 
-    annex_texts: List[str] = []
+    annex_texts: list[str] = []
     for entries in [result["treffer"]] + list(result["unterformen"].values()):
         for entry in entries:
             text = str(entry.get("anlage_text") or entry.get("anlage") or "").strip()
@@ -870,19 +933,24 @@ def _requirement_text(result: Dict[str, Any]) -> str:
     text = " / ".join(annex_texts)
 
     if result["treffer"] and not result["genau"]:
-        text += tr(" — entry for the parent code {quelle_code}").format(quelle_code=result['quelle_code'])
+        text += tr(" — entry for the parent code {quelle_code}").format(
+            quelle_code=result["quelle_code"]
+        )
     elif result["unterformen"]:
         count = len(result["unterformen"])
         examples = ", ".join(sorted(result["unterformen"])[:4])
-        template = (tr(" — not for {icd} itself, but for {anzahl} subcodes ({beispiele})")
-                    if count != 1 else
-                    tr(" — not for {icd} itself, but for {anzahl} subcode ({beispiele})"))
-        text += template.format(icd=result['icd'], anzahl=count,
-                                beispiele=examples + (", ..." if count > 4 else ""))
+        template = (
+            tr(" — not for {icd} itself, but for {anzahl} subcodes ({beispiele})")
+            if count != 1
+            else tr(" — not for {icd} itself, but for {anzahl} subcode ({beispiele})")
+        )
+        text += template.format(
+            icd=result["icd"], anzahl=count, beispiele=examples + (", ..." if count > 4 else "")
+        )
     return text
 
 
-def prescription_requirement_lines(code: Any) -> List[str]:
+def prescription_requirement_lines(code: Any) -> list[str]:
     """Return multi-line prescription requirement details for an ICD code."""
     result = prescription_requirement(code)
     if not result["text"]:
@@ -900,17 +968,33 @@ def prescription_requirement_lines(code: Any) -> List[str]:
             elif groups:
                 lines.append(tr("Diagnosis groups: {gruppen}").format(gruppen=groups))
         if entry.get("alter_ab") or entry.get("alter_bis"):
-            limits = " ".join(p for p in [
-                tr("from {alter_ab}").format(alter_ab=entry['alter_ab']) if entry.get("alter_ab") else "",
-                tr("to {alter_bis}").format(alter_bis=entry['alter_bis']) if entry.get("alter_bis") else "",
-            ] if p)
+            limits = " ".join(
+                p
+                for p in [
+                    tr("from {alter_ab}").format(alter_ab=entry["alter_ab"])
+                    if entry.get("alter_ab")
+                    else "",
+                    tr("to {alter_bis}").format(alter_bis=entry["alter_bis"])
+                    if entry.get("alter_bis")
+                    else "",
+                ]
+                if p
+            )
             lines.append(tr("Age limit: {grenzen}").format(grenzen=limits))
         if entry.get("zeitraum_akutereignis"):
-            lines.append(tr("Period after acute event: {zeitraum_akutereignis}").format(zeitraum_akutereignis=entry['zeitraum_akutereignis']))
+            lines.append(
+                tr("Period after acute event: {zeitraum_akutereignis}").format(
+                    zeitraum_akutereignis=entry["zeitraum_akutereignis"]
+                )
+            )
         if entry.get("sekundaercode"):
-            lines.append(tr("Secondary code: {liste}").format(liste=", ".join(entry["sekundaercode"])))
+            lines.append(
+                tr("Secondary code: {liste}").format(liste=", ".join(entry["sekundaercode"]))
+            )
         if entry.get("geltungsbereich_kv"):
-            lines.append(tr("Only in KV region {liste}").format(liste=", ".join(entry["geltungsbereich_kv"])))
+            lines.append(
+                tr("Only in KV region {liste}").format(liste=", ".join(entry["geltungsbereich_kv"]))
+            )
 
     version = _source_info(_rx_need_src).get("gueltig", "")
     if version:
@@ -921,6 +1005,7 @@ def prescription_requirement_lines(code: Any) -> List[str]:
 # ---------------------------------------------------------------------------
 # Display-ready combinations
 # ---------------------------------------------------------------------------
+
 
 def describe(liste: str, code: Any, leer_text: str = "—") -> str:
     """Format a code and its plain-text description for display."""
@@ -956,7 +1041,7 @@ def describe_diagnosis_group(code: Any, leer_text: str = "—") -> str:
 
 
 def short_area(bereich: Any) -> str:
-    """Shorten a remedy area label (e.g. ``'Maßnahmen der Ergotherapie'`` -> ``'Occupational therapy'``)."""
+    """Shorten a remedy area label (e.g. ``'Maßnahmen der Ergotherapie'``)."""
     text = "" if bereich is None else str(bereich).strip()
     if not text:
         return ""

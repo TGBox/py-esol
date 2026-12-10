@@ -50,7 +50,7 @@ def test_convert_file_already_iso8859_1(tmp_path: Path):
 
     # Raw bytes must match original exactly (no corruption into '?' or altered line endings)
     assert out_file.read_bytes() == iso_file.read_bytes()
-    with open(out_file, "r", encoding="iso-8859-1", newline="") as f:
+    with open(out_file, encoding="iso-8859-1", newline="") as f:
         assert f.read() == original_text
 
 
@@ -74,11 +74,11 @@ def test_convert_file_line_endings_preserved(tmp_path: Path):
     assert out_lf.read_bytes() == b"UNB+UNOC:3'\nNAD+M\xfcster'\n"
 
 
-
 # ---------------------------------------------------------------------------
 # Target filenames: ESOL files have no extension, and converting must not add
 # one (real-world feedback: ESOL0253 became ESOL0253.iso).
 # ---------------------------------------------------------------------------
+
 
 def _run_cli(monkeypatch, argv):
     monkeypatch.setattr(sys, "argv", ["convert_utf8_to_iso.py"] + [str(a) for a in argv])
@@ -87,7 +87,10 @@ def _run_cli(monkeypatch, argv):
 
 def _write_utf8_esol(path: Path) -> bytes:
     """Create a UTF-8 encoded ESOL file without a file extension."""
-    raw = "UNB+UNOC:3+123456789+661430035+20260408:1200+00151+B+SL051293S04+2'\r\nNAD+Müster+Märta+19900101'\r\n"
+    raw = (
+        "UNB+UNOC:3+123456789+661430035+20260408:1200+00151+B+SL051293S04+2'\r\n"
+        "NAD+Müster+Märta+19900101'\r\n"
+    )
     path.write_bytes(raw.encode("utf-8"))
     return raw.encode("iso-8859-1")
 

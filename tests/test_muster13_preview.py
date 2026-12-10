@@ -1,8 +1,12 @@
+import contextlib
 import os
-from unittest.mock import patch
 import tkinter as tk
+from unittest.mock import patch
+
 import pytest
+
 from py_esol.gui.muster13_preview import Muster13PreviewFrame
+
 
 @pytest.fixture(scope="module")
 def _shared_tk_root():
@@ -12,25 +16,20 @@ def _shared_tk_root():
     except Exception as e:
         pytest.skip(f"Tkinter not available: {e}")
     yield root
-    try:
+    with contextlib.suppress(Exception):
         root.destroy()
-    except Exception:
-        pass
 
 
 @pytest.fixture
 def tk_root(_shared_tk_root):
     for child in _shared_tk_root.winfo_children():
-        try:
+        with contextlib.suppress(Exception):
             child.destroy()
-        except Exception:
-            pass
     yield _shared_tk_root
     for child in _shared_tk_root.winfo_children():
-        try:
+        with contextlib.suppress(Exception):
             child.destroy()
-        except Exception:
-            pass
+
 
 def test_muster13_preview_frame_initialization(tk_root):
     frame = Muster13PreviewFrame(tk_root)
@@ -38,6 +37,7 @@ def test_muster13_preview_frame_initialization(tk_root):
     assert frame.active_side == "front"
     assert frame.zoom_mode == "fit"
     assert frame.current_beleg is None
+
 
 def test_muster13_preview_load_record(tk_root):
     frame = Muster13PreviewFrame(tk_root)
@@ -62,8 +62,16 @@ def test_muster13_preview_load_record(tk_root):
         "zuzahlung_pausch": 0.0,
         "total_zuzahlung": 0.0,
         "positions": [
-            {"code": "20501", "tag": "EHE", "anzahl": 6, "einzelbetrag": 25.00, "gesamtbetrag": 150.00, "zuzahlung": 0.0, "datum": "20251011"}
-        ]
+            {
+                "code": "20501",
+                "tag": "EHE",
+                "anzahl": 6,
+                "einzelbetrag": 25.00,
+                "gesamtbetrag": 150.00,
+                "zuzahlung": 0.0,
+                "datum": "20251011",
+            }
+        ],
     }
 
     frame.load_beleg(sample_record, validation_errors=["Fehler Beleg-Nr. 12345"])
@@ -71,6 +79,7 @@ def test_muster13_preview_load_record(tk_root):
     assert frame.current_rendered_image is not None
     assert frame.lbl_beleg_nr.cget("text") == "Record no. 12345"
     assert "Gross: 150,00 €" in frame.lbl_brutto.cget("text")
+
 
 def test_muster13_preview_side_switch(tk_root):
     frame = Muster13PreviewFrame(tk_root)
@@ -80,7 +89,7 @@ def test_muster13_preview_side_switch(tk_root):
         "vorname": "Hans",
         "brutto": 100.0,
         "total_zuzahlung": 10.0,
-        "positions": []
+        "positions": [],
     }
     frame.load_beleg(sample_record)
 
@@ -90,6 +99,7 @@ def test_muster13_preview_side_switch(tk_root):
 
     frame._set_active_side("front")
     assert frame.active_side == "front"
+
 
 def test_muster13_preview_zoom_toggle(tk_root):
     frame = Muster13PreviewFrame(tk_root)
@@ -101,6 +111,7 @@ def test_muster13_preview_zoom_toggle(tk_root):
 
     frame._toggle_zoom()
     assert frame.zoom_mode == "fit"
+
 
 def test_muster13_preview_apply_theme(tk_root):
     frame = Muster13PreviewFrame(tk_root)
@@ -125,6 +136,7 @@ def test_muster13_coords_load_dimensions(tk_root):
 
 def test_muster13_draw_checkbox_centered():
     from PIL import Image, ImageDraw
+
     img = Image.new("RGB", (100, 100), color=(255, 255, 255))
     draw = ImageDraw.Draw(img)
     box = (10, 10, 40, 40)
@@ -133,6 +145,7 @@ def test_muster13_draw_checkbox_centered():
     # Record draw.text calls
     drawn_points = []
     orig_text = draw.text
+
     def mock_text(xy, text, **kwargs):
         drawn_points.append((xy, text))
         return orig_text(xy, text, **kwargs)
@@ -153,12 +166,15 @@ def test_muster13_draw_checkbox_centered():
 
 def test_muster13_wrap_text_lines():
     from PIL import Image, ImageDraw
+
     img = Image.new("RGB", (500, 500))
     draw = ImageDraw.Draw(img)
     font, _, _ = Muster13PreviewFrame._get_fonts(Muster13PreviewFrame)
 
     # Word wrapping when text exceeds width
-    lines = Muster13PreviewFrame._wrap_text_lines(draw, "Sehr langer Text der umbrochen werden muss", font, max_width=100)
+    lines = Muster13PreviewFrame._wrap_text_lines(
+        draw, "Sehr langer Text der umbrochen werden muss", font, max_width=100
+    )
     assert len(lines) > 1
 
     # Respect explicit newline
@@ -170,6 +186,7 @@ def test_muster13_wrap_text_lines():
 
 def test_muster13_draw_text_in_box_centering():
     from PIL import Image, ImageDraw
+
     img = Image.new("RGB", (200, 200))
     draw = ImageDraw.Draw(img)
     font, _, _ = Muster13PreviewFrame._get_fonts(Muster13PreviewFrame)
@@ -177,6 +194,7 @@ def test_muster13_draw_text_in_box_centering():
     # Single line in box (y=20, h=60) -> box center y = 50
     box_single = (10, 20, 180, 60)
     drawn = []
+
     def mock_text(xy, text, **kwargs):
         drawn.append((xy, text))
 
@@ -317,9 +335,7 @@ def test_muster13_export_prescription(tk_root, tmp_path):
         "kostentraeger_ik": "101777502",
         "nachname": "Export",
         "vorname": "Test",
-        "positions": [
-            {"code": "20501", "anzahl": 6.0, "einzelbetrag": 30.0}
-        ],
+        "positions": [{"code": "20501", "anzahl": 6.0, "einzelbetrag": 30.0}],
     }
     frame.load_beleg(record)
 
@@ -345,6 +361,7 @@ def test_muster13_export_prescription(tk_root, tmp_path):
 
 def test_muster13_draw_comb_digits():
     from PIL import Image, ImageDraw
+
     img = Image.new("RGB", (300, 100))
     draw = ImageDraw.Draw(img)
     font, _, _ = Muster13PreviewFrame._get_fonts(Muster13PreviewFrame)
@@ -369,6 +386,7 @@ def test_muster13_draw_comb_digits():
 
 def test_muster13_draw_fitted_text():
     from PIL import Image
+
     img = Image.new("RGB", (400, 100), color=(255, 255, 255))
     font, _, _ = Muster13PreviewFrame._get_fonts(Muster13PreviewFrame)
 
@@ -428,9 +446,7 @@ def test_muster13_back_side_fitted_table_rendering(tk_root):
         "belegnr": "6006",
         "rechnungsnummer": "RE12345",
         "leistungserbringer_ik": "104212505",
-        "positions": [
-            {"code": "20501", "anzahl": 2, "datum": "20251002"}
-        ],
+        "positions": [{"code": "20501", "anzahl": 2, "datum": "20251002"}],
     }
 
     fitted_calls = []
@@ -463,10 +479,6 @@ def test_muster13_back_side_fitted_table_rendering(tk_root):
     # Check date boxes in column 1: must be within x=264..378
     date_entries = [b for b in drawn_text_boxes if "2025" in str(b[1])]
     assert len(date_entries) >= 2
-    for box, text in date_entries:
+    for box, _text in date_entries:
         assert box[0] >= 264, f"Date box starts to the left of the column divider line (264): {box}"
         assert box[0] + box[2] <= 378, f"Date box exceeds column right divider line (378): {box}"
-
-
-
-

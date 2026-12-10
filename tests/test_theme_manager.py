@@ -1,7 +1,6 @@
-import os
-import tempfile
 import tkinter as tk
 from unittest.mock import patch
+
 import pytest
 
 from py_esol import theme as theme_manager

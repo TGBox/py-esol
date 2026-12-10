@@ -1,15 +1,15 @@
 import json
-import os
 import sys
 import tkinter as tk
-from tkinter import ttk
 from pathlib import Path
-from typing import Dict, Any, Optional
+from tkinter import ttk
+from typing import Any
+
 from py_esol.i18n import tr
 
 CONFIG_FILE = Path.home() / ".pyesol_config.json"
 
-DARK_COLORS: Dict[str, str] = {
+DARK_COLORS: dict[str, str] = {
     "bg": "#1e1e2e",
     "card_bg": "#28283d",
     "fg": "#cdd6f4",
@@ -32,7 +32,7 @@ DARK_COLORS: Dict[str, str] = {
     "log_ok": "#a6e3a1",
 }
 
-LIGHT_COLORS: Dict[str, str] = {
+LIGHT_COLORS: dict[str, str] = {
     "bg": "#f4f4f6",
     "card_bg": "#ffffff",
     "fg": "#1c1c1e",
@@ -56,7 +56,7 @@ LIGHT_COLORS: Dict[str, str] = {
 }
 
 
-def load_config() -> Dict[str, Any]:
+def load_config() -> dict[str, Any]:
     """Loads configuration from user's home directory config file."""
     try:
         return json.loads(CONFIG_FILE.read_text(encoding="utf-8")) if CONFIG_FILE.is_file() else {}
@@ -64,13 +64,18 @@ def load_config() -> Dict[str, Any]:
         return {}
 
 
-def save_config(config: Dict[str, Any]) -> None:
+def save_config(config: dict[str, Any]) -> None:
     """Saves configuration to user's home directory config file."""
     try:
         data = {**load_config(), **config}
         CONFIG_FILE.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
     except Exception as e:
-        print(tr("Warning: Could not save config to {CONFIG_FILE}: {e}").format(CONFIG_FILE=CONFIG_FILE, e=e), file=sys.stderr)
+        print(
+            tr("Warning: Could not save config to {CONFIG_FILE}: {e}").format(
+                CONFIG_FILE=CONFIG_FILE, e=e
+            ),
+            file=sys.stderr,
+        )
 
 
 def get_current_theme() -> str:
@@ -84,14 +89,14 @@ def set_current_theme(mode: str) -> None:
     save_config({"theme": mode})
 
 
-def get_theme_colors(mode: Optional[str] = None) -> Dict[str, str]:
+def get_theme_colors(mode: str | None = None) -> dict[str, str]:
     """Returns color dictionary for given mode or current active mode."""
     if mode is None:
         mode = get_current_theme()
     return DARK_COLORS if mode == "dark" else LIGHT_COLORS
 
 
-def apply_theme(root: tk.Tk | tk.Toplevel, mode: Optional[str] = None) -> str:
+def apply_theme(root: tk.Tk | tk.Toplevel, mode: str | None = None) -> str:
     """
     Applies TTK style and root window background colors based on mode.
     Returns active theme mode ('dark' or 'light').
@@ -106,7 +111,7 @@ def apply_theme(root: tk.Tk | tk.Toplevel, mode: Optional[str] = None) -> str:
 
     # Configure TTK Styles
     style = ttk.Style(root)
-    
+
     # Use 'clam' theme if available for consistent styling across platforms
     available_themes = style.theme_names()
     if "clam" in available_themes:
@@ -115,7 +120,12 @@ def apply_theme(root: tk.Tk | tk.Toplevel, mode: Optional[str] = None) -> str:
     # Frame & LabelFrame
     style.configure("TFrame", background=colors["bg"])
     style.configure("TLabelframe", background=colors["card_bg"], bordercolor=colors["btn_bg"])
-    style.configure("TLabelframe.Label", background=colors["card_bg"], foreground=colors["fg"], font=("Segoe UI", 9, "bold"))
+    style.configure(
+        "TLabelframe.Label",
+        background=colors["card_bg"],
+        foreground=colors["fg"],
+        font=("Segoe UI", 9, "bold"),
+    )
 
     # Labels
     style.configure("TLabel", background=colors["card_bg"], foreground=colors["fg"])

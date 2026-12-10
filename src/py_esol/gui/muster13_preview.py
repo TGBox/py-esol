@@ -3,18 +3,18 @@
 and assets/Muster13_2_1280x1280.jpg (back).
 """
 
-import os
-import sys
-from datetime import datetime, timedelta
 import tkinter as tk
+from datetime import datetime, timedelta
+from pathlib import Path
 from tkinter import messagebox, ttk
-from typing import Any, Dict, List, Optional
+from typing import Any
+
 from PIL import Image, ImageDraw, ImageFont, ImageTk
 
-from py_esol.core import code_lists
 from py_esol import theme as theme_manager
-from py_esol.core.support import translate_error
+from py_esol.core import code_lists
 from py_esol.core.correction import format_date_german
+from py_esol.core.support import translate_error
 from py_esol.i18n import tr
 
 _MONO = ("Consolas", 10)
@@ -24,9 +24,10 @@ _UI_B = ("Segoe UI", 9, "bold")
 
 _LEVEL_ICON = {"fehler": "⛔", "warnung": "⚠️", "info": "ℹ️"}
 _LEVEL_RANK = {"fehler": 0, "warnung": 1, "info": 2}
+_FontType = ImageFont.FreeTypeFont | ImageFont.ImageFont
 
 # Default fallback bounding boxes (abs_x, abs_y, abs_w, abs_h) for Muster 13 prescription
-DEFAULT_MUSTER13_BOXES: Dict[str, tuple] = {
+DEFAULT_MUSTER13_BOXES: dict[str, tuple] = {
     "krankenkasse": (249, 56, 478, 43),
     "versicherter_name": (252, 116, 334, 102),
     "geb_datum": (588, 151, 137, 69),
@@ -87,7 +88,7 @@ DEFAULT_MUSTER13_BOXES: Dict[str, tuple] = {
 class ScrollableFrame(ttk.Frame):
     """Vertically scrollable container — the prescription sheet is taller than the tab."""
 
-    def __init__(self, parent: tk.Widget):
+    def __init__(self, parent: tk.Misc) -> None:
         super().__init__(parent)
 
         self.canvas = tk.Canvas(self, highlightthickness=0, borderwidth=0)
@@ -107,13 +108,13 @@ class ScrollableFrame(ttk.Frame):
         self.bind_all("<Button-4>", self._on_wheel, add="+")
         self.bind_all("<Button-5>", self._on_wheel, add="+")
 
-    def _on_inner_configure(self, _event=None):
+    def _on_inner_configure(self, _event: tk.Event[Any] | None = None) -> None:
         self.canvas.configure(scrollregion=self.canvas.bbox("all"))
 
-    def _on_canvas_configure(self, event):
+    def _on_canvas_configure(self, event: tk.Event[Any]) -> None:
         self.canvas.itemconfig(self._window, width=event.width)
 
-    def _on_wheel(self, event):
+    def _on_wheel(self, event: tk.Event[Any]) -> None:
         widget = getattr(event, "widget", None)
         if not self._handles(widget):
             return
@@ -125,7 +126,7 @@ class ScrollableFrame(ttk.Frame):
         if steps:
             self.canvas.yview_scroll(steps, "units")
 
-    def _handles(self, widget) -> bool:
+    def _handles(self, widget: Any) -> bool:
         """Return True if mouse wheel events should scroll this container.
 
         The widget must lie inside this frame and not be a scrollable widget itself.
@@ -145,10 +146,10 @@ class ScrollableFrame(ttk.Frame):
             node = getattr(node, "master", None)
         return True
 
-    def scroll_to_top(self):
+    def scroll_to_top(self) -> None:
         self.canvas.yview_moveto(0.0)
 
-    def apply_theme(self, colors: Dict[str, str]):
+    def apply_theme(self, colors: dict[str, str]) -> None:
         self.canvas.configure(background=colors["bg"])
 
 
@@ -158,18 +159,18 @@ class Muster13PreviewFrame(ttk.Frame):
     Renders calibrated image overlays (front and back) with zoom and pan support.
     """
 
-    def __init__(self, parent: tk.Widget):
+    def __init__(self, parent: tk.Misc) -> None:
         super().__init__(parent, padding=10)
 
-        self.current_beleg: Optional[Dict[str, Any]] = None
-        self.validation_errors: List[str] = []
+        self.current_beleg: dict[str, Any] | None = None
+        self.validation_errors: list[str] = []
 
         # Internal state
         self.active_side: str = "front"  # "front" or "back"
-        self.zoom_mode: str = "fit"      # "fit" (fit to window) or "100" (original 1280x1280)
+        self.zoom_mode: str = "fit"  # "fit" (fit to window) or "100" (original 1280x1280)
         self.zoom_factor: float = 1.0
-        self.current_rendered_image: Optional[Image.Image] = None
-        self.photo_image: Optional[ImageTk.PhotoImage] = None
+        self.current_rendered_image: Image.Image | None = None
+        self.photo_image: ImageTk.PhotoImage | None = None
 
         from py_esol.paths import get_asset_path
 
@@ -178,7 +179,7 @@ class Muster13PreviewFrame(ttk.Frame):
 
         self._setup_ui()
 
-    def _setup_ui(self):
+    def _setup_ui(self) -> None:
         # -------------------------------------------------------------
         # Header / Control Toolbar
         # -------------------------------------------------------------
@@ -193,7 +194,10 @@ class Muster13PreviewFrame(ttk.Frame):
         ).pack(side="left", padx=(0, 15))
 
         self.lbl_beleg_nr = ttk.Label(
-            toolbar, text=tr("No record selected"), font=("Consolas", 10, "bold"), foreground="#0275d8"
+            toolbar,
+            text=tr("No record selected"),
+            font=("Consolas", 10, "bold"),
+            foreground="#0275d8",
         )
         self.lbl_beleg_nr.pack(side="left", padx=(0, 15))
 
@@ -202,7 +206,9 @@ class Muster13PreviewFrame(ttk.Frame):
         side_frame.pack(side="left", padx=5)
 
         self.btn_side_front = ttk.Button(
-            side_frame, text=tr("📜 Front (Muster 13)"), command=lambda: self._set_active_side("front")
+            side_frame,
+            text=tr("📜 Front (Muster 13)"),
+            command=lambda: self._set_active_side("front"),
         )
         self.btn_side_front.pack(side="left", padx=2)
 
@@ -218,9 +224,7 @@ class Muster13PreviewFrame(ttk.Frame):
         self.btn_export.pack(side="right", padx=5)
 
         # Zoom Toggle Button
-        self.btn_zoom = ttk.Button(
-            toolbar, text=tr("🔍 Fit window"), command=self._toggle_zoom
-        )
+        self.btn_zoom = ttk.Button(toolbar, text=tr("🔍 Fit window"), command=self._toggle_zoom)
         self.btn_zoom.pack(side="right", padx=5)
 
         # Interactive Calibrator Button
@@ -236,8 +240,12 @@ class Muster13PreviewFrame(ttk.Frame):
         canvas_container.pack(fill="both", expand=True, pady=(0, 8))
 
         self.canvas = tk.Canvas(canvas_container, bg="#1e1e1e", highlightthickness=0)
-        self.h_scroll = ttk.Scrollbar(canvas_container, orient="horizontal", command=self.canvas.xview)
-        self.v_scroll = ttk.Scrollbar(canvas_container, orient="vertical", command=self.canvas.yview)
+        self.h_scroll = ttk.Scrollbar(
+            canvas_container, orient="horizontal", command=self.canvas.xview
+        )
+        self.v_scroll = ttk.Scrollbar(
+            canvas_container, orient="vertical", command=self.canvas.yview
+        )
 
         self.canvas.configure(xscrollcommand=self.h_scroll.set, yscrollcommand=self.v_scroll.set)
 
@@ -267,7 +275,7 @@ class Muster13PreviewFrame(ttk.Frame):
         sum_frame = ttk.LabelFrame(self, text=tr(" Master data & billing "), padding=6)
         sum_frame.pack(fill="x", pady=(0, 4))
 
-        pad = {"padx": 6, "pady": 2}
+        pad: dict[str, Any] = {"padx": 6, "pady": 2}
 
         # Row 0: Patient & health insurer (API contracts / test compatibility)
         ttk.Label(sum_frame, text=tr("Name:")).grid(row=0, column=0, sticky="w", **pad)
@@ -290,22 +298,32 @@ class Muster13PreviewFrame(ttk.Frame):
         self.lbl_zuz_status = ttk.Label(sum_frame, text="-", font=("Segoe UI", 9))
         self.lbl_zuz_status.grid(row=1, column=0, columnspan=2, sticky="w", **pad)
 
-        self.lbl_brutto = ttk.Label(sum_frame, text=tr("Gross: 0,00 €"), font=("Consolas", 9, "bold"))
+        self.lbl_brutto = ttk.Label(
+            sum_frame, text=tr("Gross: 0,00 €"), font=("Consolas", 9, "bold")
+        )
         self.lbl_brutto.grid(row=1, column=2, columnspan=2, sticky="w", **pad)
 
         self.lbl_proz_zuz = ttk.Label(sum_frame, text="10%: 0,00 €", font=("Segoe UI", 9))
         self.lbl_proz_zuz.grid(row=1, column=4, sticky="w", **pad)
 
-        self.lbl_pausch_zuz = ttk.Label(sum_frame, text=tr("€10 flat fee: 10,00 €"), font=("Segoe UI", 9))
+        self.lbl_pausch_zuz = ttk.Label(
+            sum_frame, text=tr("€10 flat fee: 10,00 €"), font=("Segoe UI", 9)
+        )
         self.lbl_pausch_zuz.grid(row=1, column=5, sticky="w", **pad)
 
         self.lbl_total_zuz = ttk.Label(
-            sum_frame, text=tr("Co-payment: 0,00 €"), font=("Consolas", 9, "bold"), foreground="#d9534f"
+            sum_frame,
+            text=tr("Co-payment: 0,00 €"),
+            font=("Consolas", 9, "bold"),
+            foreground="#d9534f",
         )
         self.lbl_total_zuz.grid(row=1, column=6, sticky="w", **pad)
 
         self.lbl_netto = ttk.Label(
-            sum_frame, text=tr("Insurer share: 0,00 €"), font=("Consolas", 9, "bold"), foreground="#5cb85c"
+            sum_frame,
+            text=tr("Insurer share: 0,00 €"),
+            font=("Consolas", 9, "bold"),
+            foreground="#5cb85c",
         )
         self.lbl_netto.grid(row=1, column=7, sticky="w", **pad)
 
@@ -318,10 +336,15 @@ class Muster13PreviewFrame(ttk.Frame):
 
         # Error notification banner inside Muster 13 form
         self.err_banner = ttk.Label(
-            self, text="", font=("Segoe UI", 9, "bold"), background="#f8d7da", foreground="#721c24", padding=6
+            self,
+            text="",
+            font=("Segoe UI", 9, "bold"),
+            background="#f8d7da",
+            foreground="#721c24",
+            padding=6,
         )
 
-    def _update_codelisten_hint(self):
+    def _update_codelisten_hint(self) -> None:
         """Update the hint line showing loaded code lists and HMP prices."""
         err = code_lists.last_error()
         if err:
@@ -342,15 +365,18 @@ class Muster13PreviewFrame(ttk.Frame):
 
         self.lbl_codelisten.config(text="   ·   ".join(parts))
 
-    def _open_calibrator(self):
+    def _open_calibrator(self) -> None:
         try:
             from py_esol.tools.calibrate_muster13 import Muster13CalibratorDialog
+
             dlg = Muster13CalibratorDialog(self)
             dlg.grab_set()
         except Exception as err:
-            theme_manager.messagebox.showerror(tr("Error opening"), tr("Calibrator could not be opened: {err}").format(err=err))
+            messagebox.showerror(
+                tr("Error opening"), tr("Calibrator could not be opened: {err}").format(err=err)
+            )
 
-    def apply_theme(self, mode: Optional[str] = None):
+    def apply_theme(self, mode: str | None = None) -> None:
         colors = theme_manager.get_theme_colors(mode)
         active_mode = mode or theme_manager.get_current_theme()
         if active_mode == "dark":
@@ -372,25 +398,27 @@ class Muster13PreviewFrame(ttk.Frame):
         if self.current_beleg:
             self._render_active_beleg()
 
-    def _set_active_side(self, side: str):
+    def _set_active_side(self, side: str) -> None:
         if self.active_side != side:
             self.active_side = side
             self._render_active_beleg()
 
-    def _on_pan_start(self, event):
+    def _on_pan_start(self, event: tk.Event[Any]) -> None:
         self.canvas.scan_mark(event.x, event.y)
 
-    def _on_pan_move(self, event):
+    def _on_pan_move(self, event: tk.Event[Any]) -> None:
         self.canvas.scan_dragto(event.x, event.y, gain=1)
 
-    def _on_mousewheel(self, event):
+    def _on_mousewheel(self, event: tk.Event[Any]) -> None:
         state = getattr(event, "state", 0)
         # Control key held -> zoom
         if state & 0x0004:
-            return self._on_ctrl_mousewheel(event)
+            self._on_ctrl_mousewheel(event)
+            return
         # Alt or Shift key held -> horizontal scroll
         if (state & 0x20000) or (state & 0x0008) or (state & 0x0001):
-            return self._on_alt_mousewheel(event)
+            self._on_alt_mousewheel(event)
+            return
 
         # Vertical scroll
         delta = getattr(event, "delta", 0)
@@ -402,26 +430,26 @@ class Muster13PreviewFrame(ttk.Frame):
             steps = -1 if delta > 0 else 1
         self.canvas.yview_scroll(steps, "units")
 
-    def _on_alt_mousewheel(self, event):
+    def _on_alt_mousewheel(self, event: tk.Event[Any]) -> None:
         delta = getattr(event, "delta", 0)
         steps = -1 if delta > 0 else 1
         self.canvas.xview_scroll(steps, "units")
 
-    def _on_ctrl_mousewheel(self, event):
+    def _on_ctrl_mousewheel(self, event: tk.Event[Any]) -> None:
         delta = getattr(event, "delta", 0)
         if delta > 0 or getattr(event, "num", None) == 4:
             self._zoom_by(1.15)
         else:
             self._zoom_by(1.0 / 1.15)
 
-    def _zoom_by(self, factor: float):
+    def _zoom_by(self, factor: float) -> None:
         self.zoom_mode = "custom"
         self.zoom_factor = max(0.2, min(self.zoom_factor * factor, 4.0))
         pct = int(self.zoom_factor * 100)
         self.btn_zoom.config(text=f"🔍 {pct}%")
         self._update_canvas_display()
 
-    def _toggle_zoom(self):
+    def _toggle_zoom(self) -> None:
         if self.zoom_mode == "fit":
             self.zoom_mode = "100"
             self.zoom_factor = 1.0
@@ -432,14 +460,14 @@ class Muster13PreviewFrame(ttk.Frame):
             self.btn_zoom.config(text=tr("🔍 Fit window"))
         self._update_canvas_display()
 
-    def _on_canvas_configure(self, event):
+    def _on_canvas_configure(self, event: tk.Event[Any]) -> None:
         if self.zoom_mode == "fit" and self.current_rendered_image:
             new_size = (event.width, event.height)
             if getattr(self, "_last_canvas_size", None) != new_size:
                 self._last_canvas_size = new_size
                 self._update_canvas_display()
 
-    def load_beleg(self, beleg: Dict[str, Any], validation_errors: Optional[List[str]] = None):
+    def load_beleg(self, beleg: dict[str, Any], validation_errors: list[str] | None = None) -> None:
         """Populate the virtual prescription sheet with the selected record's data."""
         self.current_beleg = beleg
         self.validation_errors = validation_errors or []
@@ -484,11 +512,21 @@ class Muster13PreviewFrame(ttk.Frame):
         total_copay = float(beleg.get("total_zuzahlung", 0.0))
         net = round(gross - total_copay, 2)
 
-        self.lbl_brutto.config(text=tr("Gross: {brutto:.2f} €").format(brutto=gross).replace(".", ","))
+        self.lbl_brutto.config(
+            text=tr("Gross: {brutto:.2f} €").format(brutto=gross).replace(".", ",")
+        )
         self.lbl_proz_zuz.config(text=f"10%: {pct_copay:.2f} €".replace(".", ","))
-        self.lbl_pausch_zuz.config(text=tr("€10 flat fee: {pausch_zuz:.2f} €").format(pausch_zuz=flat_copay).replace(".", ","))
-        self.lbl_total_zuz.config(text=tr("Co-payment: {tot_zuz:.2f} €").format(tot_zuz=total_copay).replace(".", ","))
-        self.lbl_netto.config(text=tr("Insurer share: {netto:.2f} €").format(netto=net).replace(".", ","))
+        self.lbl_pausch_zuz.config(
+            text=tr("€10 flat fee: {pausch_zuz:.2f} €")
+            .format(pausch_zuz=flat_copay)
+            .replace(".", ",")
+        )
+        self.lbl_total_zuz.config(
+            text=tr("Co-payment: {tot_zuz:.2f} €").format(tot_zuz=total_copay).replace(".", ",")
+        )
+        self.lbl_netto.config(
+            text=tr("Insurer share: {netto:.2f} €").format(netto=net).replace(".", ",")
+        )
 
         # Error banner if errors apply to this record
         matching = [e for e in self.validation_errors if record_nr in e]
@@ -502,18 +540,21 @@ class Muster13PreviewFrame(ttk.Frame):
         # Rebuild and render image overlay
         self._render_active_beleg()
 
-    def _get_fonts(self):
+    def _get_fonts(self) -> tuple[_FontType, _FontType, _FontType]:
         """Monospace fonts for prescription printing."""
+        font_regular: _FontType
+        font_bold: _FontType
+        font_small: _FontType
         try:
             font_regular = ImageFont.truetype("consola.ttf", 20)
             font_bold = ImageFont.truetype("consolab.ttf", 21)
             font_small = ImageFont.truetype("consola.ttf", 16)
-        except IOError:
+        except OSError:
             try:
                 font_regular = ImageFont.truetype("arial.ttf", 18)
                 font_bold = ImageFont.truetype("arialbd.ttf", 19)
                 font_small = ImageFont.truetype("arial.ttf", 15)
-            except IOError:
+            except OSError:
                 font_regular = font_bold = font_small = ImageFont.load_default()
 
         return font_regular, font_bold, font_small
@@ -521,15 +562,22 @@ class Muster13PreviewFrame(ttk.Frame):
     @classmethod
     def _get_handwriting_font(cls, size: int = 22) -> Any:
         """Handwriting font for signatures (e.g. Segoe Script, Ink Free, or italic fallback)."""
-        candidates = ("segoesc.ttf", "Inkfree.ttf", "segoescb.ttf", "BRUSHSCI.TTF", "LHANDW.TTF", "ariali.ttf")
+        candidates = (
+            "segoesc.ttf",
+            "Inkfree.ttf",
+            "segoescb.ttf",
+            "BRUSHSCI.TTF",
+            "LHANDW.TTF",
+            "ariali.ttf",
+        )
         for fname in candidates:
             try:
                 return ImageFont.truetype(fname, size)
-            except IOError:
+            except OSError:
                 continue
         try:
             return ImageFont.truetype("arial.ttf", size)
-        except IOError:
+        except OSError:
             return ImageFont.load_default()
 
     @classmethod
@@ -537,13 +585,13 @@ class Muster13PreviewFrame(ttk.Frame):
         """Compact sans-serif font for practice stamps."""
         try:
             return ImageFont.truetype("arial.ttf", size)
-        except IOError:
+        except OSError:
             try:
                 return ImageFont.truetype("consola.ttf", size)
-            except IOError:
+            except OSError:
                 return ImageFont.load_default()
 
-    def _render_active_beleg(self):
+    def _render_active_beleg(self) -> None:
         if not self.current_beleg:
             return
 
@@ -558,27 +606,30 @@ class Muster13PreviewFrame(ttk.Frame):
         self.current_rendered_image = img
         self._update_canvas_display()
 
-    def _get_krankenkasse_name(self, beleg: Dict[str, Any]) -> str:
+    def _get_krankenkasse_name(self, beleg: dict[str, Any]) -> str:
         """Resolve the health insurer / payer name from the IK."""
         for key in ("krankenkasse_name", "name_krankenkasse", "kassenname"):
             val = str(beleg.get(key, "")).strip()
             if val:
                 return val
 
-        ik = str(beleg.get("krankenkasse_ik") or beleg.get("kostentraeger_ik") or beleg.get("ik") or "").strip()
+        ik = str(
+            beleg.get("krankenkasse_ik") or beleg.get("kostentraeger_ik") or beleg.get("ik") or ""
+        ).strip()
         name = code_lists.ik_name(ik)
         return name if name else (f"Krankenkasse (IK {ik})" if ik else "Krankenkasse")
 
-    def _load_calibrated_coords(self) -> Dict[str, tuple]:
-        """Load custom calibration coordinates (abs_x, abs_y, abs_w, abs_h) from assets/muster13_coords.json."""
+    def _load_calibrated_coords(self) -> dict[str, tuple]:
+        """Load custom calibration coordinates (abs_x, abs_y, abs_w, abs_h) from JSON."""
         from py_esol.paths import get_asset_path
 
         coords = dict(DEFAULT_MUSTER13_BOXES)
-        json_path = str(get_asset_path("muster13_coords.json"))
-        if os.path.exists(json_path):
+        json_path = get_asset_path("muster13_coords.json")
+        if json_path.exists():
             try:
                 import json
-                with open(json_path, "r", encoding="utf-8") as f:
+
+                with json_path.open(encoding="utf-8") as f:
                     data = json.load(f)
                     fields = data.get("fields", {})
                     for k, v in fields.items():
@@ -618,11 +669,11 @@ class Muster13PreviewFrame(ttk.Frame):
     @staticmethod
     def _draw_checkbox(
         draw: ImageDraw.ImageDraw,
-        box: tuple,
+        box: tuple[int, ...],
         char: str = "X",
-        fill: tuple = (180, 20, 20),
+        fill: tuple[int, ...] = (180, 20, 20),
         font: Any = None,
-    ):
+    ) -> None:
         """Center an 'X' mark horizontally and vertically inside the checkbox (x, y, w, h)."""
         if len(box) >= 4:
             x, y, w, h = box[0], box[1], box[2], box[3]
@@ -640,7 +691,9 @@ class Muster13PreviewFrame(ttk.Frame):
         draw.text((center_x, center_y), char, fill=fill, font=font)
 
     @staticmethod
-    def _wrap_text_lines(draw: ImageDraw.ImageDraw, text: str, font: Any, max_width: int) -> List[str]:
+    def _wrap_text_lines(
+        draw: ImageDraw.ImageDraw, text: str, font: Any, max_width: int
+    ) -> list[str]:
         """Wrap text at existing newlines and max pixel width (word wrap)."""
         lines = []
         for raw_line in str(text).split("\n"):
@@ -672,13 +725,13 @@ class Muster13PreviewFrame(ttk.Frame):
     def _draw_text_in_box(
         cls,
         draw: ImageDraw.ImageDraw,
-        box: tuple,
+        box: tuple[int, ...],
         text: str,
         font: Any,
-        fill: tuple = (5, 20, 90),
+        fill: tuple[int, ...] = (5, 20, 90),
         pad_x: int = 4,
         align_h: str = "left",
-    ):
+    ) -> None:
         """Render single-line or multi-line text inside a bounding box (x, y, w, h).
 
         - Multi-line text wraps automatically at max_width (w - 2 * pad_x).
@@ -703,7 +756,9 @@ class Muster13PreviewFrame(ttk.Frame):
 
         n_lines = len(lines)
         # Vertical start: center of text block aligns with vertical center of box
-        y_start = (y + h / 2.0) - ((n_lines - 1) * line_spacing / 2.0 + (sample_bb[1] + sample_bb[3]) / 2.0)
+        y_start = (y + h / 2.0) - (
+            (n_lines - 1) * line_spacing / 2.0 + (sample_bb[1] + sample_bb[3]) / 2.0
+        )
 
         for i, line in enumerate(lines):
             cur_y = y_start + i * line_spacing
@@ -720,13 +775,13 @@ class Muster13PreviewFrame(ttk.Frame):
     def _draw_comb_digits(
         cls,
         draw: ImageDraw.ImageDraw,
-        dividers: List[int],
+        dividers: list[int],
         y: int,
         h: int,
         text: str,
         font: Any,
-        fill: tuple = (5, 20, 90),
-    ):
+        fill: tuple[int, ...] = (5, 20, 90),
+    ) -> None:
         """Place individual digits centered inside the comb boxes defined by dividers.
 
         dividers: list of X coordinates for vertical divider lines (N+1 for N boxes).
@@ -751,13 +806,13 @@ class Muster13PreviewFrame(ttk.Frame):
     def _draw_fitted_text(
         cls,
         img_target: Image.Image,
-        box: tuple,
+        box: tuple[int, ...],
         text: str,
         font: Any,
-        fill: tuple = (5, 20, 90),
+        fill: tuple[int, ...] = (5, 20, 90),
         pad_x: int = 4,
         align_h: str = "center",
-    ):
+    ) -> None:
         """Render single-line text in a bounding box (x, y, w, h).
 
         If the text width exceeds box width (w - 2 * pad_x), scales the rendered
@@ -771,8 +826,8 @@ class Muster13PreviewFrame(ttk.Frame):
 
         dummy_draw = ImageDraw.Draw(img_target)
         bb = dummy_draw.textbbox((0, 0), text, font=font)
-        tw = max(bb[2] - bb[0], 1)
-        th = max(bb[3] - bb[1], 1)
+        tw = max(int(bb[2] - bb[0]), 1)
+        th = max(int(bb[3] - bb[1]), 1)
 
         if tw <= max_w:
             cls._draw_text_in_box(
@@ -809,10 +864,14 @@ class Muster13PreviewFrame(ttk.Frame):
             img_target.paste(txt_scaled, (pos_x, pos_y), txt_scaled)
 
     def _render_front_side(
-        self, beleg: Dict[str, Any], font_reg, font_bold, font_small
+        self,
+        beleg: dict[str, Any],
+        font_reg: _FontType,
+        font_bold: _FontType,
+        font_small: _FontType,
     ) -> Image.Image:
         """Render the front side of the Muster 13 prescription sheet with dark ink."""
-        if os.path.exists(self.path_front_asset):
+        if Path(self.path_front_asset).exists():
             base_img = Image.open(self.path_front_asset).convert("RGB")
         else:
             base_img = Image.new("RGB", (1280, 1280), color=(245, 245, 220))
@@ -820,8 +879,8 @@ class Muster13PreviewFrame(ttk.Frame):
         draw = ImageDraw.Draw(base_img)
 
         # Always use dark prescription ink (dark blue/black)
-        ink_color = (5, 20, 90)       # Dark blue dot-matrix / laser ink
-        check_color = (180, 20, 20)   # Red checkmark
+        ink_color = (5, 20, 90)  # Dark blue dot-matrix / laser ink
+        check_color = (180, 20, 20)  # Red checkmark
 
         # Dynamically loaded mouse-calibrated coordinates (if present)
         c = self._load_calibrated_coords()
@@ -860,27 +919,49 @@ class Muster13PreviewFrame(ttk.Frame):
         )
 
         # 4. Payer IK / insured ID / status
-        ik_str = str(beleg.get("kostentraeger_ik") or beleg.get("krankenkasse_ik") or beleg.get("ik", ""))
+        ik_str = str(
+            beleg.get("kostentraeger_ik") or beleg.get("krankenkasse_ik") or beleg.get("ik", "")
+        )
         self._draw_text_in_box(
-            draw, c.get("ik", DEFAULT_MUSTER13_BOXES["ik"]), ik_str or "-", font=font_reg, fill=ink_color
+            draw,
+            c.get("ik", DEFAULT_MUSTER13_BOXES["ik"]),
+            ik_str or "-",
+            font=font_reg,
+            fill=ink_color,
         )
         insured_nr = str(beleg.get("versichertennummer", ""))
         self._draw_text_in_box(
-            draw, c.get("vers_nr", DEFAULT_MUSTER13_BOXES["vers_nr"]), insured_nr or "-", font=font_reg, fill=ink_color
+            draw,
+            c.get("vers_nr", DEFAULT_MUSTER13_BOXES["vers_nr"]),
+            insured_nr or "-",
+            font=font_reg,
+            fill=ink_color,
         )
         status = str(beleg.get("versichertenstatus", ""))
         self._draw_text_in_box(
-            draw, c.get("status", DEFAULT_MUSTER13_BOXES["status"]), status or "-", font=font_reg, fill=ink_color
+            draw,
+            c.get("status", DEFAULT_MUSTER13_BOXES["status"]),
+            status or "-",
+            font=font_reg,
+            fill=ink_color,
         )
 
         # 5. BSNR / LANR / prescription date
         bsnr = str(beleg.get("bsnr", ""))
         self._draw_text_in_box(
-            draw, c.get("bsnr", DEFAULT_MUSTER13_BOXES["bsnr"]), bsnr or "-", font=font_reg, fill=ink_color
+            draw,
+            c.get("bsnr", DEFAULT_MUSTER13_BOXES["bsnr"]),
+            bsnr or "-",
+            font=font_reg,
+            fill=ink_color,
         )
         lanr = str(beleg.get("lanr", ""))
         self._draw_text_in_box(
-            draw, c.get("lanr", DEFAULT_MUSTER13_BOXES["lanr"]), lanr or "-", font=font_reg, fill=ink_color
+            draw,
+            c.get("lanr", DEFAULT_MUSTER13_BOXES["lanr"]),
+            lanr or "-",
+            font=font_reg,
+            fill=ink_color,
         )
         presc_date_raw = str(beleg.get("verordnungsdatum", ""))
         presc_date_fmt = format_date_german(presc_date_raw)
@@ -896,31 +977,55 @@ class Muster13PreviewFrame(ttk.Frame):
         zkz = str(beleg.get("zuzahlungskennzeichen", "2"))
         if zkz in ["0", "1"]:
             self._draw_checkbox(
-                draw, c.get("zuz_frei", DEFAULT_MUSTER13_BOXES["zuz_frei"]), "X", fill=check_color, font=font_bold
+                draw,
+                c.get("zuz_frei", DEFAULT_MUSTER13_BOXES["zuz_frei"]),
+                "X",
+                fill=check_color,
+                font=font_bold,
             )
         else:
             self._draw_checkbox(
-                draw, c.get("zuz_pflicht", DEFAULT_MUSTER13_BOXES["zuz_pflicht"]), "X", fill=check_color, font=font_bold
+                draw,
+                c.get("zuz_pflicht", DEFAULT_MUSTER13_BOXES["zuz_pflicht"]),
+                "X",
+                fill=check_color,
+                font=font_bold,
             )
 
         if beleg.get("unfallfolgen"):
             self._draw_checkbox(
-                draw, c.get("unfallfolgen", DEFAULT_MUSTER13_BOXES["unfallfolgen"]), "X", fill=check_color, font=font_bold
+                draw,
+                c.get("unfallfolgen", DEFAULT_MUSTER13_BOXES["unfallfolgen"]),
+                "X",
+                fill=check_color,
+                font=font_bold,
             )
         if beleg.get("bvg"):
             self._draw_checkbox(
-                draw, c.get("bvg", DEFAULT_MUSTER13_BOXES["bvg"]), "X", fill=check_color, font=font_bold
+                draw,
+                c.get("bvg", DEFAULT_MUSTER13_BOXES["bvg"]),
+                "X",
+                fill=check_color,
+                font=font_bold,
             )
 
         # 7. Checkboxes: prescription type
         presc_type = str(beleg.get("verordnungsart", "1"))
         if presc_type in ("1", "01"):
             self._draw_checkbox(
-                draw, c.get("v_art_erst", DEFAULT_MUSTER13_BOXES["v_art_erst"]), "X", fill=check_color, font=font_bold
+                draw,
+                c.get("v_art_erst", DEFAULT_MUSTER13_BOXES["v_art_erst"]),
+                "X",
+                fill=check_color,
+                font=font_bold,
             )
         elif presc_type in ("2", "02"):
             self._draw_checkbox(
-                draw, c.get("v_art_folge", DEFAULT_MUSTER13_BOXES["v_art_folge"]), "X", fill=check_color, font=font_bold
+                draw,
+                c.get("v_art_folge", DEFAULT_MUSTER13_BOXES["v_art_folge"]),
+                "X",
+                fill=check_color,
+                font=font_bold,
             )
 
         # 8. Checkboxes: remedy area
@@ -931,15 +1036,27 @@ class Muster13PreviewFrame(ttk.Frame):
 
         if "54001" in str(beleg.get("positions", [])) or remedy_area == "2":
             self._draw_checkbox(
-                draw, c.get("hm_ergo", DEFAULT_MUSTER13_BOXES["hm_ergo"]), "X", fill=check_color, font=font_bold
+                draw,
+                c.get("hm_ergo", DEFAULT_MUSTER13_BOXES["hm_ergo"]),
+                "X",
+                fill=check_color,
+                font=font_bold,
             )
         elif "40101" in str(beleg.get("positions", [])) or remedy_area == "3":
             self._draw_checkbox(
-                draw, c.get("hm_logo", DEFAULT_MUSTER13_BOXES["hm_logo"]), "X", fill=check_color, font=font_bold
+                draw,
+                c.get("hm_logo", DEFAULT_MUSTER13_BOXES["hm_logo"]),
+                "X",
+                fill=check_color,
+                font=font_bold,
             )
         else:
             self._draw_checkbox(
-                draw, c.get("hm_physio", DEFAULT_MUSTER13_BOXES["hm_physio"]), "X", fill=check_color, font=font_bold
+                draw,
+                c.get("hm_physio", DEFAULT_MUSTER13_BOXES["hm_physio"]),
+                "X",
+                fill=check_color,
+                font=font_bold,
             )
 
         # 9. Diagnoses & leading symptoms
@@ -949,7 +1066,10 @@ class Muster13PreviewFrame(ttk.Frame):
 
         # Diagnosis centered in the first table field
         diag_text = f"{icd} {leading_sym}".strip() if icd or leading_sym else ""
-        box_diag = c.get("diag_freitext_row1", c.get("diag_freitext", DEFAULT_MUSTER13_BOXES["diag_freitext_row1"]))
+        box_diag = c.get(
+            "diag_freitext_row1",
+            c.get("diag_freitext", DEFAULT_MUSTER13_BOXES["diag_freitext_row1"]),
+        )
         self._draw_text_in_box(
             draw,
             box_diag,
@@ -978,15 +1098,27 @@ class Muster13PreviewFrame(ttk.Frame):
         ls_combo = str(beleg.get("leitsymptomatik_kombi", "a")).lower()
         if "a" in ls_combo:
             self._draw_checkbox(
-                draw, c.get("leitsymp_a", DEFAULT_MUSTER13_BOXES["leitsymp_a"]), "X", fill=check_color, font=font_bold
+                draw,
+                c.get("leitsymp_a", DEFAULT_MUSTER13_BOXES["leitsymp_a"]),
+                "X",
+                fill=check_color,
+                font=font_bold,
             )
         if "b" in ls_combo:
             self._draw_checkbox(
-                draw, c.get("leitsymp_b", DEFAULT_MUSTER13_BOXES["leitsymp_b"]), "X", fill=check_color, font=font_bold
+                draw,
+                c.get("leitsymp_b", DEFAULT_MUSTER13_BOXES["leitsymp_b"]),
+                "X",
+                fill=check_color,
+                font=font_bold,
             )
         if "c" in ls_combo:
             self._draw_checkbox(
-                draw, c.get("leitsymp_c", DEFAULT_MUSTER13_BOXES["leitsymp_c"]), "X", fill=check_color, font=font_bold
+                draw,
+                c.get("leitsymp_c", DEFAULT_MUSTER13_BOXES["leitsymp_c"]),
+                "X",
+                fill=check_color,
+                font=font_bold,
             )
 
         if leading_sym:
@@ -1071,7 +1203,7 @@ class Muster13PreviewFrame(ttk.Frame):
             "59702": "Ergotherapeutische Schienenbehandlung",
         }
 
-        def _resolve_pos_label(pos_dict: Dict[str, Any]) -> str:
+        def _resolve_pos_label(pos_dict: dict[str, Any]) -> str:
             code = str(pos_dict.get("code", "")).strip()
             if code in code_labels:
                 return code_labels[code]
@@ -1081,16 +1213,24 @@ class Muster13PreviewFrame(ttk.Frame):
             info = code_lists.position_info(code, abr)
             if info.get("bezeichnung"):
                 return info["bezeichnung"]
-            return f"Heilmittel Pos. {code}" if code else f"Behandlung ({pos_dict.get('tag', 'EHE')})"
+            return (
+                f"Heilmittel Pos. {code}" if code else f"Behandlung ({pos_dict.get('tag', 'EHE')})"
+            )
 
         # 1. Primary remedies in rows 1, 2, 3
         primary_rows = [
-            (c.get("hm_pos1_row1_label", DEFAULT_MUSTER13_BOXES["hm_pos1_row1_label"]),
-             c.get("hm_pos1_row1_anzahl", DEFAULT_MUSTER13_BOXES["hm_pos1_row1_anzahl"])),
-            (c.get("hm_pos1_row2_label", DEFAULT_MUSTER13_BOXES["hm_pos1_row2_label"]),
-             c.get("hm_pos1_row2_anzahl", DEFAULT_MUSTER13_BOXES["hm_pos1_row2_anzahl"])),
-            (c.get("hm_pos1_row3_label", DEFAULT_MUSTER13_BOXES["hm_pos1_row3_label"]),
-             c.get("hm_pos1_row3_anzahl", DEFAULT_MUSTER13_BOXES["hm_pos1_row3_anzahl"])),
+            (
+                c.get("hm_pos1_row1_label", DEFAULT_MUSTER13_BOXES["hm_pos1_row1_label"]),
+                c.get("hm_pos1_row1_anzahl", DEFAULT_MUSTER13_BOXES["hm_pos1_row1_anzahl"]),
+            ),
+            (
+                c.get("hm_pos1_row2_label", DEFAULT_MUSTER13_BOXES["hm_pos1_row2_label"]),
+                c.get("hm_pos1_row2_anzahl", DEFAULT_MUSTER13_BOXES["hm_pos1_row2_anzahl"]),
+            ),
+            (
+                c.get("hm_pos1_row3_label", DEFAULT_MUSTER13_BOXES["hm_pos1_row3_label"]),
+                c.get("hm_pos1_row3_anzahl", DEFAULT_MUSTER13_BOXES["hm_pos1_row3_anzahl"]),
+            ),
         ]
 
         for idx, pos in enumerate(primary_pos[:3]):
@@ -1098,7 +1238,9 @@ class Muster13PreviewFrame(ttk.Frame):
             label = _resolve_pos_label(pos)
             lbl_box, qty_box = primary_rows[idx]
             self._draw_text_in_box(draw, lbl_box, label, font=font_bold, fill=ink_color)
-            self._draw_text_in_box(draw, qty_box, f"{qty:g}", font=font_bold, fill=ink_color, align_h="center")
+            self._draw_text_in_box(
+                draw, qty_box, f"{qty:g}", font=font_bold, fill=ink_color, align_h="center"
+            )
 
         # 2. Supplementary remedy (if present)
         if supplementary_pos:
@@ -1108,10 +1250,20 @@ class Muster13PreviewFrame(ttk.Frame):
             lbl_supp_box = c.get("hm_pos2_label", DEFAULT_MUSTER13_BOXES["hm_pos2_label"])
             qty_supp_box = c.get("hm_pos2_anzahl", DEFAULT_MUSTER13_BOXES["hm_pos2_anzahl"])
             self._draw_text_in_box(draw, lbl_supp_box, label_supp, font=font_bold, fill=ink_color)
-            self._draw_text_in_box(draw, qty_supp_box, f"{qty_supp:g}", font=font_bold, fill=ink_color, align_h="center")
+            self._draw_text_in_box(
+                draw,
+                qty_supp_box,
+                f"{qty_supp:g}",
+                font=font_bold,
+                fill=ink_color,
+                align_h="center",
+            )
 
         # 12. Footer (service provider IK, physician stamp & signature)
-        ik_provider = str(beleg.get("leistungserbringer_ik") or beleg.get("ik_leistungserbringer", beleg.get("ik", "")))
+        ik_provider = str(
+            beleg.get("leistungserbringer_ik")
+            or beleg.get("ik_leistungserbringer", beleg.get("ik", ""))
+        )
         dividers_provider = [462, 492, 522, 553, 584, 614, 645, 675, 706, 736]
         self._draw_comb_digits(
             draw,
@@ -1159,10 +1311,14 @@ class Muster13PreviewFrame(ttk.Frame):
         return base_img
 
     def _render_back_side(
-        self, beleg: Dict[str, Any], font_reg, font_bold, font_small
+        self,
+        beleg: dict[str, Any],
+        font_reg: _FontType,
+        font_bold: _FontType,
+        font_small: _FontType,
     ) -> Image.Image:
-        """Render the back side of the Muster 13 prescription sheet (treatment confirmation & billing data)."""
-        if os.path.exists(self.path_back_asset):
+        """Render the back side of the Muster 13 prescription sheet."""
+        if Path(self.path_back_asset).exists():
             base_img = Image.open(self.path_back_asset).convert("RGB")
         else:
             base_img = Image.new("RGB", (1280, 1280), color=(245, 245, 220))
@@ -1191,7 +1347,7 @@ class Muster13PreviewFrame(ttk.Frame):
             "59702": "Ergotherapeutische Schienenbehandlung",
         }
 
-        def _resolve_pos_label(pos_dict: Dict[str, Any]) -> str:
+        def _resolve_pos_label(pos_dict: dict[str, Any]) -> str:
             code = str(pos_dict.get("code", "")).strip()
             if code in code_labels:
                 return code_labels[code]
@@ -1201,7 +1357,9 @@ class Muster13PreviewFrame(ttk.Frame):
             info = code_lists.position_info(code, abr)
             if info.get("bezeichnung"):
                 return info["bezeichnung"]
-            return f"Heilmittel Pos. {code}" if code else f"Behandlung ({pos_dict.get('tag', 'EHE')})"
+            return (
+                f"Heilmittel Pos. {code}" if code else f"Behandlung ({pos_dict.get('tag', 'EHE')})"
+            )
 
         font_hand_patient = self._get_handwriting_font(18)
 
@@ -1233,7 +1391,9 @@ class Muster13PreviewFrame(ttk.Frame):
                     sess_dt = parsed_dt + timedelta(days=i_sess * 3 + (1 if i_sess % 2 == 1 else 0))
                     cur_date = sess_dt.strftime("%d.%m.%Y")
                 else:
-                    cur_date = date_base or format_date_german(str(beleg.get("verordnungsdatum", "")))
+                    cur_date = date_base or format_date_german(
+                        str(beleg.get("verordnungsdatum", ""))
+                    )
 
                 # 1. Date centered in column 1 (x=264..378)
                 self._draw_text_in_box(
@@ -1281,7 +1441,27 @@ class Muster13PreviewFrame(ttk.Frame):
         # Invoice number (18 boxes at y=907, h=38)
         invoice_nr = str(beleg.get("rechnungsnummer", "")).strip()
         if invoice_nr:
-            dividers_rech = [234, 264, 295, 325, 356, 386, 417, 448, 478, 509, 539, 570, 601, 631, 661, 692, 723, 753, 784]
+            dividers_rech = [
+                234,
+                264,
+                295,
+                325,
+                356,
+                386,
+                417,
+                448,
+                478,
+                509,
+                539,
+                570,
+                601,
+                631,
+                661,
+                692,
+                723,
+                753,
+                784,
+            ]
             self._draw_comb_digits(
                 draw,
                 dividers_rech,
@@ -1293,7 +1473,10 @@ class Muster13PreviewFrame(ttk.Frame):
             )
 
         # Service provider IK (9 boxes at y=958, h=38)
-        ik_provider = str(beleg.get("leistungserbringer_ik") or beleg.get("ik_leistungserbringer", beleg.get("ik", ""))).strip()
+        ik_provider = str(
+            beleg.get("leistungserbringer_ik")
+            or beleg.get("ik_leistungserbringer", beleg.get("ik", ""))
+        ).strip()
         if ik_provider:
             dividers_ik_back = [234, 264, 295, 325, 356, 386, 417, 448, 478, 509]
             self._draw_comb_digits(
@@ -1325,7 +1508,8 @@ class Muster13PreviewFrame(ttk.Frame):
         sig_le_box = (746, 1135, 297, 75)
 
         therapie_praxis = (
-            f"Physiotherapie & Heilmittelpraxis\nZugelassene Praxis für Heilmittel\nIK: {ik_provider}"
+            "Physiotherapie & Heilmittelpraxis\n"
+            f"Zugelassene Praxis für Heilmittel\nIK: {ik_provider}"
             if ik_provider
             else "Physiotherapie & Heilmittelpraxis\nZugelassene Praxis für Heilmittel"
         )
@@ -1351,7 +1535,7 @@ class Muster13PreviewFrame(ttk.Frame):
 
         return base_img
 
-    def _update_canvas_display(self):
+    def _update_canvas_display(self) -> None:
         """Update the canvas display according to the selected zoom mode."""
         if not self.current_rendered_image:
             self.canvas.delete("all")
@@ -1397,7 +1581,7 @@ class Muster13PreviewFrame(ttk.Frame):
             self.btn_side_front.state(["!disabled"])
             self.btn_side_back.state(["disabled"])
 
-    def export_prescription(self, target_path: Optional[str] = None) -> Optional[str]:
+    def export_prescription(self, target_path: str | None = None) -> str | None:
         """Export the prescription sheet as a multi-page PDF or images (PNG/JPEG)."""
         if not self.current_beleg:
             messagebox.showwarning(
@@ -1410,6 +1594,7 @@ class Muster13PreviewFrame(ttk.Frame):
 
         if not target_path:
             from tkinter import filedialog
+
             init_file = f"Muster13_Beleg_{belegnr}.pdf"
             filetypes = [
                 ("PDF-Dokument (*.pdf)", "*.pdf"),
@@ -1428,18 +1613,28 @@ class Muster13PreviewFrame(ttk.Frame):
 
         try:
             font_regular, font_bold, font_small = self._get_fonts()
-            img_front = self._render_front_side(self.current_beleg, font_regular, font_bold, font_small).convert("RGB")
-            img_back = self._render_back_side(self.current_beleg, font_regular, font_bold, font_small).convert("RGB")
+            img_front = self._render_front_side(
+                self.current_beleg, font_regular, font_bold, font_small
+            ).convert("RGB")
+            img_back = self._render_back_side(
+                self.current_beleg, font_regular, font_bold, font_small
+            ).convert("RGB")
 
             lower_path = target_path.lower()
             if lower_path.endswith(".pdf"):
                 img_front.save(
                     target_path, "PDF", resolution=150.0, save_all=True, append_images=[img_back]
                 )
-            elif lower_path.endswith(".png") or lower_path.endswith(".jpg") or lower_path.endswith(".jpeg"):
-                base, ext = os.path.splitext(target_path)
-                front_path = f"{base}_vorderseite{ext}"
-                back_path = f"{base}_rueckseite{ext}"
+            elif (
+                lower_path.endswith(".png")
+                or lower_path.endswith(".jpg")
+                or lower_path.endswith(".jpeg")
+            ):
+                target_p = Path(target_path)
+                front_path = str(
+                    target_p.with_name(f"{target_p.stem}_vorderseite{target_p.suffix}")
+                )
+                back_path = str(target_p.with_name(f"{target_p.stem}_rueckseite{target_p.suffix}"))
                 img_front.save(front_path)
                 img_back.save(back_path)
                 target_path = f"{front_path}, {back_path}"
@@ -1451,9 +1646,15 @@ class Muster13PreviewFrame(ttk.Frame):
 
             messagebox.showinfo(
                 tr("Export successful"),
-                tr("The prescription for record no. {belegnr} was exported successfully:\n{target_path}").format(belegnr=belegnr, target_path=target_path),
+                tr(
+                    "The prescription for record no. {belegnr} was exported successfully:\n"
+                    "{target_path}"
+                ).format(belegnr=belegnr, target_path=target_path),
             )
             return target_path
         except Exception as err:
-            messagebox.showerror(tr("Export error"), tr("Error while exporting the prescription:\n{err}").format(err=err))
+            messagebox.showerror(
+                tr("Export error"),
+                tr("Error while exporting the prescription:\n{err}").format(err=err),
+            )
             return None

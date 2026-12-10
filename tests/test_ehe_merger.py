@@ -6,8 +6,8 @@ time interval of a blank prescription appeared as a separate EHE with qty 1.
 
 from pathlib import Path
 
+from py_esol.core.ehe_merger import merge_ehe_file, merge_ehe_segments, target_path
 from py_esol.core.validator import EsolValidator
-from py_esol.core.ehe_merger import merge_ehe_file, target_path, merge_ehe_segments
 
 SOURCE_ESOL = (
     "UNB+UNOC:3+480806914+104593971+20260128:1106+00084+B+SL080691S01+2'\n"

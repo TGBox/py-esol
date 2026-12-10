@@ -1,9 +1,10 @@
-from typing import Any, Dict, List
+from typing import Any
 
-from py_esol.rules.level3.content_helper import ContentHelper
-from py_esol.rules.base import RuleInterface
+from py_esol.core.context import ValidationContext
 from py_esol.core.error import ValidationError
 from py_esol.i18n import tr
+from py_esol.rules.base import RuleInterface
+from py_esol.rules.level3.content_helper import ContentHelper
 
 
 class SkzContentRule(RuleInterface):
@@ -20,16 +21,28 @@ class SkzContentRule(RuleInterface):
 
     # Annex 3, section 8.1.17 — complete key list
     ART_DER_GENEHMIGUNG = {
-        "A1", "A2",
-        "B1", "B2",
-        "C1", "C2",
+        "A1",
+        "A2",
+        "B1",
+        "B2",
+        "C1",
+        "C2",
         "D1",
-        "E1", "E2",
+        "E1",
+        "E2",
         "F1",
-        "G1", "H1", "I1", "J1", "K1", "L1", "M1", "N1",
+        "G1",
+        "H1",
+        "I1",
+        "J1",
+        "K1",
+        "L1",
+        "M1",
+        "N1",
         "O1",
         "Q1",
-        "R1", "R2",
+        "R1",
+        "R2",
     }
 
     # Values explicitly listed as unassigned in Annex 3
@@ -38,8 +51,8 @@ class SkzContentRule(RuleInterface):
     def get_level(self) -> int:
         return 3
 
-    def validate(self, context: Any) -> List[Any]:
-        errors: List[Any] = []
+    def validate(self, context: ValidationContext) -> list[ValidationError]:
+        errors: list[ValidationError] = []
         service_area = (
             ContentHelper.get_file_leistungsbereich(context.get_parsed_segments()) or ""
         ).upper()
@@ -64,11 +77,11 @@ class SkzContentRule(RuleInterface):
 
     def _validate_skz(
         self,
-        seg: Dict[str, Any],
+        seg: dict[str, Any],
         seg_index: int,
         block_idx: int,
         service_area: str,
-        errors: List[Any],
+        errors: list[ValidationError],
     ) -> None:
         indicator = ContentHelper.get_field(seg, 0)
         if indicator and len(indicator) > 20:
@@ -77,7 +90,8 @@ class SkzContentRule(RuleInterface):
                     3,
                     "1.3.14.1",
                     tr(
-                        "SKZ (block {block_idx}): Approval indicator \"{kennzeichen}\" exceeds 20 characters."
+                        'SKZ (block {block_idx}): Approval indicator "{kennzeichen}" '
+                        "exceeds 20 characters."
                     ).format(block_idx=block_idx, kennzeichen=indicator),
                     "SKZ",
                     seg_index,
@@ -91,7 +105,8 @@ class SkzContentRule(RuleInterface):
                     3,
                     "1.3.14.2",
                     tr(
-                        "SKZ (block {block_idx}): Approval date \"{datum}\" is not a valid date (YYYYMMDD expected)."
+                        'SKZ (block {block_idx}): Approval date "{datum}" '
+                        "is not a valid date (YYYYMMDD expected)."
                     ).format(block_idx=block_idx, datum=approval_date),
                     "SKZ",
                     seg_index,
@@ -102,9 +117,9 @@ class SkzContentRule(RuleInterface):
                 ValidationError.warning(
                     3,
                     "1.3.14.2",
-                    tr(
-                        "SKZ (block {block_idx}): Approval date \"{datum}\" is in the future."
-                    ).format(block_idx=block_idx, datum=approval_date),
+                    tr('SKZ (block {block_idx}): Approval date "{datum}" is in the future.').format(
+                        block_idx=block_idx, datum=approval_date
+                    ),
                     "SKZ",
                     seg_index,
                 )
@@ -120,7 +135,8 @@ class SkzContentRule(RuleInterface):
                     3,
                     "1.3.14.3",
                     tr(
-                        "SKZ (block {block_idx}): Approval type \"{art}\" is not a key value according to Annex 3 section 8.1.17."
+                        'SKZ (block {block_idx}): Approval type "{art}" is not a key value '
+                        "according to Annex 3 section 8.1.17."
                     ).format(block_idx=block_idx, art=approval_type),
                     "SKZ",
                     seg_index,
@@ -134,7 +150,8 @@ class SkzContentRule(RuleInterface):
                     3,
                     "1.3.14.3",
                     tr(
-                        "SKZ (block {block_idx}): Approval type \"{art}\" is listed as unassigned in Annex 3 (section 8.1.17)."
+                        'SKZ (block {block_idx}): Approval type "{art}" is listed as '
+                        "unassigned in Annex 3 (section 8.1.17)."
                     ).format(block_idx=block_idx, art=approval_type),
                     "SKZ",
                     seg_index,
@@ -150,15 +167,22 @@ class SkzContentRule(RuleInterface):
                     3,
                     "1.3.14.4",
                     tr(
-                        "SKZ (block {block_idx}): Approval type \"{art}\" belongs to service area '{v2}', but the file states '{leistungsbereich}' in the UNB segment."
-                    ).format(block_idx=block_idx, art=approval_type, v2=approval_type[0], leistungsbereich=service_area),
+                        'SKZ (block {block_idx}): Approval type "{art}" belongs to '
+                        "service area '{v2}', but the file states '{leistungsbereich}' "
+                        "in the UNB segment."
+                    ).format(
+                        block_idx=block_idx,
+                        art=approval_type,
+                        v2=approval_type[0],
+                        leistungsbereich=service_area,
+                    ),
                     "SKZ",
                     seg_index,
                 )
             )
 
     @staticmethod
-    def _index(msg: Dict[str, Any], target: Dict[str, Any]) -> int:
+    def _index(msg: dict[str, Any], target: dict[str, Any]) -> int:
         for idx, seg in enumerate(msg.get("segments", [])):
             if seg is target:
                 return msg["start"] + idx

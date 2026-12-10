@@ -1,7 +1,6 @@
 """Value object representing a single validation error or warning."""
 
 from dataclasses import dataclass
-from typing import Optional
 
 
 @dataclass
@@ -12,8 +11,8 @@ class ValidationError:
     code: str
     message: str
     severity: str = "error"
-    segment: Optional[str] = None
-    segment_index: Optional[int] = None
+    segment: str | None = None
+    segment_index: int | None = None
 
     @classmethod
     def error(
@@ -21,8 +20,8 @@ class ValidationError:
         level: int,
         code: str,
         message: str,
-        segment: Optional[str] = None,
-        segment_index: Optional[int] = None,
+        segment: str | None = None,
+        segment_index: int | None = None,
     ) -> "ValidationError":
         """Create an error-level validation finding."""
         return cls(level, code, message, "error", segment, segment_index)
@@ -33,8 +32,8 @@ class ValidationError:
         level: int,
         code: str,
         message: str,
-        segment: Optional[str] = None,
-        segment_index: Optional[int] = None,
+        segment: str | None = None,
+        segment_index: int | None = None,
     ) -> "ValidationError":
         """Create a warning-level validation finding."""
         return cls(level, code, message, "warning", segment, segment_index)
@@ -51,11 +50,7 @@ class ValidationError:
         prefix = self.severity.upper()
         location = ""
         if self.segment:
-            pos = (
-                f" at position {self.segment_index}"
-                if self.segment_index is not None
-                else ""
-            )
+            pos = f" at position {self.segment_index}" if self.segment_index is not None else ""
             location = f" ({self.segment}{pos})"
 
         return f"{prefix} [{self.code}]{location}: {self.message}"
