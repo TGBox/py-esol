@@ -1,258 +1,153 @@
-# py-esol — ESOL Abrechnungs- & Validierungs-Toolkit (§ 302 SGB V)
+# py-esol — § 302 SGB V ESOL Validator & Billing Support Toolkit
 
-🇩🇪 **Deutsch** | 🇬🇧 [English](README.en.md)
+*Deutschsprachige Dokumentation: [README.de.md](README.de.md)*
 
-`py-esol` ist ein mächtiges Python-Framework und Desktop-Tool zur **Validierung, Konvertierung und Generierung von ESOL-Abrechnungsdateien** (Elektronische Datenübertragung Sonstiger Leistungserbringer) gemäß **§ 302 SGB V und Technische Anlage 1**.
+`py-esol` is a validator, correction generator, and support workstation for **ESOL** EDIFACT billing files used in German statutory health insurance billing for allied health services (*Heilmittel*, Annex 1 / Technical Specification TP5 Version 21 pursuant to § 302 SGB V).
 
-Es unterstützt Leistungserbringer im Heilmittelbereich (Physiotherapie, Ergotherapie, Logopädie, Podologie, Ernährungsberatung) sowie Softwareentwickler bei der Prüfung und Erstellung von EDIFACT-Abrechnungen.
-
----
-
-## 🌟 Hauptfunktionen
-
-* **🔍 4-Stufige Validierungs-Engine**:
-  * **Stufe 1 (Struktur & Hülle)**: EDIFACT-Umschläge (`UNB`, `UNH`, `UNT`, `UNZ`), Zeichensatz (ISO-8859-1), Segment-Trennzeichen (`'`) und Element-Trennzeichen (`+`, `:`).
-  * **Stufe 2 (Syntax & Segmentfolge)**: Reihenfolgeprüfungen für Nachrichten (`SLGA`, `SLLA`) und `INV`-Blöcke.
-  * **Stufe 3 (Inhalt & Semantik)**: IK-Prüfziffern (Modulo 10), Datumsformate, Komma-Dezimalwerte, Diagnose-Codes (`DIA`), Abgleich von `GES`-Summen mit `BES`-Einzelsummen.
-  * **Stufe 4 (Sammelgruppen-Regeln)**: Heilmittelspezifische Regeln für die Sammelgruppen 1 bis 6 (Physio, Ergo, Logo, Podologie, etc.).
-* **💰 Korrektur- & Nachforderungs-Generator (VKZ 02, 03, 04, 10)**:
-  * **VKZ 02 (Nachforderung)**: Nachträgliche Abrechnung von Positionen, Mengen- oder Preisdifferenzen, die in der Erstrechnung fehlten (Anlage 1, 7.4.1). Modus **Mengendifferenz je Termin**: fordert je Termin die fehlende Zahl an Zeitintervallen nach — nur Positionen aus `data/zeitintervall_positionen.json`, ohne einmalige Positionen und ohne erneute 10-€-Zuzahlung. Vor dem Speichern warnt der Editor vor Belegen, die unverändert übernommen würden.
-  * **VKZ 03 (Zuzahlungsforderung § 43c SGB V)**: Generierung von Zuzahlungsforderungen bei Verweigerung/Nichtzahlung durch Patienten (`GZF`-Segment).
-  * **VKZ 04 (Korrekturrechnung)**: Neuberechnung/Korrektur abgesetzter Rechnungsbelege.
-  * **VKZ 10 (Wiederaufnahme Blankoverordnung § 125a SGB V)**: Abrechnung nach Unterbrechung bei Blankoverordnungen.
-  * **Interaktive Belegauswahl**: Gezielte Auswahl einzelner Belege per Checkbox-Dialog in der GUI mit automatischer Neuberechnung aller `GES`-Gesamtsummen.
-* **📄 Auftragsdatei-Generator (`.auf`)**:
-  * Automatische Erstellung von EDIFACT-Begleitdateien (`50000001...`) für die physikalische Datenübertragung.
-* **📮 Auftragssatz- und Routing-Check**:
-  * Zeigt die Felder einer `.auf`-Datei im Klartext und prüft Länge, Dateiname, Dateigröße, Absender/Empfänger (auch vertauscht) und den Empfänger gegen die Datenannahmestelle laut Kostenträgerdatei.
-  * Gibt aus, an welche Annahmestelle und Mailadresse die Datei gehen müsste.
-* **🔄 UTF-8 ➔ ISO-8859-1 Konverter**:
-  * Stapelkonvertierung fehlerhaft kodierter Dateien in den geforderten ISO-8859-1 EDIFACT-Standard.
-* **🖥️ Grafische Benutzeroberfläche (Tkinter GUI)**:
-  * Moderne Desktop-Oberfläche zur einfachen Bedienung ohne Kommandozeilenkenntnisse — auf Deutsch oder Englisch.
+If you are unfamiliar with German healthcare billing terms (`ESOL`, `AUF`, `VKZ`, `IK`, `SLGA`/`SLLA`, `Muster 13`, etc.), start with [docs/GLOSSARY.md](docs/GLOSSARY.md).
 
 ---
 
-## 🌐 Sprache / Language
+## Key Features
 
-Die gesamte Oberfläche — GUI, Prüfmeldungen, Berichte und Kommandozeilen-Ausgaben — gibt es auf **Deutsch und Englisch**. Standard ist Deutsch.
+- **4-Level ESOL Validation Pipeline** (Annex 1 TP5 V21):
+  - **Level 1 (File & Syntax)**: ISO-8859-1 encoding check, EDIFACT separators/terminators (`'`, `+`, `:`, `?`), `UNB`/`UNH`/`UNT`/`UNZ` envelope integrity, segment counts, message version (`SLLA`/`SLGA` 21), and single-invoice-kind checks.
+  - **Level 2 (Segment Grammar)**: Segment sequence & required segments per block, field presence & surplus fields, field lengths (including `EVO.eVO-ID` min length 22), data types (`N`/`AN`), decimal comma formatting, and `?` escape sequences.
+  - **Level 3 (Content & Cross-Segment Semantics)**: Field content and Annex 3 key validation across all payload & header segments (`UNB`, `FKT`, `REC`, `INV`, `URI`, `NAD`, `EHE`, `ZHE`, `DIA`, `BES`, `GZF`, `SKZ`, `GES`, `NAM`, `UNT`) plus cross-message reconciliation between `SLLA` prescriptions and `SLGA` totals.
+  - **Level 4 (Operational Best Practices / Warnings)**: Duplicate `EHE` service/date detection for optional merging.
+- **Order Record (`.auf`) Validation & Generation**:
+  - Parses and validates companion `.auf` delivery control records (`check-auf`), including payer IK routing (`data/kostentraeger.json`), byte/segment counts, and logical filename checks, or generates a matching `.auf` (`generate-auf`).
+- **Correction & Co-Payment Invoice Generation**:
+  - Generates compliant follow-up claims (`VKZ 02` including 15-minute time-interval `quantity-diff` mode), co-payment reclaims (`VKZ 03`), full corrective invoices (`VKZ 04`), and blank prescription resumptions (`VKZ 10`) — via CLI or an interactive tabular GUI editor (`VKZCorrectionEditorDialog`).
+- **EHE Merging & Encoding Conversion**:
+  - Merges identical `EHE` positions on the same treatment date (`merge-ehe`) and converts UTF-8 drafts into ISO-8859-1 (`convert`).
+- **Desktop GUI & Visual Prescription Workbench**:
+  - Tkinter desktop app supporting **Windowed** and **Fullscreen** modes (`F11` to toggle, `Escape` to exit).
+  - Visualizes **Muster 13** prescription sheets (front & back rendered on form templates with error highlights), an interactive recipe/segment tree, record KPI dashboard, and PDF **Begleitzettel** cover sheet generation (`reportlab`).
+  - **English and German UI (`en` / `de`)**: Auto-detects OS locale or allows switching on the fly in the GUI (`EN` / `DE`) or via `--lang en|de` / `PYESOL_LANG`.
+- **Privacy-Safe Anonymization**:
+  - Pseudonymizes insured names/IDs, doctors, practice IDs, diagnoses, and record numbers in clipboard ticket summaries, HTML check reports, and shareable ESOL copies (`anonymize` CLI + GUI workflow).
 
-* **GUI**: Der Button neben *Light/Dark Mode* wechselt die Sprache (er zeigt immer die *andere* Sprache, z. B. `🌐 English`). Die Wahl wird in `~/.pyesol_config.json` gespeichert und gilt nach einem Neustart; das Programm bietet den Neustart direkt an. Aus der GUI gestartete Werkzeuge laufen in derselben Sprache.
-* **Kommandozeile**: Alle Werkzeuge kennen `--lang de|en`, z. B. `python validate.py ESOL0001 --lang en`. Ohne `--lang` gilt die Einstellung der GUI.
-* **Umgebungsvariable**: `PYESOL_LANG=en` übersteuert die gespeicherte Einstellung (praktisch für Skripte und CI).
+---
 
-Bewusst deutsch bleiben Daten, keine Oberflächentexte: Positionsbezeichnungen aus den Heilmittelkatalogen, Klartexte aus `data/codelisten.json` und den übrigen Nachschlagetabellen, das Muster-13-Formular und der Begleitzettel (PDF), der an deutsche Kassen geht. In ESOL- und `.auf`-Dateien wird nie etwas übersetzt.
+## Quick Start
 
-**So funktioniert die Übersetzung**: Der deutsche Text im Code ist der Schlüssel — `tr("Datei öffnen")` liefert den deutschen Text unverändert bzw. im englischen Modus den Eintrag aus `locale/en.json`. Texte mit Platzhaltern werden erst übersetzt und dann formatiert: `tr("{n} Datei(en) geprüft").format(n=anzahl)`. Fehlt ein Eintrag, erscheint der deutsche Text. Wie die Tabellen in `data/` wird `locale/en.json` **zuerst neben der EXE** gesucht — eine korrigierte Übersetzung lässt sich ohne Neu-Build verteilen.
+### Option 1: Standalone Windows Executable (End-Users)
 
-Neue Texte mit `tr()` umschließen und den englischen Eintrag in `locale/en.json` ergänzen. Was fehlt, zeigt:
+No Python installation or IDE is required:
+
+1. Download the latest `py-esol.exe` artifact from GitHub Actions using the helper script (requires GitHub CLI `gh` authenticated via `gh auth login`):
+   ```cmd
+   scripts\download-exe.cmd
+   ```
+   Or download `py-esol.exe` directly from the repository's **Releases** or **Actions** artifacts.
+2. Double-click `py-esol.exe` to launch the desktop GUI, or invoke it from the terminal for CLI commands (e.g. `py-esol.exe validate <file> --lang en`).
+
+> **Note:** On first launch on Windows, SmartScreen may warn on unsigned executables (`More info` → `Run anyway`).
+> **Runtime lookup priority:** `data/*.json`, `locale/de.json`, and `assets/*` placed next to `py-esol.exe` take precedence over the bundled copies, so lookup tables can be updated without rebuilding the EXE.
+
+### Option 2: Run from Source (Developers)
+
+Requires **Python >= 3.11** and [`uv`](https://docs.astral.sh/uv/).
 
 ```bash
-python tools/pruefe_uebersetzungen.py
-```
-
-Der Test `tests/test_i18n.py` schlägt fehl, solange ein Eintrag fehlt oder ein Platzhalter im Deutschen und Englischen voneinander abweicht.
-
----
-
-## 🚀 Installation
-
-### Voraussetzungen
-
-* Python **3.10+**
-
-### Repository klonen & Abhängigkeiten installieren
-
-```bash
-git clone https://github.com/user/py-esol.git
+# Clone and install all runtime + development dependencies
+git clone <repository-url>
 cd py-esol
+uv sync --locked
 
-# Virtuelle Umgebung erstellen (optional, aber empfohlen)
-python -m venv .venv
-.venv\Scripts\activate  # Windows
-# source .venv/bin/activate  # Linux/macOS
+# Launch the GUI
+uv run py-esol
 
-# Entwicklungs- & Test-Abhängigkeiten installieren
-pip install -e .
+# Validate an example ESOL file in English (level 1-4 + warnings)
+uv run py-esol validate examples/muster13_physio_lumbago.esol --level=4 --warnings --lang en
+```
+
+Or run directly via the Python module entrypoint:
+
+```bash
+uv run python -m py_esol
 ```
 
 ---
 
-## 💻 Benutzung
+## CLI Usage
 
-### 1. Grafische Benutzeroberfläche (GUI)
+The `py-esol` command acts as a unified dispatcher (identical inside source runs and the frozen Windows EXE). Dedicated console scripts `py-esol-validate` and `py-esol-batch` are also installed.
 
-Starten der Desktop-Anwendung:
+| Subcommand | Description | Example |
+|---|---|---|
+| *(none)* | Launch the Tkinter desktop GUI | `uv run py-esol` |
+| `validate` | Validate an ESOL file (levels 1–4, text or JSON output) | `uv run py-esol validate file.esol --level=4 --warnings --lang en` |
+| `check-auf` | Inspect & verify companion `.auf` order record and delivery route | `uv run py-esol check-auf file.esol` |
+| `generate-auf` | Generate a matching `.auf` order file | `uv run py-esol generate-auf file.esol --out-dir out/` |
+| `convert` | Convert UTF-8 files/folders to ISO-8859-1 | `uv run py-esol convert draft.esol --out-dir out/` |
+| `merge-ehe` | Merge identical `EHE` lines on the same date into quantity | `uv run py-esol merge-ehe file.esol` |
+| `generate-correction` | Generate `VKZ` `02`, `03`, `04`, or `10` correction/reclaim files | `uv run py-esol generate-correction file.esol --type=02 --quantity-diff 1` |
+| `anonymize` | Write an anonymized ESOL copy (+ optional `.anonym.txt` log) | `uv run py-esol anonymize file.esol --all` |
+| `batch-validate` | Recursively validate all extensionless ESOL files in a directory | `uv run py-esol batch-validate --dir data_batch` |
 
-```bash
-python main.py
-```
-
-Oder Verwenden der vorkompilierten Binärdatei `dist/pyesol.exe`.
-
-**Funktionen in der GUI**:
-
-* **Dateiauswahl**: Einzelne Datei, mehrere Dateien oder Ordner auswählen.
-* **`▶ Validieren`**: Führt die 4-stufige Prüfung durch und gibt detaillierte Fehlermeldungen aus. Liegt die `.auf`-Datei neben der Nutzdatendatei, werden Auftragssatz und Versandweg gleich mitgeprüft. Es darf auch direkt die `.auf`-Datei gewählt werden.
-* **`🔄 UTF-8 ➔ ISO`**: Konvertiert ausgewählte Dateien zu ISO-8859-1.
-* **`📄 .auf erstellen`**: Erstellt passende `.auf`-Auftragsdateien.
-* **`🧩 EHE zusammenfassen`**: Fasst gleiche Leistungen am gleichen Tag (Fehler 1.4.1) über die Anzahl zusammen. Das Original bleibt unverändert; die Kopie landet im Ausgabeordner bzw. im Unterordner `bereinigt` und wird gleich nachvalidiert.
-* **`🛠️ Korrektur / Zuzahlung`**: Öffnet den interaktiven Konfigurator zur Belegauswahl und VKZ-Generierung (02, 03, 04, 10).
+Append `--help` to any subcommand (for example `uv run py-esol validate --help`) to inspect all flags. Pass `--lang en` or `--lang de` (or set `PYESOL_LANG=en|de`) to override the auto-detected OS language.
 
 ---
 
-### 2. Kommandozeile (CLI)
+## Project Structure
 
-Alle Befehle kennen `--lang de|en` (siehe [Sprache](#-sprache--language)).
-
-#### A. Einzeldatei validieren
-
-```bash
-python validate.py path/to/ESOL_FILE --stufe=4 --warnings
-```
-
-Options:
-
-* `--stufe=1..4`: Prüfstufe wählen (Standard: 4).
-* `--warnings`: Zeigt auch Warnungen an.
-
-#### B. Batch-Validierung eines ganzen Ordners
-
-```bash
-python batch_validate.py path/to/directory --stufe=4 --report=validation_report.txt
-```
-
-#### C. Korrektur- / Zuzahlungsdatei generieren
-
-```bash
-# VK 03 (Zuzahlungsforderung § 43c SGB V)
-python tools/generate_correction.py path/to/ESOL_FILE -t 03
-
-# VK 02 (Nachforderung) mit gefilterten Belegen
-python tools/generate_correction.py path/to/ESOL_FILE -t 02 --belege A123456789 A987654321
-
-# VK 02 (Nachforderung) mit einer fehlenden Einheit je Termin
-python tools/generate_correction.py path/to/ESOL_FILE -t 02 --mengendifferenz 1
-
-# VK 10 (Wiederaufnahme Blankoverordnung § 125a SGB V)
-python tools/generate_correction.py path/to/ESOL_FILE -t 10
-```
-
-#### D. Auftragsdatei (.auf) erstellen
-
-```bash
-python tools/generate_auf.py path/to/ESOL_FILE
-```
-
-#### D2. Auftragssatz (.auf) prüfen und Versandweg anzeigen
-
-```bash
-python tools/pruefe_auftragssatz.py path/to/ESOL_FILE   # oder path/to/ESOL_FILE.auf
-```
-
-#### E. UTF-8 zu ISO-8859-1 konvertieren
-
-```bash
-python tools/convert_utf8_to_iso.py path/to/ESOL_FILE
-```
-
----
-
-## 📚 Stammdaten und Klartexte
-
-Damit im Verordnungsblatt und im Rezept-Baum Klartext statt nur Codes steht,
-liest das Programm zur Laufzeit sechs Tabellen aus `data/`:
-
-| Datei | Inhalt | Erzeugt von |
-| --- | --- | --- |
-| `codelisten.json` | eigene Pflege, **hat immer Vorrang** | von Hand |
-| `heilmittelpreise.json` | Positionsbezeichnungen nach § 125 / § 125a | `tools/import_hmp.py` |
-| `heilmittelkatalog.json` | X-Codes, Kurort/Bäder, BG/UV, Heilpraktiker | `tools/import_heilmittelkatalog.py` |
-| `kostentraeger.json` | IK → Kassenname, Anschrift, Datenannahmestelle | `tools/import_kostentraeger.py` |
-| `diagnosegruppen.json` | die 44 Diagnosegruppen der KBV | `tools/import_kbv_stammdaten.py` |
-| `verordnungsbedarf.json` | ICD → Anlage 2 / Anlage 3 | `tools/import_kbv_stammdaten.py` |
-
-Die Quelldateien der Kostenträger- und KBV-Verzeichnisse liegen in `quellen/`.
-Ein neuer Stand wird so eingespielt:
-
-```bash
-# Quelldatei nach quellen/ legen, dann den passenden Importer aufrufen
-python tools/import_kostentraeger.py
-python tools/import_kbv_stammdaten.py
-python tools/import_heilmittelkatalog.py
-python tools/import_hmp.py quellen/HMP_Stand_01.07.2026.xml
-```
-
-Im laufenden Programm genügt danach der Button **Codelisten neu laden** im
-Verordnungsblatt; die Statuszeile darunter nennt Umfang und Stand jeder Quelle.
-
-**Zwei Grundregeln**, die für alle Importer gelten:
-
-1. **Nichts wird geraten.** Ist zu einem Code in keiner Quelle ein Klartext
-   hinterlegt, zeigt die Anzeige `kein Klartext hinterlegt` — ein erfundener
-   Text, den jemand in der Hotline vorliest, wäre schlimmer als keiner.
-2. **Keine Preise.** Die Preisspalten der Quelldateien werden eingelesen und
-   verworfen. Maßgeblich für die Abrechnung sind die
-   Vergütungsvereinbarungen; ein Listenpreis neben einem abgerechneten Betrag
-   würde zwangsläufig als Soll-Ist-Vergleich gelesen.
-
-In der gebauten EXE werden alle sechs Tabellen mitgeliefert, zur Laufzeit aber
-**zuerst neben der EXE** unter `data/` gesucht. Ein neuer Stand lässt sich
-damit ohne Neu-Build verteilen: Datei daneben legen, neu laden.
-
----
-
-## 🧪 Tests ausführen
-
-Das Projekt verfügt über ein umfassendes `pytest`-Testpaket:
-
-```bash
-python -m pytest
-```
-
-Output:
-
-```bash
-============================= 200 passed in 1.4s ==============================
-```
-
-Der Workflow `.github/workflows/tests.yml` führt dieselbe Suite bei jedem Push
-auf `windows-latest` aus und baut bei einem Push auf `main` zusätzlich die EXE.
-
----
-
-## 📁 Projektstruktur
-
-```txt
+```text
 py-esol/
-├── esol_validator.py             # Hauptklasse EsolValidator
-├── validate.py                   # CLI-Validator für Einzeldateien
-├── batch_validate.py             # CLI-Batch-Validator für Ordner
-├── main.py                        # Hauptfenster der Tkinter GUI
-├── i18n.py                       # Sprachumschaltung Deutsch / Englisch (tr())
-├── locale/
-│   └── en.json                   # Englische Texte (Schlüssel = deutscher Text)
-├── gui_correction_dialog.py      # Interaktiver Korrektur- & Belegauswahl-Dialog
-├── pyesol.spec                   # PyInstaller Build-Spezifikation
-├── parser/
-│   ├── segment_tokenizer.py      # EDIFACT Segment-Tokenizer
-│   └── edifact_parser.py         # EDIFACT Parser für Nachrichtenstrukturen
-├── rules/                        # Modulare Validierungsregeln
-│   ├── level1/                   # Struktur & Encoding
-│   ├── level2/                   # Syntax & Segmentfolge
-│   ├── level3/                   # Semantik, IK-Prüfziffern, GES-Summen
-│   └── level4/                   # Sammelgruppen 1-6 (Physio, Ergo, Logo, Podologie)
-├── tools/
-│   ├── convert_utf8_to_iso.py    # UTF-8 -> ISO-8859-1 Konverter
-│   ├── generate_auf.py           # Generierung von .auf Auftragsdateien
-│   ├── pruefe_auftragssatz.py    # Prüfung von .auf-Dateien und Versandweg
-│   ├── pruefe_uebersetzungen.py  # Listet Texte, die in locale/en.json fehlen
-│   └── generate_correction.py    # Generator für VKZ 02, 03, 04, 10
-└── tests/                        # Pytest Test-Suite (44 Tests)
+├── src/py_esol/
+│   ├── app_entry.py          # PyInstaller frozen entrypoint
+│   ├── i18n.py               # English-first tr() + locale/de.json & OS locale detection
+│   ├── paths.py              # Source vs. PyInstaller resource resolution
+│   ├── theme.py              # Light/dark UI theming
+│   ├── parser/               # EDIFACT segment tokenizer
+│   ├── schema/               # Segment/field grammar registry (V21)
+│   ├── rules/level1..level4/ # Modular Annex 1 TP5 validation rules
+│   ├── core/                 # Validator, correction, order records, cover sheet PDF, anonymizer, support reports
+│   ├── cli/                  # Unified dispatcher + CLI subcommand handlers
+│   ├── gui/                  # Tkinter main window, Muster 13 preview, recipe tree, dialogs
+│   └── tools/                # Master data importers & translation/calibration utilities
+├── locale/de.json            # German UI/validation translation catalog
+├── data/                     # Pre-built JSON lookup tables (GKV/KBV/IK/codes)
+├── assets/                   # Muster 13 form templates, calibrated coordinates, app icon
+├── examples/                 # Anonymized example ESOL files for quick testing
+├── sources/                  # Raw GKV/KBV/UV source data for rebuilding data/*.json
+├── docs/                     # Architecture, domain glossary, compliance report, roadmap
+├── scripts/                  # Helper scripts (download-exe.cmd)
+├── tests/                    # Automated test suite (440+ tests)
+├── py-esol.spec              # PyInstaller standalone build definition
+└── pyproject.toml            # Project metadata, dependencies, Ruff & Mypy configuration
 ```
 
 ---
 
-## 📜 Lizenz & Spezifikation
+## Development & Quality Checks
 
-Implementiert gemäß **Technische Anlage 1 zur Vereinbarung über den Datenaustausch mit Leistungserbringern sonstiger Leistungserbringer (§ 302 SGB V)**.
+Run all checks via `uv` before committing changes:
+
+```bash
+uv run ruff check src tests
+uv run ruff format --check src tests
+uv run mypy src
+uv run python -m py_esol.tools.check_translations --unused
+uv run pytest -v
+```
+
+Build the standalone Windows EXE locally:
+
+```bash
+uv run pyinstaller py-esol.spec --noconfirm --clean
+```
+
+---
+
+## Further Documentation
+
+- [README.de.md](README.de.md) — German overview for German-speaking users
+- [docs/GLOSSARY.md](docs/GLOSSARY.md) — Guide to § 302 SGB V, EDIFACT, and German healthcare billing terms
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — System design, 4-level pipeline, i18n, and packaging details
+- [docs/compliance-report-annex1-v21.md](docs/compliance-report-annex1-v21.md) — Detailed audit against Annex 1 & Annex 3 (Version 21)
+- [docs/roadmap.md](docs/roadmap.md) — Open technical items and planned improvements
+- [CHANGELOG.md](CHANGELOG.md) — Release and revision history
+- [CONTRIBUTING.md](CONTRIBUTING.md) — Contributor workflow, coding conventions, and i18n rules
+- [examples/README.md](examples/README.md) & [sources/README.md](sources/README.md) — Sample ESOL files and master-data import sources
