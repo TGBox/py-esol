@@ -2,6 +2,18 @@
 
 All notable changes to `py-esol` are documented in this file.
 
+## [1.3.0] - 2026-12-10 (Interactive Tutorial & Help Reference)
+
+### Added
+
+- Bilingual first-run Quick Tour (`▶ Tour` button) that walks through the main workflow in 7 steps; it can be turned off in the dialog or with `PYESOL_SKIP_TUTORIAL=1`.
+- Searchable Help & Reference dialog (`F1` / `? Help (F1)`) covering validation levels, segments, VKZ corrections, .auf and cover sheets, the workbench, the CLI, and a glossary.
+- Double-clicking a record in the record dashboard opens the correction editor for it.
+
+### Fixed
+
+- Corrected statements in the tutorial and help (anonymization field groups, SLGA/SLLA glossary, UNH version upgrade, level 1 description, German button name).
+
 ## [1.2.0] - 2026-12-10 (Internationalization & Codebase Modernization)
 
 ### Changed
