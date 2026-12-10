@@ -1,5 +1,5 @@
 """
-Tests for importing the GKV remedy price master file (tools/import_hmp.py)
+Tests for importing the GKV remedy price master file (py_esol.tools.import_hmp)
 and resolving the masked first digit in code_lists.py.
 
 Domain core enforced here: the master file lists items under § 125 (standard

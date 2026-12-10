@@ -5,6 +5,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from py_esol.cli.legacy import translate_legacy_args
 from py_esol.core.ehe_merger import merge_ehe_file
 from py_esol.i18n import add_lang_argument, tr
 
@@ -26,7 +27,7 @@ def main() -> None:
         default=None,
         help=tr("Output folder (default: <source folder>/bereinigt)"),
     )
-    args = parser.parse_args()
+    args = parser.parse_args(translate_legacy_args(sys.argv[1:]))
 
     out_dir = Path(args.out_dir) if args.out_dir else None
     has_error = False

@@ -31,8 +31,8 @@ MANIFEST
 #   before PyInstaller builds the exe, so as to inject date/other infos into it.
 *.manifest
 *.spec
-# Ausnahme: die Build-Spezifikation dieses Projekts MUSS ins Repo, sonst kann
-# der CI-Build (.github/workflows/tests.yml) keine EXE erzeugen.
+# Exception: this project's build spec MUST be committed, otherwise the CI build
+# (.github/workflows/ci.yml) cannot produce the EXE.
 !py-esol.spec
 
 # Installer logs

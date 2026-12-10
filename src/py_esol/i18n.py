@@ -15,7 +15,10 @@ Active language precedence (first match wins):
 1. ``--lang en|de`` on the command line (CLI tools)
 2. Environment variable ``PYESOL_LANG`` (``en`` / ``de``)
 3. ``"language"`` in ``~/.pyesol_config.json`` (set via the GUI language button)
-4. OS system locale (German OS -> ``de``, otherwise ``en``)
+4. German (``de``), the default for the German end users of the tool
+
+Developers who prefer English set ``PYESOL_LANG=en`` once or click the
+language button in the GUI (the choice is saved in the config file).
 
 Translation catalogs are looked up next to the frozen executable
 (``locale/de.json``) first, then inside the bundle, then in the repository root,
@@ -25,7 +28,6 @@ so translations can be updated without rebuilding the executable.
 from __future__ import annotations
 
 import json
-import locale
 import os
 import re
 import sys
@@ -33,7 +35,10 @@ from pathlib import Path
 from typing import Any
 
 SUPPORTED_LANGUAGES = ("en", "de")
-DEFAULT_LANGUAGE = "en"
+# Language of the source strings passed to tr(); they are returned unchanged.
+SOURCE_LANGUAGE = "en"
+# Language used when nothing is configured (CLI flag, env var, or config file).
+DEFAULT_LANGUAGE = "de"
 LANGUAGE_NAMES = {"en": "English", "de": "Deutsch"}
 
 # Same path as theme.CONFIG_FILE — kept independent here so the validator and
@@ -50,36 +55,6 @@ def _normalize(lang: str | None) -> str | None:
         return None
     lang = str(lang).strip().lower()[:2]
     return lang if lang in SUPPORTED_LANGUAGES else None
-
-
-def _detect_system_language() -> str:
-    """Detect the OS/environment UI language, returning ``'de'`` or ``'en'``."""
-    for var in ("LC_ALL", "LC_MESSAGES", "LANG"):
-        val = os.environ.get(var, "").strip().lower()
-        if val.startswith("de"):
-            return "de"
-        if val and not val.startswith(("c.", "posix", "c")) and val[:2] in SUPPORTED_LANGUAGES:
-            return val[:2]
-
-    try:
-        loc, _ = locale.getlocale()
-        if loc and (loc.lower().startswith("de") or "german" in loc.lower()):
-            return "de"
-    except Exception:
-        pass
-
-    if sys.platform == "win32":
-        try:
-            import ctypes
-
-            lang_id = ctypes.windll.kernel32.GetUserDefaultUILanguage()
-            # Primary language ID 0x07 is LANG_GERMAN
-            if (lang_id & 0x3FF) == 0x07:
-                return "de"
-        except Exception:
-            pass
-
-    return DEFAULT_LANGUAGE
 
 
 def _read_config() -> dict[str, Any]:
@@ -111,7 +86,7 @@ def get_language() -> str:
             _lang_from_argv()
             or _normalize(os.environ.get("PYESOL_LANG"))
             or _normalize(_read_config().get("language"))
-            or _detect_system_language()
+            or DEFAULT_LANGUAGE
         )
     return _language
 
@@ -132,7 +107,7 @@ def set_language(lang: str, persist: bool = True) -> str:
 
 def get_saved_language() -> str:
     """Return the persisted language (ignoring ``PYESOL_LANG``), for the GUI toggle."""
-    return _normalize(_read_config().get("language")) or _detect_system_language()
+    return _normalize(_read_config().get("language")) or DEFAULT_LANGUAGE
 
 
 def add_lang_argument(parser: Any) -> None:
@@ -140,7 +115,7 @@ def add_lang_argument(parser: Any) -> None:
     parser.add_argument(
         "--lang",
         choices=SUPPORTED_LANGUAGES,
-        help=tr("Output language (en/de). Default: GUI setting or system locale."),
+        help=tr("Output language (en/de). Default: GUI setting, otherwise German."),
     )
 
 
@@ -193,7 +168,7 @@ def tr(text: str) -> str:
     if not text or not isinstance(text, str):
         return text
     lang = get_language()
-    if lang == DEFAULT_LANGUAGE:
+    if lang == SOURCE_LANGUAGE:
         return text
     catalog = _catalog(lang)
     hit = catalog.get(text)

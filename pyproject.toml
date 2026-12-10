@@ -29,6 +29,13 @@ dev = [
 [tool.hatch.build.targets.wheel]
 packages = ["src/py_esol"]
 
+# Ship the runtime lookup tables, translations, and form templates inside the
+# wheel so a regular (non-editable) install works; paths.py finds them there.
+[tool.hatch.build.targets.wheel.force-include]
+"data" = "py_esol/data"
+"locale" = "py_esol/locale"
+"assets" = "py_esol/assets"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src", "."]

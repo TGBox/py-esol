@@ -4,6 +4,7 @@ import datetime
 import sys
 from pathlib import Path
 
+from py_esol.cli.legacy import translate_legacy_args
 from py_esol.core.validator import EsolValidator
 from py_esol.i18n import add_lang_argument, tr
 
@@ -37,7 +38,7 @@ def main() -> None:
         help=tr("Output file for the report (default: data_batch/validation_report.txt)"),
     )
 
-    args = parser.parse_args()
+    args = parser.parse_args(translate_legacy_args(sys.argv[1:]))
 
     dir_path = Path(args.dir)
     if not dir_path.is_absolute():

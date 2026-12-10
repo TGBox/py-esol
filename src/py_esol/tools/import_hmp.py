@@ -12,8 +12,8 @@ the prescription view and recipe tree.
 Multiple files can be merged — the GKV-Spitzenverband provides blank
 prescription items under § 125a separately per remedy area:
 
-    python -m py_esol.tools.import_hmp quellen/HMP_Stand_01.07.2026.xml \
-                                      quellen/blanko_leistungen_ergo_20250801.xml
+    python -m py_esol.tools.import_hmp sources/HMP_Stand_01.07.2026.xml \
+                                      sources/blanko_leistungen_ergo_20250801.xml
 
 The first file listed wins on duplicate codes. Therefore, specify the large
 master file first, followed by supplementary files.
@@ -228,7 +228,7 @@ def _wrap_output(
             "NICHT von Hand bearbeiten — beim nächsten Import wird die Datei überschrieben.",
             "Eigene Bezeichnungen gehören nach data/codelisten.json; die haben Vorrang.",
             "",
-            "Erzeugt mit: python tools/import_hmp.py <HMP-XML>",
+            "Erzeugt mit: python -m py_esol.tools.import_hmp <HMP-XML>",
             "",
             "Höchstpreise sind bewusst NICHT enthalten: die Quelle ist laut ihrem",
             "Haftungsausschluss nicht zu Abrechnungszwecken bestimmt.",

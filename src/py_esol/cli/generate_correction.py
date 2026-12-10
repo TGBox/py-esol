@@ -5,6 +5,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from py_esol.cli.legacy import translate_legacy_args
 from py_esol.core.correction import (
     generate_correction_file,
     quantity_diff_modifications,
@@ -87,7 +88,7 @@ def main() -> None:
         ),
     )
 
-    args = parser.parse_args()
+    args = parser.parse_args(translate_legacy_args(sys.argv[1:]))
     input_path = Path(args.input_file)
 
     if args.quantity_diff is not None and args.type != "02":

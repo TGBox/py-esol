@@ -41,6 +41,8 @@ def main() -> None:
 
     target = sys.argv[1]
     sys.argv.pop(1)
+    # Show "py-esol <subcommand>" in argparse usage/error lines instead of "__main__.py".
+    sys.argv[0] = f"py-esol {target}"
 
     if target in ("validate", "validate.py") or "validate" in target and "batch" not in target:
         from py_esol.cli import validate

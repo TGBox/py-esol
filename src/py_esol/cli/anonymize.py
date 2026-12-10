@@ -7,6 +7,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from py_esol.cli.legacy import translate_legacy_args
 from py_esol.core import anonymizer
 from py_esol.core.anonymizer import anonymize_file
 from py_esol.core.correction import read_esol_file_text
@@ -47,7 +48,7 @@ def main() -> None:
         action="store_true",
         help=tr("Do not write an .anonym.txt next to the copy"),
     )
-    args = parser.parse_args()
+    args = parser.parse_args(translate_legacy_args(sys.argv[1:]))
 
     source_path = Path(args.input_file)
     if not source_path.is_file():

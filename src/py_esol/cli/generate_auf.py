@@ -5,6 +5,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from py_esol.cli.legacy import translate_legacy_args
 from py_esol.core.auf_generator import generate_auf
 from py_esol.i18n import add_lang_argument, tr
 
@@ -36,7 +37,7 @@ def main() -> None:
         help=tr("Target directory for the generated .auf file"),
     )
 
-    args = parser.parse_args()
+    args = parser.parse_args(translate_legacy_args(sys.argv[1:]))
     input_path = Path(args.input_file)
 
     if not input_path.is_file():

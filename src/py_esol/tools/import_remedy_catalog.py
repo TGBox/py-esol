@@ -278,12 +278,12 @@ def build_catalog(quellen: Path) -> dict[str, Any]:
 
     return {
         "_hinweis": [
-            "Automatisch erzeugt aus den Positionsverzeichnissen in quellen/.",
+            "Automatisch erzeugt aus den Positionsverzeichnissen in sources/.",
             "NICHT von Hand bearbeiten — beim nächsten Import wird die Datei überschrieben.",
             "Eigene Bezeichnungen gehören nach data/codelisten.json unter",
             "'positionsnummern'; die haben Vorrang.",
             "",
-            "Erzeugt mit: python tools/import_heilmittelkatalog.py",
+            "Erzeugt mit: python -m py_esol.tools.import_remedy_catalog",
             "",
             "PREISE SIND BEWUSST NICHT ENTHALTEN. Maßgeblich für die Abrechnung sind",
             "die Vergütungsvereinbarungen, nicht diese Listen; ein Listenpreis neben",
