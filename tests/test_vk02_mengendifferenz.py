@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from esol_validator import EsolValidator
-from tools.generate_correction import (
+from py_esol.core.validator import EsolValidator
+from py_esol.core.correction import (
     generate_correction_esol,
     mengendifferenz_modifikationen,
     parse_esol_belege_summary,
@@ -136,7 +136,7 @@ def test_ohne_positionsliste_wird_nicht_geraten():
 
 
 def test_positionsliste_liegt_im_projekt():
-    import codelisten
+    from py_esol.core import code_lists as codelisten
     codes = codelisten.zeitintervall_positionen()
     assert "54142" in codes
     # einmalige Positionen dürfen nicht in der Liste stehen
@@ -166,7 +166,7 @@ def test_kommandozeile(tmp_path: Path):
     src.write_text(QUELLE, encoding="iso-8859-1")
     out = tmp_path / "out"
     r = subprocess.run(
-        [sys.executable, str(PROJEKT / "tools" / "generate_correction.py"), str(src),
+        [sys.executable, "-m", "py_esol", "generate-correction", str(src),
          "-t", "02", "--mengendifferenz", "1", "--new-rec-nr", "0201", "-o", str(out)],
         capture_output=True, text=True, encoding="utf-8",
     )
@@ -180,7 +180,7 @@ def test_kommandozeile_warnt_ohne_mengendifferenz(tmp_path: Path):
     src = tmp_path / "ESOL0200"
     src.write_text(QUELLE, encoding="iso-8859-1")
     r = subprocess.run(
-        [sys.executable, str(PROJEKT / "tools" / "generate_correction.py"), str(src),
+        [sys.executable, "-m", "py_esol", "generate-correction", str(src),
          "-t", "02", "-o", str(tmp_path / "out")],
         capture_output=True, text=True, encoding="utf-8",
     )
@@ -192,7 +192,7 @@ def test_mengendifferenz_nur_bei_vkz_02(tmp_path: Path):
     src = tmp_path / "ESOL0200"
     src.write_text(QUELLE, encoding="iso-8859-1")
     r = subprocess.run(
-        [sys.executable, str(PROJEKT / "tools" / "generate_correction.py"), str(src),
+        [sys.executable, "-m", "py_esol", "generate-correction", str(src),
          "-t", "04", "--mengendifferenz", "1"],
         capture_output=True, text=True, encoding="utf-8",
     )
@@ -207,7 +207,7 @@ def test_mengendifferenz_nur_bei_vkz_02(tmp_path: Path):
 def editor(tmp_path: Path):
     try:
         import tkinter as tk
-        from vkz_correction_editor import VKZCorrectionEditorDialog
+        from py_esol.gui.vkz_correction_editor import VKZCorrectionEditorDialog
 
         src = tmp_path / "ESOL0200"
         src.write_text(QUELLE, encoding="iso-8859-1")

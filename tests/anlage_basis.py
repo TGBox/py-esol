@@ -15,8 +15,8 @@ wird auch vom Rauchtest der fertigen EXE benutzt.
 from pathlib import Path
 from typing import List
 
-from esol_validator import EsolValidator
-from tools.generate_correction import read_esol_file_text
+from py_esol.core.validator import EsolValidator
+from py_esol.core.correction import read_esol_file_text
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "valid_esol_smoke"
 

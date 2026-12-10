@@ -1,6 +1,6 @@
 import pytest
-from parser.segment_tokenizer import SegmentTokenizer
-from rules.level1 import (
+from py_esol.parser.segment_tokenizer import SegmentTokenizer
+from py_esol.rules.level1 import (
     encoding_rule, structure_rule, msg_count_rule, reference_number_rule, single_invoice_kind_rule, version_rule
 )
 from tests.helpers import make_context, assert_error_code, assert_no_error_code

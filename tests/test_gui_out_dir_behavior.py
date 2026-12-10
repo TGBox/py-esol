@@ -3,7 +3,7 @@ import tkinter as tk
 from unittest.mock import patch
 import pytest
 
-import main
+from py_esol.gui import main_window as main
 
 
 def test_user_selected_out_dir_flag_behavior():

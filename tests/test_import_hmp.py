@@ -13,8 +13,8 @@ from pathlib import Path
 
 import pytest
 
-import codelisten
-from tools.import_hmp import normalisiere, parse_hmp
+from py_esol.core import code_lists as codelisten
+from py_esol.tools.import_hmp import normalisiere, parse_hmp
 
 # Ausschnitt einer echten HMP-Datei: je eine Position nach § 125a (echter Code)
 # und nach § 125 (maskierter Code), plus ein Eintrag ohne Bezeichnung.
@@ -104,7 +104,7 @@ def test_normalisierte_bezeichnungen_sind_iso_speicherbar():
     sonst scheitert der HTML-/Ticket-Export an einem Zeichen aus der Quelle.
     Das Eurozeichen ist erlaubt, es gehört zu ISO-8859-15.
     """
-    import codelisten
+    from py_esol.core import code_lists as codelisten
     codelisten.reload()
     if not codelisten.hmp_source_path():
         pytest.skip("data/heilmittelpreise.json nicht vorhanden")
@@ -315,7 +315,7 @@ def test_grundlage_zusatz_nur_wenn_er_etwas_beitraegt():
     ein zusätzlicher Marker doppelt. Bei § 125 fehlt er im Text und ist die
     einzige Unterscheidung zur Blankoversorgung.
     """
-    import verordnung as vo
+    from py_esol.core import prescription as vo
 
     assert vo.grundlage_zusatz(
         "Psychisch-funktionelle Behandlung: Einzelbehandlung zum Vertrag nach § 125a SGB V",
@@ -331,5 +331,5 @@ def test_grundlage_zusatz_nur_wenn_er_etwas_beitraegt():
 
 def test_grundlage_zusatz_toleriert_geschuetztes_leerzeichen():
     """Falls eine nicht normalisierte Bezeichnung durchkommt."""
-    import verordnung as vo
+    from py_esol.core import prescription as vo
     assert vo.grundlage_zusatz("Vertrag nach \u00a7\u00a0125a SGB V", "125a") == ""

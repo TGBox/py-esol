@@ -7,28 +7,17 @@ macht test_stammdaten.py). Wichtig sind vor allem die Fälle, in denen sich die
 Quellen widersprechen oder kaputt sind.
 """
 
-import importlib.util
 import json
 from pathlib import Path
 
 import pytest
 
-TOOLS = Path(__file__).resolve().parent.parent / "tools"
-
-
-def _modul(name: str):
-    """Lädt ein Skript aus tools/ als Modul — die Dateien sind keine Pakete."""
-    pfad = TOOLS / f"{name}.py"
-    spec = importlib.util.spec_from_file_location(name, pfad)
-    modul = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modul)
-    return modul
-
-
-ktr = _modul("import_kostentraeger")
-kbv = _modul("import_kbv_stammdaten")
-kat = _modul("import_heilmittelkatalog")
-hmp = _modul("import_hmp")
+from py_esol.tools import (
+    import_hmp as hmp,
+    import_kbv_master_data as kbv,
+    import_payers as ktr,
+    import_remedy_catalog as kat,
+)
 
 
 # =========================================================== Kostenträger

@@ -4,7 +4,7 @@ import tkinter as tk
 from unittest.mock import patch
 import pytest
 
-import theme_manager
+from py_esol import theme as theme_manager
 
 
 def test_theme_colors_completeness():

@@ -1,6 +1,6 @@
 import pytest
-from esol_validator import EsolValidator
-from parser.segment_tokenizer import SegmentTokenizer
+from py_esol.core.validator import EsolValidator
+from py_esol.parser.segment_tokenizer import SegmentTokenizer
 from tests.helpers import make_context, assert_no_error_code, assert_error_code
 
 

@@ -13,8 +13,8 @@ Anlage anzuarbeiten — in beiden Fällen soll es auffallen.
 
 import pytest
 
-import codelisten
-from rules.level3.content_helper import ContentHelper
+from py_esol.core import code_lists as codelisten
+from py_esol.rules.level3.content_helper import ContentHelper
 from tests.anlage_basis import (
     basis_zeilen,
     codes,
@@ -24,7 +24,7 @@ from tests.anlage_basis import (
     warnungen,
     zusammensetzen,
 )
-from tools.generate_correction import generate_correction_esol, read_esol_file_text
+from py_esol.core.correction import generate_correction_esol, read_esol_file_text
 
 
 def test_basisdatei_ist_fehlerfrei():
@@ -297,7 +297,7 @@ def test_codelisten_deckung_mit_den_pruefregeln():
     zeigt die Anzeige "kein Klartext hinterlegt" für einen Wert, den die
     Prüfung zulässt, oder umgekehrt.
     """
-    from rules.level3.zhe_content_rule import ZheContentRule
+    from py_esol.rules.level3.zhe_content_rule import ZheContentRule
 
     daten = codelisten.load()
     paare = [

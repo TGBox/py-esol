@@ -4,11 +4,11 @@ import tkinter as tk
 from unittest.mock import MagicMock
 import pytest
 
-import codelisten
-import support_helper as sh
-from vkz_correction_editor import PositionSearchDialog, PositionEditDialog
-from gui_beleg_dashboard import BelegDashboardFrame
-from main import EsolValidatorGUI
+from py_esol.core import code_lists as codelisten
+from py_esol.core import support as sh
+from py_esol.gui.vkz_correction_editor import PositionSearchDialog, PositionEditDialog
+from py_esol.gui.record_dashboard import BelegDashboardFrame
+from py_esol.gui.main_window import EsolValidatorGUI
 
 
 def test_codelisten_alle_positionen():

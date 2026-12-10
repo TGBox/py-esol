@@ -1,8 +1,8 @@
 from pathlib import Path
 
 import pytest
-from tools.generate_correction import generate_correction_esol, generate_correction_file, parse_esol_belege_summary
-from esol_validator import EsolValidator
+from py_esol.core.correction import generate_correction_esol, generate_correction_file, parse_esol_belege_summary
+from py_esol.core.validator import EsolValidator
 
 
 def test_vk02_granular_position_and_price_edit(tmp_path: Path):
@@ -326,8 +326,8 @@ def test_vk02_copayment_pauschale_toggle(tmp_path: Path):
 def test_dialog_rec_nr_and_german_date_moved_to_second_dialog(tmp_path: Path):
     import tkinter as tk
     import pytest
-    from gui_correction_dialog import CorrectionSelectionDialog
-    from vkz_correction_editor import VKZCorrectionEditorDialog
+    from py_esol.gui.correction_dialog import CorrectionSelectionDialog
+    from py_esol.gui.vkz_correction_editor import VKZCorrectionEditorDialog
 
     try:
         root = tk.Tk()

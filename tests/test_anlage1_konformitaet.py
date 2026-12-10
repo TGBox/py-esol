@@ -10,7 +10,7 @@ damit im Test nur der Unterschied steht (siehe tests/anlage_basis.py).
 
 import pytest
 
-from schema.schema import SchemaFactory
+from py_esol.schema.schema import SchemaFactory
 from tests.anlage_basis import (
     codes,
     echte_dateien,
@@ -20,8 +20,8 @@ from tests.anlage_basis import (
     zusammensetzen,
     basis_zeilen,
 )
-from esol_validator import EsolValidator
-from tools.generate_correction import read_esol_file_text
+from py_esol.core.validator import EsolValidator
+from py_esol.core.correction import read_esol_file_text
 
 
 def test_basisdatei_ist_fehlerfrei():

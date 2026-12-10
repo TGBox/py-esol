@@ -3,16 +3,16 @@ import tkinter as tk
 import pytest
 from unittest.mock import patch
 
-from support_helper import (
+from py_esol.core.support import (
     translate_error,
     generate_ticket_summary,
     generate_html_report,
     parse_esol_tree_nodes,
 )
-from gui_beleg_dashboard import BelegDashboardFrame
-from gui_recipe_tree import RecipeTreeFrame
-from gui_muster13_preview import Muster13PreviewFrame
-import main
+from py_esol.gui.record_dashboard import BelegDashboardFrame
+from py_esol.gui.recipe_tree import RecipeTreeFrame
+from py_esol.gui.muster13_preview import Muster13PreviewFrame
+from py_esol.gui import main_window as main
 
 
 def test_support_helper_error_translation():

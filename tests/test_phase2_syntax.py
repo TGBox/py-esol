@@ -1,9 +1,9 @@
 import pytest
-from parser.segment_tokenizer import SegmentTokenizer
-from rules.level2 import (
+from py_esol.parser.segment_tokenizer import SegmentTokenizer
+from py_esol.rules.level2 import (
     segment_order_rule, field_presence_rule, field_type_rule, field_length_rule, decimal_format_rule, escape_sequence_rule
 )
-from schema.schema import SchemaFactory
+from py_esol.schema.schema import SchemaFactory
 from tests.helpers import make_context, assert_error_code
 
 class TestSchemaFactory:

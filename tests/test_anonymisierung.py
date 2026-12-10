@@ -15,11 +15,11 @@ from pathlib import Path
 
 import pytest
 
-import anonymisierung as an
-import support_helper as sh
-from esol_validator import EsolValidator
-from rules.level3.content_helper import ContentHelper
-from tools.generate_correction import parse_esol_belege_summary
+from py_esol.core import anonymizer as an
+from py_esol.core import support as sh
+from py_esol.core.validator import EsolValidator
+from py_esol.rules.level3.content_helper import ContentHelper
+from py_esol.core.correction import parse_esol_belege_summary
 
 FIXTURE = Path(__file__).parent / "fixtures" / "valid_esol_smoke"
 

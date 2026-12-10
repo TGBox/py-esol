@@ -1,7 +1,8 @@
 import sys
 from pathlib import Path
 
-from tools.convert_utf8_to_iso import collect_files, convert_file, main
+from py_esol.cli.convert_encoding import main
+from py_esol.core.encoding_converter import collect_files, convert_file
 
 
 def test_convert_file_utf8_to_iso8859_1(tmp_path: Path):
@@ -164,7 +165,7 @@ def test_original_bleibt_bei_schreibfehler_unversehrt(tmp_path: Path, monkeypatc
     _esol_utf8(src)
     original = src.read_bytes()
 
-    import tools.convert_utf8_to_iso as konverter
+    from py_esol.core import encoding_converter as konverter
 
     echtes_open = konverter.open if hasattr(konverter, "open") else open
 

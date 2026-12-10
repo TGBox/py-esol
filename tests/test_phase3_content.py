@@ -1,6 +1,6 @@
 import pytest
-from parser.segment_tokenizer import SegmentTokenizer
-from rules.level3 import (
+from py_esol.parser.segment_tokenizer import SegmentTokenizer
+from py_esol.rules.level3 import (
     content_helper, unb_content_rule, fkt_content_rule, rec_content_rule, inv_content_rule, uri_content_rule, nad_content_rule, gzf_content_rule
 )
 from tests.helpers import assert_no_error_code, make_context, assert_error_code

@@ -3,10 +3,10 @@ import pytest
 from pathlib import Path
 from unittest.mock import patch
 
-import theme_manager
+from py_esol import theme as theme_manager
 
-from tools.generate_begleitzettel import generate_begleitzettel_pdf
-from gui_begleitzettel_dialog import (
+from py_esol.core.cover_sheet import generate_begleitzettel_pdf
+from py_esol.gui.cover_sheet_dialog import (
     build_fensterzeile,
     extract_begleitzettel_defaults,
     load_gemerkte_werte,

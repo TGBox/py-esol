@@ -5,10 +5,10 @@ from pathlib import Path
 
 import pytest
 
-import auftragssatz
-import codelisten
-from auftragssatz import FEHLER, HINWEIS, OK
-from tools.generate_auf import generate_auf
+from py_esol.core import order_record as auftragssatz
+from py_esol.core import code_lists as codelisten
+from py_esol.core.order_record import FEHLER, HINWEIS, OK
+from py_esol.core.auf_generator import generate_auf
 
 LE = "480512931"
 ANNAHME = "661430035"

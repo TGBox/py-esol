@@ -6,8 +6,8 @@ Zeitintervall einer Blanko-Verordnung als eigenes EHE mit Anzahl 1 stand.
 
 from pathlib import Path
 
-from esol_validator import EsolValidator
-from tools.ehe_zusammenfassen import bereinige_datei, zielpfad, zusammenfassen
+from py_esol.core.validator import EsolValidator
+from py_esol.core.ehe_merger import bereinige_datei, zielpfad, zusammenfassen
 
 QUELLE = (
     "UNB+UNOC:3+480806914+104593971+20260128:1106+00084+B+SL080691S01+2'\n"

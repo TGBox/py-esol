@@ -129,15 +129,18 @@ def test_pillow_ist_deklariert():
 
 def test_alle_asset_pfade_im_code_sind_abgedeckt():
     """
-    Sucht im Quellcode nach os.path.join(..., "assets", "<datei>") und prüft,
+    Sucht im Quellcode nach Asset-Zugriffen und prüft,
     dass jede so gelesene Datei entweder mitgeliefert oder ausdrücklich als
     Entwicklungshilfe geführt wird. Damit fällt eine neu hinzugefügte Vorlage
     auf, ohne dass jemand an diesen Test denken muss.
     """
-    muster = re.compile(r'"assets"\s*,\s*"([^"]+)"')
+    muster_join = re.compile(r'"assets"\s*,\s*"([^"]+)"')
+    muster_helper = re.compile(r'get_asset_path\(\s*"([^"]+)"\s*\)')
     gefunden = set()
-    for pfad in PROJEKT.glob("*.py"):
-        gefunden.update(muster.findall(pfad.read_text(encoding="utf-8")))
+    for pfad in (PROJEKT / "src" / "py_esol").rglob("*.py"):
+        text = pfad.read_text(encoding="utf-8")
+        gefunden.update(muster_join.findall(text))
+        gefunden.update(muster_helper.findall(text))
 
     assert gefunden, "keine assets-Zugriffe gefunden — ist der Renderer noch da?"
 

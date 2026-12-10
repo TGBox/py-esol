@@ -1,6 +1,6 @@
 from pathlib import Path
-from tools.generate_correction import generate_correction_esol, generate_correction_file, parse_esol_belege_summary
-from esol_validator import EsolValidator
+from py_esol.core.correction import generate_correction_esol, generate_correction_file, parse_esol_belege_summary
+from py_esol.core.validator import EsolValidator
 
 
 def test_generate_vk03_zuzahlungsforderung(tmp_path: Path):
@@ -478,7 +478,7 @@ def test_output_filename_formatting(tmp_path: Path):
 
 
 def test_read_esol_file_text_umlauts(tmp_path: Path):
-    from tools.generate_correction import read_esol_file_text
+    from py_esol.core.correction import read_esol_file_text
 
     text_with_umlauts = "NAD+Böckmann+Joris+20211207'\nNAD+Faßbender+Finjas+20230218'\nNAD+Tömmers+Hailey+20190903'"
 
@@ -502,7 +502,7 @@ def test_read_esol_file_text_umlauts(tmp_path: Path):
 
 def test_read_esol_file_text_akut_aus_iso_8859_1(tmp_path: Path):
     """D´Andrea: Byte 0xB4 ist in ISO-8859-1 der Akut (in ISO-8859-15 wäre es Ž)."""
-    from tools.generate_correction import read_esol_file_text
+    from py_esol.core.correction import read_esol_file_text
 
     datei = tmp_path / "ESOL0156"
     datei.write_bytes(b"NAD+D\xb4Andrea+Heide+19500101'")
@@ -569,7 +569,7 @@ def test_parse_esol_belege_summary_tarifkennzeichen_vs_diagnosegruppe():
 
 
 def test_format_date_german():
-    from tools.generate_correction import format_date_german
+    from py_esol.core.correction import format_date_german
 
     assert format_date_german("19690930") == "30.09.1969"
     assert format_date_german("20260115") == "15.01.2026"
@@ -588,7 +588,7 @@ def test_format_date_german():
 
 
 def test_naechste_freie_esol_nummer(tmp_path: Path):
-    from tools.generate_correction import naechste_freie_esol_nummer
+    from py_esol.core.correction import naechste_freie_esol_nummer
 
     quelle = tmp_path / "in"
     ziel = tmp_path / "out"

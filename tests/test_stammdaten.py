@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-import codelisten
-import verordnung as vo
+from py_esol.core import code_lists as codelisten
+from py_esol.core import prescription as vo
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 

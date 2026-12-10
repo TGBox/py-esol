@@ -1,4 +1,4 @@
-from validation_context import ValidationContext
+from py_esol.core.context import ValidationContext
 
 
 def assert_error_code(errors, code: str, message: str = ""):

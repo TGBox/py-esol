@@ -2,7 +2,7 @@ import os
 from unittest.mock import patch
 import tkinter as tk
 import pytest
-from gui_muster13_preview import Muster13PreviewFrame
+from py_esol.gui.muster13_preview import Muster13PreviewFrame
 
 @pytest.fixture(scope="module")
 def _shared_tk_root():
@@ -323,7 +323,7 @@ def test_muster13_export_prescription(tk_root, tmp_path):
     }
     frame.load_beleg(beleg)
 
-    with patch("gui_muster13_preview.messagebox.showinfo"):
+    with patch("py_esol.gui.muster13_preview.messagebox.showinfo"):
         # 1. Export as PDF
         pdf_target = str(tmp_path / "test_prescription.pdf")
         res_pdf = frame.export_prescription(target_path=pdf_target)

@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from tools.generate_correction import (
+from py_esol.core.correction import (
     generate_correction_file,
     pruefe_iso_8859_1,
     read_esol_file_text,
@@ -96,7 +96,7 @@ def _dialog(tmp_path: Path, target_vk: str = "03"):
     """Baut den Korrektur-Editor auf einer Kopie der Fixture auf."""
     import tkinter as tk
 
-    from vkz_correction_editor import VKZCorrectionEditorDialog
+    from py_esol.gui.vkz_correction_editor import VKZCorrectionEditorDialog
 
     src = tmp_path / "ESOL0118"
     shutil.copy(FIXTURE, src)
@@ -313,7 +313,7 @@ def test_generieren_schreibt_die_handfassung(editor, tmp_path: Path):
     inhalt = erzeugt[0].read_text(encoding="iso-8859-1")
     assert "Praxis Neu" in inhalt
     # Und die Datei muss weiterhin gültig sein
-    from esol_validator import EsolValidator
+    from py_esol.core.validator import EsolValidator
 
     validator = EsolValidator()
     validator.register_default_rules()

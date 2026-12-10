@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-import codelisten
-import verordnung as vo
-from tools.generate_correction import parse_esol_belege_summary
+from py_esol.core import code_lists as codelisten
+from py_esol.core import prescription as vo
+from py_esol.core.correction import parse_esol_belege_summary
 
 # Ein vollständiger SLLA-Beleg mit ZHE, zwei Diagnosen und Wiederholungsterminen
 RAW_BELEG = "\n".join([

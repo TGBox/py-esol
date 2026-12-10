@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-import i18n
-from tools.pruefe_uebersetzungen import KATALOG, platzhalter, pruefe, texte_im_code
+from py_esol import i18n
+from py_esol.tools.check_translations import KATALOG, platzhalter, pruefe, texte_im_code
 
 PROJEKT = Path(__file__).resolve().parent.parent
 
@@ -84,7 +84,7 @@ def test_cli_ausgabe_auf_englisch():
     if not datei.is_file():
         pytest.skip("Testdatei fehlt")
     ergebnis = subprocess.run(
-        [sys.executable, str(PROJEKT / "validate.py"), str(datei), "--lang", "en"],
+        [sys.executable, "-m", "py_esol", "validate", str(datei), "--lang", "en"],
         capture_output=True, text=True, encoding="utf-8", cwd=PROJEKT,
     )
     assert "Result: VALID" in ergebnis.stdout

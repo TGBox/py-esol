@@ -2,14 +2,7 @@ import sys
 from pathlib import Path
 import pytest
 
-# (Ihr bestehender Code für den Pfad)
-root_dir = Path(__file__).parent.parent
-sys.path.insert(0, str(root_dir))
-
-# HIER DEN IMPORT FÜR IHREN TOKENIZER ANPASSEN
-# (Je nachdem, wie Ihre Ordnerstruktur genau heißt,
-# z.B. from pyesol.parser.segment_tokenizer import SegmentTokenizer)
-from parser.segment_tokenizer import SegmentTokenizer
+from py_esol.parser.segment_tokenizer import SegmentTokenizer
 
 
 @pytest.fixture
@@ -91,7 +84,7 @@ def pytest_configure(config):
 
 @pytest.fixture(autouse=True)
 def frische_codelisten():
-    import codelisten
+    from py_esol.core import code_lists as codelisten
     codelisten.reload()
     yield
     codelisten.reload()

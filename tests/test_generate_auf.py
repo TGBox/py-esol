@@ -1,5 +1,5 @@
 from pathlib import Path
-from tools.generate_auf import create_auftragsdatei, parse_esol_file, generate_auf
+from py_esol.core.auf_generator import create_auftragsdatei, parse_esol_file, generate_auf
 
 
 def test_create_auftragsdatei_format(tmp_path: Path):

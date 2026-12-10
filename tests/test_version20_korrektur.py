@@ -5,8 +5,8 @@ Version 21 geschrieben. Hochgestuft wird nur 20 -> 21 und nur die
 Nachrichtenkennung im UNH.
 """
 
-from esol_validator import EsolValidator
-from tools.generate_correction import _unh_auf_aktuelle_version, generate_correction_esol
+from py_esol.core.validator import EsolValidator
+from py_esol.core.correction import _unh_auf_aktuelle_version, generate_correction_esol
 
 ORIGINAL_V20 = (
     "UNB+UNOC:3+123456789+661430035+20251124:1105+00038+B+SL030179S11+2'\n"
