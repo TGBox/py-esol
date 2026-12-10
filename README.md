@@ -38,9 +38,11 @@ If you are unfamiliar with German healthcare billing terms (`ESOL`, `AUF`, `VKZ`
 No Python installation or IDE is required:
 
 1. Download the latest `py-esol.exe` artifact from GitHub Actions using the helper script (requires GitHub CLI `gh` authenticated via `gh auth login`):
+
    ```cmd
    scripts\download-exe.cmd
    ```
+
    Or download `py-esol.exe` directly from the repository's **Releases** or **Actions** artifacts.
 2. Double-click `py-esol.exe` to launch the desktop GUI, or invoke it from the terminal for CLI commands (e.g. `py-esol.exe validate <file> --lang en`).
 
@@ -79,7 +81,7 @@ uv run python -m py_esol
 The `py-esol` command acts as a unified dispatcher (identical inside source runs and the frozen Windows EXE). Dedicated console scripts `py-esol-validate` and `py-esol-batch` are also installed.
 
 | Subcommand | Description | Example |
-|---|---|---|
+| --- | --- | --- |
 | *(none)* | Launch the Tkinter desktop GUI | `uv run py-esol` |
 | `validate` | Validate an ESOL file (levels 1–4, text or JSON output) | `uv run py-esol validate file.esol --level=4 --warnings --lang en` |
 | `check-auf` | Inspect & verify companion `.auf` order record and delivery route | `uv run py-esol check-auf file.esol` |

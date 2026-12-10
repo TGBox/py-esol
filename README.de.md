@@ -35,11 +35,14 @@
 Es ist keine Python-Installation erforderlich:
 
 1. Laden Sie die aktuelle `py-esol.exe` über das Hilfsskript aus GitHub Actions herunter (benötigt GitHub CLI `gh`):
+
    ```cmd
    scripts\download-exe.cmd
    ```
+
    Oder laden Sie die Datei direkt über **Releases** / **Actions** im Repository herunter.
 2. Starten Sie `py-esol.exe` per Doppelklick für die GUI oder über die Eingabeaufforderung im CLI-Modus:
+
    ```cmd
    py-esol.exe validate mein_fall.esol --level=4 --warnings --lang de
    ```
