@@ -35,7 +35,7 @@ All notable changes to `py-esol` are documented in this file.
 - Bilingual English/German GUI and CLI localization (`--lang en|de`, `PYESOL_LANG`, and in-app language switch).
 - Automated Windows standalone PyInstaller EXE build and GitHub Release attachment in CI.
 
-### Fixed
+### Fixed Language
 
 - `uv.lock` synchronization for Python 3.14 / PyInstaller / reportlab / Pillow dependencies.
 
