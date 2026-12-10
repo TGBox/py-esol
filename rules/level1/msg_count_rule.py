@@ -2,6 +2,7 @@ from typing import List
 from rules.rule_interface import RuleInterface
 from validation_context import ValidationContext
 from validation_error import ValidationError
+from i18n import tr
 
 
 class MessageCountRule(RuleInterface):
@@ -39,7 +40,7 @@ class MessageCountRule(RuleInterface):
                 context.create_validation_error(
                     1,
                     "1.1.6",
-                    'UNZ-Segment: Feld "Anzahl Nachrichten" fehlt.',
+                    tr("UNZ-Segment: Feld \"Anzahl Nachrichten\" fehlt."),
                     "UNZ",
                     context.find_last_segment_index("UNZ"),
                 )
@@ -58,8 +59,10 @@ class MessageCountRule(RuleInterface):
                 context.create_validation_error(
                     1,
                     "1.1.6",
-                    f"UNZ-Segment: Anzahl Nachrichten ist {declared_count} (= {declared_int}), "
-                    f"tatsächliche Anzahl UNH-Segmente ist {actual_count}.",
+                    tr(
+                        "UNZ-Segment: Anzahl Nachrichten ist {declared_count} (= "
+                        "{declared_int}), tatsächliche Anzahl UNH-Segmente ist {actual_count}."
+                    ).format(declared_count=declared_count, declared_int=declared_int, actual_count=actual_count),
                     "UNZ",
                     context.find_last_segment_index("UNZ"),
                 )
@@ -88,7 +91,7 @@ class MessageCountRule(RuleInterface):
                     context.create_validation_error(
                         1,
                         "1.1.9",
-                        f"UNT-Segment an Position {msg['end']}: Feld \"Anzahl Einheiten\" fehlt.",
+                        tr("UNT-Segment an Position {end}: Feld \"Anzahl Einheiten\" fehlt.").format(end=msg['end']),
                         "UNT",
                         msg["end"],
                     )
@@ -102,8 +105,11 @@ class MessageCountRule(RuleInterface):
                     context.create_validation_error(
                         1,
                         "1.1.9",
-                        f"UNT-Segment an Position {msg['end']}: Anzahl Einheiten ist {declared_count} (= {declared_int}), "
-                        f"tatsächliche Anzahl Segmente ist {segment_count} (Nachricht {msg.get('refNr')}).",
+                        tr(
+                            "UNT-Segment an Position {end}: Anzahl Einheiten ist {declared_count} (= "
+                            "{declared_int}), tatsächliche Anzahl Segmente ist {segment_count} "
+                            "(Nachricht {refNr})."
+                        ).format(end=msg['end'], declared_count=declared_count, declared_int=declared_int, segment_count=segment_count, refNr=msg.get('refNr')),
                         "UNT",
                         msg["end"],
                     )

@@ -5,6 +5,7 @@ from rules.level3.content_helper import ContentHelper
 from rules.rule_interface import RuleInterface
 from validation_context import ValidationContext
 from validation_error import ValidationError
+from i18n import tr
 
 
 class NamContentRule(RuleInterface):
@@ -34,7 +35,7 @@ class NamContentRule(RuleInterface):
                         ValidationError.error(
                             3,
                             "1.3.14.1",
-                            f"NAM: Name 1 überschreitet 30 Zeichen (Länge: {len(name1)}).",
+                            tr("NAM: Name 1 überschreitet 30 Zeichen (Länge: {n_name1}).").format(n_name1=len(name1)),
                             "NAM",
                             seg_index,
                         )
@@ -47,7 +48,7 @@ class NamContentRule(RuleInterface):
                         ValidationError.error(
                             3,
                             "1.3.14.2",
-                            f'NAM: E-Mail-Adresse "{name4}" hat ungültiges Format.',
+                            tr("NAM: E-Mail-Adresse \"{name4}\" hat ungültiges Format.").format(name4=name4),
                             "NAM",
                             seg_index,
                         )

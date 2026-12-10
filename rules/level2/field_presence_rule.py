@@ -4,6 +4,7 @@ from schema.schema import SchemaFactory
 from rules.rule_interface import RuleInterface
 from validation_context import ValidationContext
 from validation_error import ValidationError
+from i18n import tr
 
 
 class FieldPresenceRule(RuleInterface):
@@ -51,7 +52,7 @@ class FieldPresenceRule(RuleInterface):
                     context.create_validation_error(
                         2,
                         "1.2.2.9",
-                        f'Unbekanntes Segment "{tag}" an Position {index}.',
+                        tr("Unbekanntes Segment \"{tag}\" an Position {index}.").format(tag=tag, index=index),
                         tag or "",
                         f"{index}",
                     )
@@ -77,10 +78,10 @@ class FieldPresenceRule(RuleInterface):
                 context.create_validation_error(
                     2,
                     "1.2.2.8",
-                    f"{tag}-Segment an Position {seg_index}: {len(fields)} Felder, "
-                    f"die Technische Anlage 1 sieht {erwartet} vor. Überzählig: "
-                    + ", ".join(f'"{f}"' for f in zusatz)
-                    + ".",
+                    tr(
+                        "{tag}-Segment an Position {seg_index}: {n_fields} Felder, die "
+                        "Technische Anlage 1 sieht {erwartet} vor. Überzählig: {liste}."
+                    ).format(tag=tag, seg_index=seg_index, n_fields=len(fields), erwartet=erwartet, liste=", ".join(f'"{f}"' for f in zusatz)),
                     tag,
                     seg_index,
                 )
@@ -103,8 +104,10 @@ class FieldPresenceRule(RuleInterface):
                     context.create_validation_error(
                         2,
                         "1.2.2.3",
-                        f'{tag}-Segment an Position {seg_index}: '
-                        f'Pflichtfeld "{field_def.get("name")}" (Feld {i}) fehlt.',
+                        tr(
+                            "{tag}-Segment an Position {seg_index}: Pflichtfeld \"{name}\" (Feld "
+                            "{i}) fehlt."
+                        ).format(tag=tag, seg_index=seg_index, name=field_def.get("name"), i=i),
                         tag,
                         seg_index,
                     )
@@ -124,8 +127,10 @@ class FieldPresenceRule(RuleInterface):
                     context.create_validation_error(
                         2,
                         "1.2.2.3",
-                        f'{tag}-Segment an Position {seg_index}: '
-                        f'Pflichtfeld "{field_def.get("name")}" (Feld {i}) ist leer.',
+                        tr(
+                            "{tag}-Segment an Position {seg_index}: Pflichtfeld \"{name}\" (Feld "
+                            "{i}) ist leer."
+                        ).format(tag=tag, seg_index=seg_index, name=field_def.get("name"), i=i),
                         tag,
                         seg_index,
                     )
@@ -140,9 +145,10 @@ class FieldPresenceRule(RuleInterface):
                             context.create_validation_error(
                                 2,
                                 "1.2.2.3",
-                                f'{tag}-Segment an Position {seg_index}: '
-                                f'Pflicht-Unterfeld "{sub_def.get("name")}" in '
-                                f'"{field_def.get("name")}" (Feld {i}.{sub_idx}) ist leer.',
+                                tr(
+                                    "{tag}-Segment an Position {seg_index}: Pflicht-Unterfeld \"{name}\" in "
+                                    "\"{name2}\" (Feld {i}.{sub_idx}) ist leer."
+                                ).format(tag=tag, seg_index=seg_index, name=sub_def.get("name"), name2=field_def.get("name"), i=i, sub_idx=sub_idx),
                                 tag,
                                 seg_index,
                             )

@@ -36,6 +36,7 @@ from rules.rule_interface import RuleInterface
 from validation_context import ValidationContext
 from validation_error import ValidationError
 from validation_result import ValidationResult
+from i18n import tr
 
 
 class EsolValidator:
@@ -75,7 +76,7 @@ class EsolValidator:
                 ValidationError.error(
                     stufe=1,
                     code="1.0.1",
-                    message=f"Datei kann nicht gelesen werden: {file_path}",
+                    message=tr("Datei kann nicht gelesen werden: {file_path}").format(file_path=file_path),
                 )
             )
             return result
@@ -89,7 +90,7 @@ class EsolValidator:
                 ValidationError.error(
                     stufe=1,
                     code="1.0.1",
-                    message=f"Datei kann nicht gelesen werden: {file_path}",
+                    message=tr("Datei kann nicht gelesen werden: {file_path}").format(file_path=file_path),
                 )
             )
             return result

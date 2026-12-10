@@ -5,6 +5,7 @@ from rules.level3.content_helper import ContentHelper
 from rules.rule_interface import RuleInterface
 from validation_context import ValidationContext
 from validation_error import ValidationError
+from i18n import tr
 
 
 class FktContentRule(RuleInterface):
@@ -60,7 +61,7 @@ class FktContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.2.1",
-                    f'SLGA.FKT: Verarbeitungskennzeichen "{vk}" ist ungültig. Erlaubt: 01, 02, 03, 04, 10.',
+                    tr("SLGA.FKT: Verarbeitungskennzeichen \"{vk}\" ist ungültig. Erlaubt: 01, 02, 03, 04, 10.").format(vk=vk),
                     "FKT",
                     seg_index,
                 )
@@ -72,16 +73,16 @@ class FktContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.2.2",
-                    f'SLGA.FKT: Sammelrechnung wenn angegeben muss "J" sein, gefunden: "{sammelr}".',
+                    tr("SLGA.FKT: Sammelrechnung wenn angegeben muss \"J\" sein, gefunden: \"{sammelr}\".").format(sammelr=sammelr),
                     "FKT",
                     seg_index,
                 )
             )
 
         ik_fields = [
-            (2, "IK Rechnungssteller"),
-            (3, "IK Kostenträger"),
-            (5, "IK Absender"),
+            (2, tr("IK Rechnungssteller")),
+            (3, tr("IK Kostenträger")),
+            (5, tr("IK Absender")),
         ]
         ik_kk = ContentHelper.get_field(seg, 4)
         if ik_kk:
@@ -95,7 +96,7 @@ class FktContentRule(RuleInterface):
                         ValidationError.error(
                             3,
                             "1.3.2.3",
-                            f'SLGA.FKT: {field_name} "{ik_value}" ist kein gültiges 9-stelliges IK.',
+                            tr("SLGA.FKT: {field_name} \"{ik_value}\" ist kein gültiges 9-stelliges IK.").format(field_name=field_name, ik_value=ik_value),
                             "FKT",
                             seg_index,
                         )
@@ -105,7 +106,7 @@ class FktContentRule(RuleInterface):
                         ValidationError.warning(
                             3,
                             "1.3.2.3",
-                            f'SLGA.FKT: {field_name} "{ik_value}" hat eine ungültige Prüfziffer.',
+                            tr("SLGA.FKT: {field_name} \"{ik_value}\" hat eine ungültige Prüfziffer.").format(field_name=field_name, ik_value=ik_value),
                             "FKT",
                             seg_index,
                         )
@@ -120,7 +121,7 @@ class FktContentRule(RuleInterface):
                     ValidationError.error(
                         3,
                         "1.3.2.4",
-                        f'SLGA.FKT: IK Absender "{ik_absender}" stimmt nicht mit UNB.Absender "{unb_absender}" überein.',
+                        tr("SLGA.FKT: IK Absender \"{ik_absender}\" stimmt nicht mit UNB.Absender \"{unb_absender}\" überein.").format(ik_absender=ik_absender, unb_absender=unb_absender),
                         "FKT",
                         seg_index,
                     )
@@ -140,16 +141,16 @@ class FktContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.3.1",
-                    f'SLLA.FKT: Verarbeitungskennzeichen "{vk}" ist ungültig.',
+                    tr("SLLA.FKT: Verarbeitungskennzeichen \"{vk}\" ist ungültig.").format(vk=vk),
                     "FKT",
                     seg_index,
                 )
             )
 
         ik_fields = [
-            (2, "IK Leistungserbringer"),
-            (3, "IK Kostenträger"),
-            (4, "IK Krankenkasse"),
+            (2, tr("IK Leistungserbringer")),
+            (3, tr("IK Kostenträger")),
+            (4, tr("IK Krankenkasse")),
         ]
         for field_idx, field_name in ik_fields:
             ik_value = ContentHelper.get_field(seg, field_idx)
@@ -158,7 +159,7 @@ class FktContentRule(RuleInterface):
                     ValidationError.error(
                         3,
                         "1.3.3.1",
-                        f'SLLA.FKT: {field_name} "{ik_value}" ist kein gültiges 9-stelliges IK.',
+                        tr("SLLA.FKT: {field_name} \"{ik_value}\" ist kein gültiges 9-stelliges IK.").format(field_name=field_name, ik_value=ik_value),
                         "FKT",
                         seg_index,
                     )
@@ -174,7 +175,7 @@ class FktContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.3.1",
-                    f'SLLA.FKT: Verarbeitungskennzeichen "{vk}" stimmt nicht mit SLGA.FKT.VK "{slga["vk"]}" überein.',
+                    tr("SLLA.FKT: Verarbeitungskennzeichen \"{vk}\" stimmt nicht mit SLGA.FKT.VK \"{vk2}\" überein.").format(vk=vk, vk2=slga["vk"]),
                     "FKT",
                     seg_index,
                 )
@@ -190,7 +191,7 @@ class FktContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.3.2",
-                    f'SLLA.FKT: IK Leistungserbringer "{ik_le}" stimmt nicht mit SLGA.FKT.IK Rechnungssteller "{slga["ikRechnungssteller"]}" überein.',
+                    tr("SLLA.FKT: IK Leistungserbringer \"{ik_le}\" stimmt nicht mit SLGA.FKT.IK Rechnungssteller \"{ikRechnungssteller}\" überein.").format(ik_le=ik_le, ikRechnungssteller=slga["ikRechnungssteller"]),
                     "FKT",
                     seg_index,
                 )
@@ -202,7 +203,7 @@ class FktContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.3.3",
-                    f'SLLA.FKT: IK Kostenträger "{ik_kt}" stimmt nicht mit SLGA.FKT.IK Kostenträger "{slga["ikKostentraeger"]}" überein.',
+                    tr("SLLA.FKT: IK Kostenträger \"{ik_kt}\" stimmt nicht mit SLGA.FKT.IK Kostenträger \"{ikKostentraeger}\" überein.").format(ik_kt=ik_kt, ikKostentraeger=slga["ikKostentraeger"]),
                     "FKT",
                     seg_index,
                 )
@@ -214,7 +215,7 @@ class FktContentRule(RuleInterface):
                 ValidationError.error(
                     3,
                     "1.3.3.4",
-                    f'SLLA.FKT: IK Krankenkasse "{ik_kk}" stimmt nicht mit SLGA.FKT.IK Krankenkasse "{slga["ikKrankenkasse"]}" überein.',
+                    tr("SLLA.FKT: IK Krankenkasse \"{ik_kk}\" stimmt nicht mit SLGA.FKT.IK Krankenkasse \"{ikKrankenkasse}\" überein.").format(ik_kk=ik_kk, ikKrankenkasse=slga["ikKrankenkasse"]),
                     "FKT",
                     seg_index,
                 )

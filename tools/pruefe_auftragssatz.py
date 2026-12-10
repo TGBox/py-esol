@@ -20,6 +20,13 @@ if str(project_root) not in sys.path:
     sys.path.insert(0, str(project_root))
 
 import auftragssatz
+try:
+    from i18n import add_lang_argument, tr
+except ImportError:  # Skript direkt aus tools/ gestartet
+    import sys as _sys
+    from pathlib import Path as _Path
+    _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+    from i18n import add_lang_argument, tr
 
 
 def main() -> None:
@@ -28,23 +35,24 @@ def main() -> None:
             stream.reconfigure(encoding="utf-8", errors="replace")
 
     parser = argparse.ArgumentParser(
-        description="Auftragssatz (.auf) prüfen und Versandweg anzeigen"
+        description=tr("Auftragssatz (.auf) prüfen und Versandweg anzeigen")
     )
+    add_lang_argument(parser)
     parser.add_argument("dateien", nargs="+",
-                        help="Nutzdatendatei oder .auf-Datei")
+                        help=tr("Nutzdatendatei oder .auf-Datei"))
     args = parser.parse_args()
 
     fehler = False
     for name in args.dateien:
         pfad = Path(name)
         if not pfad.is_file():
-            print(f"FEHLER  Datei nicht gefunden: {pfad}", file=sys.stderr)
+            print(tr("FEHLER  Datei nicht gefunden: {pfad}").format(pfad=pfad), file=sys.stderr)
             fehler = True
             continue
         try:
             bericht = auftragssatz.pruefe(pfad)
         except Exception as exc:  # eine defekte Datei darf den Lauf nicht abbrechen
-            print(f"FEHLER  {pfad.name}: Auftragssatz nicht prüfbar: {exc}")
+            print(tr("FEHLER  {name}: Auftragssatz nicht prüfbar: {exc}").format(name=pfad.name, exc=exc))
             fehler = True
             continue
         print(auftragssatz.bericht_text(bericht))

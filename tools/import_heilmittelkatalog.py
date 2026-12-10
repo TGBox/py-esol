@@ -43,6 +43,13 @@ import sys
 from collections import Counter
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional
+try:
+    from i18n import add_lang_argument, tr
+except ImportError:  # Skript direkt aus tools/ gestartet
+    import sys as _sys
+    from pathlib import Path as _Path
+    _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+    from i18n import add_lang_argument, tr
 
 _project_root = Path(__file__).resolve().parent.parent
 if str(_project_root) not in sys.path:
@@ -85,7 +92,7 @@ def _lese_csv(pfad: Path) -> Iterable[Dict[str, str]]:
             return zeilen
         except UnicodeDecodeError:
             continue
-    raise ValueError(f"{pfad.name}: Zeichenkodierung nicht erkannt")
+    raise ValueError(tr("{name}: Zeichenkodierung nicht erkannt").format(name=pfad.name))
 
 
 def _setze(ziel: Dict[str, Dict[str, str]], code: str, eintrag: Dict[str, str],
@@ -261,8 +268,7 @@ def baue_katalog(quellen: Path) -> Dict[str, Any]:
 
     if not positionen:
         raise ValueError(
-            f"Keine Positionsverzeichnisse in {quellen} gefunden. Erwartet: "
-            + ", ".join(name for name, _ in reihenfolge)
+            tr("Keine Positionsverzeichnisse in {quellen} gefunden. Erwartet: {liste}").format(quellen=quellen, liste=", ".join(name for name, _ in reihenfolge))
         )
 
     quellen_zaehler = Counter(p.get("quelle", "") for p in positionen.values())
@@ -307,17 +313,18 @@ def main() -> None:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     parser = argparse.ArgumentParser(
-        description="Erzeugt data/heilmittelkatalog.json aus den Positionsverzeichnissen.",
+        description=tr("Erzeugt data/heilmittelkatalog.json aus den Positionsverzeichnissen."),
     )
+    add_lang_argument(parser)
     parser.add_argument("--quellen", "-q", default=str(STANDARD_QUELLEN),
-                        help=f"Verzeichnis mit den Quelldateien (Standard: {STANDARD_QUELLEN.name}/)")
-    parser.add_argument("--out", "-o", default=str(STANDARD_ZIEL), help="Zieldatei")
+                        help=tr("Verzeichnis mit den Quelldateien (Standard: {name}/)").format(name=STANDARD_QUELLEN.name))
+    parser.add_argument("--out", "-o", default=str(STANDARD_ZIEL), help=tr("Zieldatei"))
     args = parser.parse_args()
 
     try:
         daten = baue_katalog(Path(args.quellen))
     except ValueError as e:
-        print(f"Fehler: {e}", file=sys.stderr)
+        print(tr("Fehler: {e}").format(e=e), file=sys.stderr)
         sys.exit(1)
 
     ziel = Path(args.out)
@@ -325,21 +332,20 @@ def main() -> None:
     ziel.write_text(json.dumps(daten, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     q = daten["_quelle"]
-    print("Positionsverzeichnisse eingelesen:")
+    print(tr("Positionsverzeichnisse eingelesen:"))
     for name, anzahl in q["gelesen"].items():
         print(f"  {anzahl:6}  {name}")
     if q["fehlende_dateien"]:
-        print(f"  nicht gefunden: {', '.join(q['fehlende_dateien'])}")
-    print(f"\n  {q['anzahl_positionen']} Positionsnummern insgesamt")
+        print(tr("  nicht gefunden: {liste}").format(liste=', '.join(q['fehlende_dateien'])))
+    print(tr("\n  {anzahl_positionen} Positionsnummern insgesamt").format(anzahl_positionen=q['anzahl_positionen']))
     for quelle, anzahl in q["nach_quelle"].items():
         print(f"    {anzahl:6}  {quelle}")
-    print(f"  {q['anzahl_leistungsgruppen']} Leistungsgruppen")
+    print(tr("  {anzahl_leistungsgruppen} Leistungsgruppen").format(anzahl_leistungsgruppen=q['anzahl_leistungsgruppen']))
     if daten["_abweichende_bezeichnungen"]:
         codes = daten["_abweichende_bezeichnungen"]
-        print(f"\n  {len(codes)} Codes mit abweichender Bezeichnung zwischen den Quellen")
-        print(f"    (erste gelesene gewinnt): {', '.join(codes[:12])}"
-              + (" ..." if len(codes) > 12 else ""))
-    print(f"\nGeschrieben: {ziel}")
+        print(tr("\n  {n_codes} Codes mit abweichender Bezeichnung zwischen den Quellen").format(n_codes=len(codes)))
+        print(tr("    (erste gelesene gewinnt): {liste}{v2}").format(liste=', '.join(codes[:12]), v2=" ..." if len(codes) > 12 else ""))
+    print(tr("\nGeschrieben: {ziel}").format(ziel=ziel))
 
 
 if __name__ == "__main__":

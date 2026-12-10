@@ -1,5 +1,6 @@
 from typing import List
 from rules.rule_interface import RuleInterface
+from i18n import tr
 
 
 class EscapeSequenceRule(RuleInterface):
@@ -30,7 +31,7 @@ class EscapeSequenceRule(RuleInterface):
                 if idx + 1 >= len(raw) or raw[idx + 1] not in ["+", ":", "'", "?"]:
                     errors.append(
                         context.create_validation_error(
-                            2, "1.2.3.1", f"Ungültiges Escaping bei Position {idx}."
+                            2, "1.2.3.1", tr("Ungültiges Escaping bei Position {idx}.").format(idx=idx)
                         )
                     )
         
@@ -39,7 +40,7 @@ class EscapeSequenceRule(RuleInterface):
             if seg.get("tag") == "" or seg.get("raw") == "+":
                 errors.append(
                     context.create_validation_error(
-                        2, "1.2.3.1", "Unescapetes Steuerzeichen zerstört Segmentstruktur."
+                        2, "1.2.3.1", tr("Unescapetes Steuerzeichen zerstört Segmentstruktur.")
                     )
                 )
 

@@ -5,6 +5,7 @@ from schema.schema import SchemaFactory
 from rules.rule_interface import RuleInterface
 from validation_context import ValidationContext
 from validation_error import ValidationError
+from i18n import tr
 
 
 class FieldTypeRule(RuleInterface):
@@ -73,9 +74,11 @@ class FieldTypeRule(RuleInterface):
                             context.create_validation_error(
                                 2,
                                 "1.2.2.5",
-                                f'{tag}-Segment an Position {seg_index}: '
-                                f'Unterfeld "{sub_def.get("name")}" (Feld {i}.{sub_idx}) muss numerisch sein, '
-                                f'enthält aber ungültige Zeichen: "{sub_value}".',
+                                tr(
+                                    "{tag}-Segment an Position {seg_index}: Unterfeld \"{name}\" (Feld "
+                                    "{i}.{sub_idx}) muss numerisch sein, enthält aber ungültige Zeichen: "
+                                    "\"{sub_value}\"."
+                                ).format(tag=tag, seg_index=seg_index, name=sub_def.get("name"), i=i, sub_idx=sub_idx, sub_value=sub_value),
                                 tag,
                                 seg_index,
                             )
@@ -94,9 +97,10 @@ class FieldTypeRule(RuleInterface):
                     context.create_validation_error(
                         2,
                         "1.2.2.5",
-                        f'{tag}-Segment an Position {seg_index}: '
-                        f'Feld "{field_def.get("name")}" (Feld {i}) muss numerisch sein, '
-                        f'enthält aber ungültige Zeichen: "{value}".',
+                        tr(
+                            "{tag}-Segment an Position {seg_index}: Feld \"{name}\" (Feld {i}) muss "
+                            "numerisch sein, enthält aber ungültige Zeichen: \"{value}\"."
+                        ).format(tag=tag, seg_index=seg_index, name=field_def.get("name"), i=i, value=value),
                         tag,
                         seg_index,
                     )

@@ -1,5 +1,7 @@
 # py-esol — ESOL Abrechnungs- & Validierungs-Toolkit (§ 302 SGB V)
 
+🇩🇪 **Deutsch** | 🇬🇧 [English](README.en.md)
+
 `py-esol` ist ein mächtiges Python-Framework und Desktop-Tool zur **Validierung, Konvertierung und Generierung von ESOL-Abrechnungsdateien** (Elektronische Datenübertragung Sonstiger Leistungserbringer) gemäß **§ 302 SGB V und Technische Anlage 1**.
 
 Es unterstützt Leistungserbringer im Heilmittelbereich (Physiotherapie, Ergotherapie, Logopädie, Podologie, Ernährungsberatung) sowie Softwareentwickler bei der Prüfung und Erstellung von EDIFACT-Abrechnungen.
@@ -27,7 +29,29 @@ Es unterstützt Leistungserbringer im Heilmittelbereich (Physiotherapie, Ergothe
 * **🔄 UTF-8 ➔ ISO-8859-1 Konverter**:
   * Stapelkonvertierung fehlerhaft kodierter Dateien in den geforderten ISO-8859-1 EDIFACT-Standard.
 * **🖥️ Grafische Benutzeroberfläche (Tkinter GUI)**:
-  * Moderne Desktop-Oberfläche zur einfachen Bedienung ohne Kommandozeilenkenntnisse.
+  * Moderne Desktop-Oberfläche zur einfachen Bedienung ohne Kommandozeilenkenntnisse — auf Deutsch oder Englisch.
+
+---
+
+## 🌐 Sprache / Language
+
+Die gesamte Oberfläche — GUI, Prüfmeldungen, Berichte und Kommandozeilen-Ausgaben — gibt es auf **Deutsch und Englisch**. Standard ist Deutsch.
+
+* **GUI**: Der Button neben *Light/Dark Mode* wechselt die Sprache (er zeigt immer die *andere* Sprache, z. B. `🌐 English`). Die Wahl wird in `~/.pyesol_config.json` gespeichert und gilt nach einem Neustart; das Programm bietet den Neustart direkt an. Aus der GUI gestartete Werkzeuge laufen in derselben Sprache.
+* **Kommandozeile**: Alle Werkzeuge kennen `--lang de|en`, z. B. `python validate.py ESOL0001 --lang en`. Ohne `--lang` gilt die Einstellung der GUI.
+* **Umgebungsvariable**: `PYESOL_LANG=en` übersteuert die gespeicherte Einstellung (praktisch für Skripte und CI).
+
+Bewusst deutsch bleiben Daten, keine Oberflächentexte: Positionsbezeichnungen aus den Heilmittelkatalogen, Klartexte aus `data/codelisten.json` und den übrigen Nachschlagetabellen, das Muster-13-Formular und der Begleitzettel (PDF), der an deutsche Kassen geht. In ESOL- und `.auf`-Dateien wird nie etwas übersetzt.
+
+**So funktioniert die Übersetzung**: Der deutsche Text im Code ist der Schlüssel — `tr("Datei öffnen")` liefert den deutschen Text unverändert bzw. im englischen Modus den Eintrag aus `locale/en.json`. Texte mit Platzhaltern werden erst übersetzt und dann formatiert: `tr("{n} Datei(en) geprüft").format(n=anzahl)`. Fehlt ein Eintrag, erscheint der deutsche Text. Wie die Tabellen in `data/` wird `locale/en.json` **zuerst neben der EXE** gesucht — eine korrigierte Übersetzung lässt sich ohne Neu-Build verteilen.
+
+Neue Texte mit `tr()` umschließen und den englischen Eintrag in `locale/en.json` ergänzen. Was fehlt, zeigt:
+
+```bash
+python tools/pruefe_uebersetzungen.py
+```
+
+Der Test `tests/test_i18n.py` schlägt fehl, solange ein Eintrag fehlt oder ein Platzhalter im Deutschen und Englischen voneinander abweicht.
 
 ---
 
@@ -78,6 +102,8 @@ Oder Verwenden der vorkompilierten Binärdatei `dist/pyesol.exe`.
 ---
 
 ### 2. Kommandozeile (CLI)
+
+Alle Befehle kennen `--lang de|en` (siehe [Sprache](#-sprache--language)).
 
 #### A. Einzeldatei validieren
 
@@ -203,6 +229,9 @@ py-esol/
 ├── validate.py                   # CLI-Validator für Einzeldateien
 ├── batch_validate.py             # CLI-Batch-Validator für Ordner
 ├── main.py                        # Hauptfenster der Tkinter GUI
+├── i18n.py                       # Sprachumschaltung Deutsch / Englisch (tr())
+├── locale/
+│   └── en.json                   # Englische Texte (Schlüssel = deutscher Text)
 ├── gui_correction_dialog.py      # Interaktiver Korrektur- & Belegauswahl-Dialog
 ├── pyesol.spec                   # PyInstaller Build-Spezifikation
 ├── parser/
@@ -217,6 +246,7 @@ py-esol/
 │   ├── convert_utf8_to_iso.py    # UTF-8 -> ISO-8859-1 Konverter
 │   ├── generate_auf.py           # Generierung von .auf Auftragsdateien
 │   ├── pruefe_auftragssatz.py    # Prüfung von .auf-Dateien und Versandweg
+│   ├── pruefe_uebersetzungen.py  # Listet Texte, die in locale/en.json fehlen
 │   └── generate_correction.py    # Generator für VKZ 02, 03, 04, 10
 └── tests/                        # Pytest Test-Suite (44 Tests)
 ```

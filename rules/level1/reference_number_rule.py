@@ -3,6 +3,7 @@ from typing import List
 from rules.rule_interface import RuleInterface
 from validation_context import ValidationContext
 from validation_error import ValidationError
+from i18n import tr
 
 
 class ReferenceNumberRule(RuleInterface):
@@ -43,8 +44,10 @@ class ReferenceNumberRule(RuleInterface):
                 context.create_validation_error(
                     1,
                     "1.1.7",
-                    f"UNZ.Datenaustauschreferenz ({unz_ref}) stimmt nicht mit "
-                    f"UNB.Datenaustauschreferenz ({unb_ref}) überein.",
+                    tr(
+                        "UNZ.Datenaustauschreferenz ({unz_ref}) stimmt nicht mit "
+                        "UNB.Datenaustauschreferenz ({unb_ref}) überein."
+                    ).format(unz_ref=unz_ref, unb_ref=unb_ref),
                     "UNZ",
                     context.find_last_segment_index("UNZ"),
                 )
@@ -75,8 +78,11 @@ class ReferenceNumberRule(RuleInterface):
                     context.create_validation_error(
                         1,
                         "1.1.8",
-                        f"UNT.Nachrichtenreferenznummer ({unt_ref_nr}) stimmt nicht mit "
-                        f"UNH.Nachrichtenreferenznummer ({unh_ref_nr}) überein (Nachricht an Position {msg['start']}).",
+                        tr(
+                            "UNT.Nachrichtenreferenznummer ({unt_ref_nr}) stimmt nicht mit "
+                            "UNH.Nachrichtenreferenznummer ({unh_ref_nr}) überein (Nachricht an "
+                            "Position {start})."
+                        ).format(unt_ref_nr=unt_ref_nr, unh_ref_nr=unh_ref_nr, start=msg['start']),
                         "UNT",
                         msg["end"],
                     )
@@ -97,7 +103,7 @@ class ReferenceNumberRule(RuleInterface):
                     context.create_validation_error(
                         1,
                         "1.1.10",
-                        f"UNH-Segment an Position {index}: Nachrichtenreferenznummer fehlt.",
+                        tr("UNH-Segment an Position {index}: Nachrichtenreferenznummer fehlt.").format(index=index),
                         "UNH",
                         index,
                     )
@@ -113,8 +119,11 @@ class ReferenceNumberRule(RuleInterface):
                         context.create_validation_error(
                             1,
                             "1.1.10",
-                            f'UNH-Segment an Position {index}: Nachrichtenreferenznummer "{ref_nr}" '
-                            f"hat nicht das erwartete Format (5 Ziffern mit führenden Nullen). Erwartet: {expected_str}.",
+                            tr(
+                                "UNH-Segment an Position {index}: Nachrichtenreferenznummer \"{ref_nr}\" "
+                                "hat nicht das erwartete Format (5 Ziffern mit führenden Nullen). "
+                                "Erwartet: {expected_str}."
+                            ).format(index=index, ref_nr=ref_nr, expected_str=expected_str),
                             "UNH",
                             index,
                         )
@@ -124,8 +133,10 @@ class ReferenceNumberRule(RuleInterface):
                         context.create_validation_error(
                             1,
                             "1.1.10",
-                            f'UNH-Segment an Position {index}: Nachrichtenreferenznummer "{ref_nr}" '
-                            f"ist nicht sequentiell. Erwartet: {expected_str}.",
+                            tr(
+                                "UNH-Segment an Position {index}: Nachrichtenreferenznummer \"{ref_nr}\" "
+                                "ist nicht sequentiell. Erwartet: {expected_str}."
+                            ).format(index=index, ref_nr=ref_nr, expected_str=expected_str),
                             "UNH",
                             index,
                         )

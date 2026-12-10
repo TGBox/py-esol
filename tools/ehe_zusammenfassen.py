@@ -35,6 +35,13 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from tools.generate_correction import pruefe_iso_8859_1, read_esol_file_text
+try:
+    from i18n import add_lang_argument, tr
+except ImportError:  # Skript direkt aus tools/ gestartet
+    import sys as _sys
+    from pathlib import Path as _Path
+    _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+    from i18n import add_lang_argument, tr
 
 UNTERORDNER = "bereinigt"
 
@@ -124,8 +131,11 @@ def zusammenfassen(text: str) -> Tuple[str, List[str]]:
 
             if (position, datum) in erste_je_tag:
                 bericht.append(
-                    f"Beleg {beleg_nr or '?'}: Position {position} am {datum} kommt mehrfach vor, "
-                    f"unterscheidet sich aber in Preis, Zuzahlung o. Ä. - nicht zusammengefasst."
+                    tr(
+                        "Beleg {v2}: Position {position} am {datum} kommt mehrfach vor, "
+                        "unterscheidet sich aber in Preis, Zuzahlung o. Ä. - nicht "
+                        "zusammengefasst."
+                    ).format(v2=beleg_nr or '?', position=position, datum=datum)
                 )
             else:
                 erste_je_tag[(position, datum)] = i
@@ -145,7 +155,7 @@ def zusammenfassen(text: str) -> Tuple[str, List[str]]:
             alt = el[3]
             el[3] = _formatiere(summe, vorlage)
             segment = "+".join(el)
-            zusammengefasst.append(f"Position {el[2]} am {el[5]}: Anzahl {alt} -> {el[3]}")
+            zusammengefasst.append(tr("Position {v2} am {v3}: Anzahl {alt} -> {v4}").format(v2=el[2], v3=el[5], alt=alt, v4=el[3]))
         elif i in unt_korrektur:
             el = _elemente(segment)
             alt = el[1]
@@ -179,8 +189,10 @@ def bereinige_datei(quelle: Path, out_dir: Optional[Path] = None) -> Tuple[Optio
     if nicht_speicherbar:
         zeile, spalte, zeichen = nicht_speicherbar[0]
         raise ValueError(
-            f"Zeile {zeile}, Spalte {spalte}: '{zeichen}' (U+{ord(zeichen):04X}) "
-            f"lässt sich nicht in ISO-8859-1 speichern."
+            tr(
+                "Zeile {zeile}, Spalte {spalte}: '{zeichen}' (U+{v2:04X}) lässt sich "
+                "nicht in ISO-8859-1 speichern."
+            ).format(zeile=zeile, spalte=spalte, zeichen=zeichen, v2=ord(zeichen))
         )
 
     ziel = zielpfad(quelle, out_dir)
@@ -196,10 +208,11 @@ def main() -> None:
         sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
     parser = argparse.ArgumentParser(
-        description="Fasst gleiche EHE-Positionen am gleichen Tag über die Anzahl zusammen."
+        description=tr("Fasst gleiche EHE-Positionen am gleichen Tag über die Anzahl zusammen.")
     )
-    parser.add_argument("dateien", nargs="+", help="ESOL-Dateien")
-    parser.add_argument("--out-dir", "-o", default=None, help="Ausgabeordner (Standard: <Quellordner>/bereinigt)")
+    add_lang_argument(parser)
+    parser.add_argument("dateien", nargs="+", help=tr("ESOL-Dateien"))
+    parser.add_argument("--out-dir", "-o", default=None, help=tr("Ausgabeordner (Standard: <Quellordner>/bereinigt)"))
     args = parser.parse_args()
 
     out_dir = Path(args.out_dir) if args.out_dir else None
@@ -207,22 +220,22 @@ def main() -> None:
     for name in args.dateien:
         quelle = Path(name)
         if not quelle.is_file():
-            print(f"FEHLER: Datei nicht gefunden: {quelle}")
+            print(tr("FEHLER: Datei nicht gefunden: {quelle}").format(quelle=quelle))
             fehler = True
             continue
         try:
             ziel, bericht = bereinige_datei(quelle, out_dir)
         except Exception as e:
-            print(f"FEHLER: {quelle.name}: {e}")
+            print(tr("FEHLER: {name}: {e}").format(name=quelle.name, e=e))
             fehler = True
             continue
         for zeile in bericht:
             print(zeile)
         if ziel is None:
-            print(f"{quelle.name}: keine gleichen EHE-Positionen gefunden - nichts geändert.")
+            print(tr("{name}: keine gleichen EHE-Positionen gefunden - nichts geändert.").format(name=quelle.name))
         else:
-            print(f"Bereinigte Datei geschrieben: {ziel}")
-            print("Das Original ist unverändert.")
+            print(tr("Bereinigte Datei geschrieben: {ziel}").format(ziel=ziel))
+            print(tr("Das Original ist unverändert."))
     sys.exit(1 if fehler else 0)
 
 

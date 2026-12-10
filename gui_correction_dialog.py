@@ -14,6 +14,7 @@ if str(project_root) not in sys.path:
     sys.path.insert(0, str(project_root))
 
 from tools.generate_correction import parse_esol_belege_summary, read_esol_file_text, format_date_german
+from i18n import tr
 
 
 class CorrectionSelectionDialog(tk.Toplevel):
@@ -30,7 +31,7 @@ class CorrectionSelectionDialog(tk.Toplevel):
         self.output_dir = output_dir
         self.on_complete_callback = on_complete_callback
 
-        self.title("Korrektur- & Zuzahlungs-Konfigurator")
+        self.title(tr("Korrektur- & Zuzahlungs-Konfigurator"))
         self.geometry("850x720")
         self.minsize(800, 650)
         self.resizable(True, True)
@@ -49,38 +50,38 @@ class CorrectionSelectionDialog(tk.Toplevel):
             content = read_esol_file_text(self.file_path)
             self.belege_list = parse_esol_belege_summary(content)
         except Exception as e:
-            messagebox.showerror("Fehler beim Lesen", f"Konnte ESOL-Datei nicht lesen:\n{e}")
+            messagebox.showerror(tr("Fehler beim Lesen"), tr("Konnte ESOL-Datei nicht lesen:\n{e}").format(e=e))
             self.belege_list = []
 
     def _setup_ui(self):
         # Header Info
-        header_frame = ttk.LabelFrame(self, text=" Datei-Information ", padding=10)
+        header_frame = ttk.LabelFrame(self, text=tr(" Datei-Information "), padding=10)
         header_frame.pack(fill="x", padx=10, pady=5)
 
-        ttk.Label(header_frame, text=f"Quelldatei: {self.file_path.name}", font=("Consolas", 10, "bold")).pack(anchor="w")
-        ttk.Label(header_frame, text=f"Pfad: {self.file_path}", font=("Consolas", 9)).pack(anchor="w")
+        ttk.Label(header_frame, text=tr("Quelldatei: {name}").format(name=self.file_path.name), font=("Consolas", 10, "bold")).pack(anchor="w")
+        ttk.Label(header_frame, text=tr("Pfad: {file_path}").format(file_path=self.file_path), font=("Consolas", 9)).pack(anchor="w")
 
         # Step 1: Beleg-Auswahl
-        beleg_frame = ttk.LabelFrame(self, text=" 1. Belege auswählen ", padding=10)
+        beleg_frame = ttk.LabelFrame(self, text=tr(" 1. Belege auswählen "), padding=10)
         beleg_frame.pack(fill="both", expand=True, padx=10, pady=5)
 
         # Buttons for Select All / Deselect All
         btn_bar = ttk.Frame(beleg_frame)
         btn_bar.pack(fill="x", pady=(0, 5))
 
-        ttk.Button(btn_bar, text="Alle auswählen", command=self._select_all).pack(side="left", padx=2)
-        ttk.Button(btn_bar, text="Alle abwählen", command=self._deselect_all).pack(side="left", padx=2)
+        ttk.Button(btn_bar, text=tr("Alle auswählen"), command=self._select_all).pack(side="left", padx=2)
+        ttk.Button(btn_bar, text=tr("Alle abwählen"), command=self._deselect_all).pack(side="left", padx=2)
 
         # Treeview Table
         columns = ("select", "belegnr", "name", "geburtstag", "brutto", "zuzahlung")
         self.tree = ttk.Treeview(beleg_frame, columns=columns, show="headings", selectmode="extended")
 
-        self.tree.heading("select", text="Auswahl")
-        self.tree.heading("belegnr", text="Belegnummer")
-        self.tree.heading("name", text="Versicherter Name")
-        self.tree.heading("geburtstag", text="Geburtsdatum")
-        self.tree.heading("brutto", text="Brutto (€)")
-        self.tree.heading("zuzahlung", text="Zuzahlung (€)")
+        self.tree.heading("select", text=tr("Auswahl"))
+        self.tree.heading("belegnr", text=tr("Belegnummer"))
+        self.tree.heading("name", text=tr("Versicherter Name"))
+        self.tree.heading("geburtstag", text=tr("Geburtsdatum"))
+        self.tree.heading("brutto", text=tr("Brutto (€)"))
+        self.tree.heading("zuzahlung", text=tr("Zuzahlung (€)"))
 
         self.tree.column("select", width=70, anchor="center")
         self.tree.column("belegnr", width=120, anchor="w")
@@ -110,30 +111,30 @@ class CorrectionSelectionDialog(tk.Toplevel):
         self.tree.bind("<ButtonRelease-1>", self._on_tree_click)
 
         # Step 2: Options Frame
-        opt_frame = ttk.LabelFrame(self, text=" 2. Korrektur-Optionen ", padding=10)
+        opt_frame = ttk.LabelFrame(self, text=tr(" 2. Korrektur-Optionen "), padding=10)
         opt_frame.pack(fill="x", padx=10, pady=5)
 
-        ttk.Label(opt_frame, text="Verarbeitungskennzeichen (VKZ):").grid(row=0, column=0, sticky="w", pady=5)
+        ttk.Label(opt_frame, text=tr("Verarbeitungskennzeichen (VKZ):")).grid(row=0, column=0, sticky="w", pady=5)
 
         self.vk_var = tk.StringVar(value=self.default_vk)
-        r1 = ttk.Radiobutton(opt_frame, text="VK 02 — Nachforderung (Teilnachforderung)", value="02", variable=self.vk_var)
-        r2 = ttk.Radiobutton(opt_frame, text="VK 03 — Zuzahlungsforderung (§ 43c SGB V)", value="03", variable=self.vk_var)
-        r3 = ttk.Radiobutton(opt_frame, text="VK 04 — Korrekturrechnung (Neuberechnung)", value="04", variable=self.vk_var)
-        r4 = ttk.Radiobutton(opt_frame, text="VK 10 — Wiederaufnahme Blankoverordnung (§ 125a SGB V)", value="10", variable=self.vk_var)
+        r1 = ttk.Radiobutton(opt_frame, text=tr("VK 02 — Nachforderung (Teilnachforderung)"), value="02", variable=self.vk_var)
+        r2 = ttk.Radiobutton(opt_frame, text=tr("VK 03 — Zuzahlungsforderung (§ 43c SGB V)"), value="03", variable=self.vk_var)
+        r3 = ttk.Radiobutton(opt_frame, text=tr("VK 04 — Korrekturrechnung (Neuberechnung)"), value="04", variable=self.vk_var)
+        r4 = ttk.Radiobutton(opt_frame, text=tr("VK 10 — Wiederaufnahme Blankoverordnung (§ 125a SGB V)"), value="10", variable=self.vk_var)
 
         r1.grid(row=0, column=1, columnspan=2, sticky="w", padx=5)
         r2.grid(row=1, column=1, columnspan=2, sticky="w", padx=5)
         r3.grid(row=2, column=1, columnspan=2, sticky="w", padx=5)
         r4.grid(row=3, column=1, columnspan=2, sticky="w", padx=5)
 
-        ttk.Label(opt_frame, text="Zuzahlungskennzeichen (ZHE):").grid(row=4, column=0, sticky="w", pady=5)
+        ttk.Label(opt_frame, text=tr("Zuzahlungskennzeichen (ZHE):")).grid(row=4, column=0, sticky="w", pady=5)
         self.zkz_options = [
-            "0 — keine gesetzliche Zuzahlung",
-            "1 — Zuzahlungsbefreit",
-            "2 — keine Zuzahlung trotz schriftlicher Zahlungsaufforderung",
-            "3 — Zuzahlungspflichtig",
-            "4 — Übergang zuzahlungspflichtig zu zuzahlungsfrei",
-            "5 — Übergang zuzahlungsfrei zu zuzahlungspflichtig",
+            tr("0 — keine gesetzliche Zuzahlung"),
+            tr("1 — Zuzahlungsbefreit"),
+            tr("2 — keine Zuzahlung trotz schriftlicher Zahlungsaufforderung"),
+            tr("3 — Zuzahlungspflichtig"),
+            tr("4 — Übergang zuzahlungspflichtig zu zuzahlungsfrei"),
+            tr("5 — Übergang zuzahlungsfrei zu zuzahlungspflichtig"),
         ]
         self.zkz_combo = ttk.Combobox(opt_frame, values=self.zkz_options, state="readonly", width=55)
         self.zkz_combo.grid(row=4, column=1, columnspan=3, sticky="w", padx=5, pady=5)
@@ -143,10 +144,10 @@ class CorrectionSelectionDialog(tk.Toplevel):
         footer_frame = ttk.Frame(self)
         footer_frame.pack(side="bottom", fill="both", padx=10, pady=10, expand=True)
 
-        btn_cancel = ttk.Button(footer_frame, text="Abbrechen", command=self.destroy)
+        btn_cancel = ttk.Button(footer_frame, text=tr("Abbrechen"), command=self.destroy)
         btn_cancel.pack(side="right", padx=5)
 
-        self.btn_generate = ttk.Button(footer_frame, text="▶ Datei generieren", command=self._generate)
+        self.btn_generate = ttk.Button(footer_frame, text=tr("▶ Datei generieren"), command=self._generate)
         self.btn_generate.pack(side="right", padx=5)
 
         # Update button text on VK selection change
@@ -158,7 +159,7 @@ class CorrectionSelectionDialog(tk.Toplevel):
 
     def _on_vk_changed(self):
         # All VKZ open the detail editor, so the button text is always the same.
-        self.btn_generate.config(text="Weiter zur Detail-Korrektur ▶")
+        self.btn_generate.config(text=tr("Weiter zur Detail-Korrektur ▶"))
 
     def _on_tree_click(self, event):
         item_id = self.tree.identify_row(event.y)
@@ -192,7 +193,7 @@ class CorrectionSelectionDialog(tk.Toplevel):
         ]
 
         if not selected_belege:
-            messagebox.showwarning("Keine Belege", "Bitte wählen Sie mindestens einen Beleg aus.")
+            messagebox.showwarning(tr("Keine Belege"), tr("Bitte wählen Sie mindestens einen Beleg aus."))
             return
 
         target_vk = self.vk_var.get()

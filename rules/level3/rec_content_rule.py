@@ -5,6 +5,7 @@ from rules.level3.content_helper import ContentHelper
 from rules.rule_interface import RuleInterface
 from validation_context import ValidationContext
 from validation_error import ValidationError
+from i18n import tr
 
 
 class RecContentRule(RuleInterface):
@@ -35,7 +36,7 @@ class RecContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.4.2",
-                                f'REC: Sammel-Rechnungsnummer "{sammel_nr}" überschreitet 14 Zeichen.',
+                                tr("REC: Sammel-Rechnungsnummer \"{sammel_nr}\" überschreitet 14 Zeichen.").format(sammel_nr=sammel_nr),
                                 "REC",
                                 seg_index,
                             )
@@ -47,7 +48,7 @@ class RecContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.4.1",
-                                f'REC: Sammel-Rechnungsnummer "{sammel_nr}" enthält ungültige Zeichen oder Formatierung.',
+                                tr("REC: Sammel-Rechnungsnummer \"{sammel_nr}\" enthält ungültige Zeichen oder Formatierung.").format(sammel_nr=sammel_nr),
                                 "REC",
                                 seg_index,
                             )
@@ -60,7 +61,7 @@ class RecContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.4.3",
-                                f'REC: Einzel-Rechnungsnummer "{einzel_nr}" überschreitet 6 Zeichen.',
+                                tr("REC: Einzel-Rechnungsnummer \"{einzel_nr}\" überschreitet 6 Zeichen.").format(einzel_nr=einzel_nr),
                                 "REC",
                                 seg_index,
                             )
@@ -75,7 +76,7 @@ class RecContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.4.1",
-                                f'REC: Einzel-Rechnungsnummer "{einzel_nr}" enthält ungültige Zeichen oder Formatierung.',
+                                tr("REC: Einzel-Rechnungsnummer \"{einzel_nr}\" enthält ungültige Zeichen oder Formatierung.").format(einzel_nr=einzel_nr),
                                 "REC",
                                 seg_index,
                             )
@@ -89,7 +90,7 @@ class RecContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.4.4",
-                                f'REC: Rechnungsdatum "{datum}" ist kein gültiges Datum (JJJJMMTT).',
+                                tr("REC: Rechnungsdatum \"{datum}\" ist kein gültiges Datum (JJJJMMTT).").format(datum=datum),
                                 "REC",
                                 seg_index,
                             )
@@ -99,7 +100,7 @@ class RecContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.4.4",
-                                f'REC: Rechnungsdatum "{datum}" liegt in der Zukunft.',
+                                tr("REC: Rechnungsdatum \"{datum}\" liegt in der Zukunft.").format(datum=datum),
                                 "REC",
                                 seg_index,
                             )
@@ -112,7 +113,7 @@ class RecContentRule(RuleInterface):
                         ValidationError.error(
                             3,
                             "1.3.4.5",
-                            f'REC: Rechnungsart "{art}" ist ungültig. Erlaubt: 1, 2, 3.',
+                            tr("REC: Rechnungsart \"{art}\" ist ungültig. Erlaubt: 1, 2, 3.").format(art=art),
                             "REC",
                             seg_index,
                         )
@@ -138,11 +139,12 @@ class RecContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.4.6",
-                                f'SLLA.REC: Rechnungsdaten stimmen nicht mit SLGA.REC überein '
-                                f'(Sammel-Nr: "{sammel_nr}" vs "{slga_rec_data["sammelNr"]}", '
-                                f'Einzel-Nr: "{einzel_nr}" vs "{slga_rec_data["einzelNr"]}", '
-                                f'Datum: "{datum}" vs "{slga_rec_data["datum"]}", '
-                                f'Art: "{art}" vs "{slga_rec_data["art"]}").',
+                                tr(
+                                    "SLLA.REC: Rechnungsdaten stimmen nicht mit SLGA.REC überein (Sammel-Nr: "
+                                    "\"{sammel_nr}\" vs \"{sammelNr}\", Einzel-Nr: \"{einzel_nr}\" vs "
+                                    "\"{einzelNr}\", Datum: \"{datum}\" vs \"{datum2}\", Art: \"{art}\" vs "
+                                    "\"{art2}\")."
+                                ).format(sammel_nr=sammel_nr, sammelNr=slga_rec_data["sammelNr"], einzel_nr=einzel_nr, einzelNr=slga_rec_data["einzelNr"], datum=datum, datum2=slga_rec_data["datum"], art=art, art2=slga_rec_data["art"]),
                                 "REC",
                                 seg_index,
                             )

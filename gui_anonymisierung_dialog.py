@@ -20,6 +20,7 @@ from typing import Dict, Optional, Set
 
 import anonymisierung
 import theme_manager
+from i18n import tr
 
 
 class AnonymisierungsDialog(tk.Toplevel):
@@ -57,12 +58,12 @@ class AnonymisierungsDialog(tk.Toplevel):
         self.var_aktiv = tk.BooleanVar(value=True)
         ttk.Checkbutton(
             rahmen,
-            text="Daten anonymisieren",
+            text=tr("Daten anonymisieren"),
             variable=self.var_aktiv,
             command=self._umschalten,
         ).pack(anchor="w", pady=(0, 8))
 
-        self.gruppen_rahmen = ttk.LabelFrame(rahmen, text=" Was ersetzt wird ", padding=10)
+        self.gruppen_rahmen = ttk.LabelFrame(rahmen, text=tr(" Was ersetzt wird "), padding=10)
         self.gruppen_rahmen.pack(fill="x")
 
         for name, gruppe in anonymisierung.FELDGRUPPEN.items():
@@ -87,16 +88,18 @@ class AnonymisierungsDialog(tk.Toplevel):
 
         ttk.Label(
             rahmen,
-            text="Pseudonyme sind innerhalb dieses Exports stabil — mehrere Belege "
-                 "derselben Person bleiben zuordenbar. Über Exporte hinweg gelten "
-                 "sie nicht.",
+            text=tr(
+                "Pseudonyme sind innerhalb dieses Exports stabil — mehrere Belege "
+                "derselben Person bleiben zuordenbar. Über Exporte hinweg gelten sie "
+                "nicht."
+            ),
             font=("Segoe UI", 8), wraplength=560, justify="left",
         ).pack(anchor="w", pady=(10, 0))
 
         knopfleiste = ttk.Frame(rahmen)
         knopfleiste.pack(fill="x", pady=(12, 0))
-        ttk.Button(knopfleiste, text="Abbrechen", command=self._abbrechen).pack(side="right")
-        ttk.Button(knopfleiste, text="Exportieren", command=self._uebernehmen).pack(
+        ttk.Button(knopfleiste, text=tr("Abbrechen"), command=self._abbrechen).pack(side="right")
+        ttk.Button(knopfleiste, text=tr("Exportieren"), command=self._uebernehmen).pack(
             side="right", padx=(0, 6)
         )
 

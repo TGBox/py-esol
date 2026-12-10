@@ -21,6 +21,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import codelisten
 from schema.schema import SchemaFactory
+from i18n import tr
 
 # ---------------------------------------------------------------------------
 # Feldpositionen des ZHE-Segments (0-basiert, nach dem Tag) gemäß
@@ -46,7 +47,7 @@ ZHE_THERAPIEFREQUENZ = 16
 
 # Positionen der Leitsymptomatik-Stellen. Stelle 4 = patientenindividuelle
 # Leitsymptomatik; das bestätigt auch rules/level3/zhe_content_rule.py (1.3.9.8).
-LEITSYMPTOMATIK_STELLEN = ("a", "b", "c", "X (patientenindividuell)")
+LEITSYMPTOMATIK_STELLEN = ("a", "b", "c", tr("X (patientenindividuell)"))
 LEITSYMPTOMATIK_INDIVIDUELL = "9999"
 
 # Segmente, die eine Verordnung beschreiben (Zusatzinfo je Leistungsbereich).
@@ -161,7 +162,7 @@ def segment_field_rows(tag: str, fields: List[Any], skip_empty: bool = True,
         if skip_empty and not value:
             continue
 
-        name = f"Feld {idx + 1}"
+        name = tr("Feld {v2}").format(v2=idx + 1)
         fdef = definition.get_field(idx) if definition else None
         if fdef and fdef.get("name"):
             name = str(fdef["name"])
@@ -206,18 +207,18 @@ def decode_leitsymptomatik(value: Any) -> Dict[str, Any]:
 
     if raw == LEITSYMPTOMATIK_INDIVIDUELL:
         result["individuell"] = True
-        result["text"] = "9999 — patientenindividuelle Leitsymptomatik"
+        result["text"] = tr("9999 — patientenindividuelle Leitsymptomatik")
         return result
 
     if len(raw) != 4 or any(ch not in "01" for ch in raw):
         result["valide"] = False
-        result["text"] = f"{raw} (ungültig — erwartet 4 Stellen aus 0/1 oder 9999)"
+        result["text"] = tr("{raw} (ungültig — erwartet 4 Stellen aus 0/1 oder 9999)").format(raw=raw)
         return result
 
     gesetzt = [LEITSYMPTOMATIK_STELLEN[i] for i, ch in enumerate(raw) if ch == "1"]
     result["stellen"] = gesetzt
     result["individuell"] = raw[3] == "1"
-    result["text"] = f"{raw} — " + (", ".join(gesetzt) if gesetzt else "keine Stelle gesetzt")
+    result["text"] = f"{raw} — " + (", ".join(gesetzt) if gesetzt else tr("keine Stelle gesetzt"))
     return result
 
 
@@ -268,20 +269,20 @@ def decode_zhe(fields: List[Any]) -> Dict[str, Any]:
     ).get("bereich", "")
     zhe["verordnungsart_text"] = codelisten.describe("verordnungsart", zhe["verordnungsart"])
     zhe["verordnungsbesonderheiten_text"] = codelisten.describe(
-        "verordnungsbesonderheiten", zhe["verordnungsbesonderheiten"], leer_text="keine"
+        "verordnungsbesonderheiten", zhe["verordnungsbesonderheiten"], leer_text=tr("keine")
     )
     zhe["unfallkennzeichen_text"] = codelisten.describe(
-        "unfallkennzeichen", zhe["unfallkennzeichen"], leer_text="kein Unfall"
+        "unfallkennzeichen", zhe["unfallkennzeichen"], leer_text=tr("kein Unfall")
     )
     zhe["bvg_text"] = codelisten.describe("bvg_sonstiges_ser", zhe["bvg"], leer_text="—")
     zhe["therapiebericht_text"] = codelisten.describe(
-        "therapiebericht", zhe["therapiebericht"], leer_text="nicht angegeben"
+        "therapiebericht", zhe["therapiebericht"], leer_text=tr("nicht angegeben")
     )
     zhe["hausbesuch_text"] = codelisten.describe(
-        "hausbesuch", zhe["hausbesuch"], leer_text="nicht angegeben"
+        "hausbesuch", zhe["hausbesuch"], leer_text=tr("nicht angegeben")
     )
     zhe["dringlich_text"] = codelisten.describe(
-        "dringlicher_behandlungsbedarf", zhe["dringlich"], leer_text="nicht angegeben"
+        "dringlicher_behandlungsbedarf", zhe["dringlich"], leer_text=tr("nicht angegeben")
     )
     zhe["heilmittelbereich_text"] = codelisten.describe(
         "heilmittelbereich", zhe["heilmittelbereich"]
@@ -524,8 +525,10 @@ def pruefe_verordnung(beleg: Dict[str, Any]) -> List[Dict[str, str]]:
     if zhe.get("fehlt"):
         hinweise.append({
             "stufe": "fehler",
-            "text": "Kein ZHE-Segment im Beleg — es liegen keine Verordnungsdaten (Arzt, "
-                    "Verordnungsdatum, Diagnosegruppe) vor.",
+            "text": tr(
+                "Kein ZHE-Segment im Beleg — es liegen keine Verordnungsdaten (Arzt, "
+                "Verordnungsdatum, Diagnosegruppe) vor."
+            ),
         })
         return hinweise
 
@@ -538,50 +541,54 @@ def pruefe_verordnung(beleg: Dict[str, Any]) -> List[Dict[str, str]]:
         if behandlungsdaten[0] < vo_datum:
             hinweise.append({
                 "stufe": "fehler",
-                "text": f"Erste Behandlung ({behandlungsdaten[0]:%d.%m.%Y}) liegt VOR dem "
-                        f"Verordnungsdatum ({vo_datum:%d.%m.%Y}).",
+                "text": tr(
+                    "Erste Behandlung ({v2:%d.%m.%Y}) liegt VOR dem Verordnungsdatum "
+                    "({vo_datum:%d.%m.%Y})."
+                ).format(v2=behandlungsdaten[0], vo_datum=vo_datum),
             })
         spanne = (behandlungsdaten[-1] - vo_datum).days
         if spanne > 365:
             hinweise.append({
                 "stufe": "warnung",
-                "text": f"Letzte Behandlung liegt {spanne} Tage nach dem Verordnungsdatum — "
-                        f"Gültigkeit der Verordnung prüfen.",
+                "text": tr(
+                    "Letzte Behandlung liegt {spanne} Tage nach dem Verordnungsdatum — "
+                    "Gültigkeit der Verordnung prüfen."
+                ).format(spanne=spanne),
             })
     if vo_datum and vo_datum > datetime.date.today():
         hinweise.append({
             "stufe": "fehler",
-            "text": f"Verordnungsdatum ({vo_datum:%d.%m.%Y}) liegt in der Zukunft.",
+            "text": tr("Verordnungsdatum ({vo_datum:%d.%m.%Y}) liegt in der Zukunft.").format(vo_datum=vo_datum),
         })
 
     # Pflichtfelder der Verordnung
     for feld, bez in (
-        ("bsnr", "Betriebsstättennummer (BSNR)"),
-        ("lanr", "Lebenslange Arztnummer (LANR)"),
-        ("verordnungsdatum", "Verordnungsdatum"),
-        ("diagnosegruppe", "Diagnosegruppe"),
-        ("verordnungsart", "Verordnungsart"),
+        ("bsnr", tr("Betriebsstättennummer (BSNR)")),
+        ("lanr", tr("Lebenslange Arztnummer (LANR)")),
+        ("verordnungsdatum", tr("Verordnungsdatum")),
+        ("diagnosegruppe", tr("Diagnosegruppe")),
+        ("verordnungsart", tr("Verordnungsart")),
     ):
         if not zhe.get(feld):
-            hinweise.append({"stufe": "fehler", "text": f"{bez} fehlt im ZHE-Segment."})
+            hinweise.append({"stufe": "fehler", "text": tr("{bez} fehlt im ZHE-Segment.").format(bez=bez)})
 
     # Leitsymptomatik
     ls = zhe.get("leitsymptomatik_decoded") or {}
     if not ls.get("raw"):
-        hinweise.append({"stufe": "warnung", "text": "Leitsymptomatik ist nicht angegeben."})
+        hinweise.append({"stufe": "warnung", "text": tr("Leitsymptomatik ist nicht angegeben.")})
     elif not ls.get("valide"):
-        hinweise.append({"stufe": "fehler", "text": f"Leitsymptomatik {ls.get('raw')} ist ungültig."})
+        hinweise.append({"stufe": "fehler", "text": tr("Leitsymptomatik {raw} ist ungültig.").format(raw=ls.get('raw'))})
     elif (ls.get("individuell") or ls.get("raw") == "0000") and not zhe.get("ind_leitsymptomatik"):
         hinweise.append({
             "stufe": "warnung",
-            "text": "Patientenindividuelle Leitsymptomatik ist gesetzt, der Freitext dazu fehlt.",
+            "text": tr("Patientenindividuelle Leitsymptomatik ist gesetzt, der Freitext dazu fehlt."),
         })
 
     # Diagnosen
     if not beleg.get("diagnosen"):
         hinweise.append({
             "stufe": "fehler",
-            "text": "Kein DIA-Segment — bei Heilmitteln ist mindestens eine Diagnose erforderlich.",
+            "text": tr("Kein DIA-Segment — bei Heilmitteln ist mindestens eine Diagnose erforderlich."),
         })
 
     # Zuzahlung vs. Zuzahlungskennzeichen
@@ -593,14 +600,18 @@ def pruefe_verordnung(beleg: Dict[str, Any]) -> List[Dict[str, str]]:
     if zkz == "1" and zuz_summe > 0:
         hinweise.append({
             "stufe": "fehler",
-            "text": f"Zuzahlungskennzeichen 1 (befreit), es sind aber {fmt_betrag(zuz_summe)} "
-                    f"Zuzahlung berechnet.",
+            "text": tr(
+                "Zuzahlungskennzeichen 1 (befreit), es sind aber {v2} Zuzahlung "
+                "berechnet."
+            ).format(v2=fmt_betrag(zuz_summe)),
         })
     if zkz == "3" and zuz_summe <= 0:
         hinweise.append({
             "stufe": "warnung",
-            "text": "Zuzahlungskennzeichen 3 (zuzahlungspflichtig), es ist aber keine "
-                    "Zuzahlung ausgewiesen.",
+            "text": tr(
+                "Zuzahlungskennzeichen 3 (zuzahlungspflichtig), es ist aber keine "
+                "Zuzahlung ausgewiesen."
+            ),
         })
 
     # Hausbesuch verordnet, aber keine Hausbesuchsposition erkennbar
@@ -609,8 +620,10 @@ def pruefe_verordnung(beleg: Dict[str, Any]) -> List[Dict[str, str]]:
     ):
         hinweise.append({
             "stufe": "info",
-            "text": "Hausbesuch ist verordnet. Ob eine passende Hausbesuchsposition "
-                    "abgerechnet wurde, ist über die Positionsnummer zu prüfen.",
+            "text": tr(
+                "Hausbesuch ist verordnet. Ob eine passende Hausbesuchsposition "
+                "abgerechnet wurde, ist über die Positionsnummer zu prüfen."
+            ),
         })
 
     return hinweise
@@ -624,7 +637,7 @@ def verordnung_textzeilen(beleg: Dict[str, Any]) -> List[str]:
     """Mehrzeilige Klartext-Zusammenfassung der Verordnung für Tickets und Berichte."""
     zhe = beleg.get("verordnung") or {}
     if zhe.get("fehlt"):
-        return ["Verordnung: keine Verordnungsdaten (ZHE-Segment fehlt)"]
+        return [tr("Verordnung: keine Verordnungsdaten (ZHE-Segment fehlt)")]
 
     diagnosen = beleg.get("diagnosen") or []
     dia_text = "; ".join(
@@ -639,33 +652,35 @@ def verordnung_textzeilen(beleg: Dict[str, Any]) -> List[str]:
     )
 
     lines = [
-        f"Verordnung vom:      {zhe.get('verordnungsdatum_text', '—')}",
-        f"Verordnender Arzt:   {zhe.get('arzt_text', '—')}",
-        f"Verordnungsart:      {zhe.get('verordnungsart_text', '—')}",
-        f"Diagnosegruppe:      {zhe.get('diagnosegruppe_text', '—')}",
-        f"Leitsymptomatik:     {zhe.get('leitsymptomatik_text', '—')}",
+        tr("Verordnung vom:      {verordnungsdatum_text}").format(verordnungsdatum_text=zhe.get('verordnungsdatum_text', '—')),
+        tr("Verordnender Arzt:   {arzt_text}").format(arzt_text=zhe.get('arzt_text', '—')),
+        tr("Verordnungsart:      {verordnungsart_text}").format(verordnungsart_text=zhe.get('verordnungsart_text', '—')),
+        tr("Diagnosegruppe:      {diagnosegruppe_text}").format(diagnosegruppe_text=zhe.get('diagnosegruppe_text', '—')),
+        tr("Leitsymptomatik:     {leitsymptomatik_text}").format(leitsymptomatik_text=zhe.get('leitsymptomatik_text', '—')),
     ]
     if zhe.get("ind_leitsymptomatik"):
-        lines.append(f"  individuell:       {zhe['ind_leitsymptomatik']}")
+        lines.append(tr("  individuell:       {ind_leitsymptomatik}").format(ind_leitsymptomatik=zhe['ind_leitsymptomatik']))
     lines += [
-        f"ICD-10 Diagnose(n):  {dia_text}",
-        f"Therapiefrequenz:    {zhe.get('therapiefrequenz_text', '—')}",
-        f"Therapiebericht:     {zhe.get('therapiebericht_text', '—')}",
-        f"Hausbesuch:          {zhe.get('hausbesuch_text', '—')}",
-        f"Dringlichkeit:       {zhe.get('dringlich_text', '—')}",
-        f"Zuzahlungsstatus:    {zhe.get('zuzahlungskennzeichen_text', '—')}",
-        f"Behandlungszeitraum: {uebersicht.get('zeitraum_text', '—')} "
-        f"({uebersicht.get('anzahl_behandlungstage', 0)} Behandlungstage)",
+        tr("ICD-10 Diagnose(n):  {dia_text}").format(dia_text=dia_text),
+        tr("Therapiefrequenz:    {therapiefrequenz_text}").format(therapiefrequenz_text=zhe.get('therapiefrequenz_text', '—')),
+        tr("Therapiebericht:     {therapiebericht_text}").format(therapiebericht_text=zhe.get('therapiebericht_text', '—')),
+        tr("Hausbesuch:          {hausbesuch_text}").format(hausbesuch_text=zhe.get('hausbesuch_text', '—')),
+        tr("Dringlichkeit:       {dringlich_text}").format(dringlich_text=zhe.get('dringlich_text', '—')),
+        tr("Zuzahlungsstatus:    {zuzahlungskennzeichen_text}").format(zuzahlungskennzeichen_text=zhe.get('zuzahlungskennzeichen_text', '—')),
+        tr(
+            "Behandlungszeitraum: {zeitraum_text} ({anzahl_behandlungstage} "
+            "Behandlungstage)"
+        ).format(zeitraum_text=uebersicht.get('zeitraum_text', '—'), anzahl_behandlungstage=uebersicht.get('anzahl_behandlungstage', 0)),
     ]
 
     if leg["text"]:
-        lines.append(f"Leistungsgruppe:     {leg['text']}")
+        lines.append(tr("Leistungsgruppe:     {text}").format(text=leg['text']))
 
     # Kostenträger im Klartext samt Datenannahmestelle — in der Hotline ist die
     # Frage "wohin muss die Datei" so häufig wie "was bedeutet dieser Code".
-    for schluessel, beschriftung in (("kostentraeger_ik", "Kostenträger"),
-                                     ("krankenkasse_ik", "Krankenkasse"),
-                                     ("leistungserbringer_ik", "IK Leistungserbr.")):
+    for schluessel, beschriftung in (("kostentraeger_ik", tr("Kostenträger")),
+                                     ("krankenkasse_ik", tr("Krankenkasse")),
+                                     ("leistungserbringer_ik", tr("IK Leistungserbr."))):
         ik = str(beleg.get(schluessel) or "").strip()
         if not ik:
             continue
@@ -676,7 +691,7 @@ def verordnung_textzeilen(beleg: Dict[str, Any]) -> List[str]:
         # Nur nennen, wenn die Annahmestelle eine andere Stelle ist — viele
         # Kassen nehmen selbst an, dann ist die Zeile reine Wiederholung.
         if stelle.get("ik") and stelle["ik"] != ik:
-            lines.append(f"  Annahmestelle:     {codelisten.describe_ik(stelle['ik'])}")
+            lines.append(tr("  Annahmestelle:     {v2}").format(v2=codelisten.describe_ik(stelle['ik'])))
 
     # Verordnungsbedarf je Diagnose (Anlage 2 / Anlage 3 der Heilmittel-Richtlinie)
     for d in diagnosen:
@@ -684,18 +699,17 @@ def verordnung_textzeilen(beleg: Dict[str, Any]) -> List[str]:
         zeilen = codelisten.verordnungsbedarf_zeilen(code)
         if not zeilen:
             continue
-        lines.append(f"Verordnungsbedarf:   {code}: {zeilen[0]}")
+        lines.append(tr("Verordnungsbedarf:   {code}: {v2}").format(code=code, v2=zeilen[0]))
         for zeile in zeilen[1:]:
             lines.append(f"                       {zeile}")
 
     if beleg.get("genehmigung"):
         for skz in beleg["genehmigung"]:
             lines.append(
-                f"Genehmigung:         {skz.get('kennzeichen', '—')} "
-                f"vom {fmt_datum(skz.get('datum'))} (Art {skz.get('art') or '—'})"
+                tr("Genehmigung:         {kennzeichen} vom {v2} (Art {v3})").format(kennzeichen=skz.get('kennzeichen', '—'), v2=fmt_datum(skz.get('datum')), v3=skz.get('art') or '—')
             )
     if beleg.get("ursprungsrechnung"):
         for uri in beleg["ursprungsrechnung"]:
-            lines.append(f"Ursprungsrechnung:   {uri}")
+            lines.append(tr("Ursprungsrechnung:   {uri}").format(uri=uri))
 
     return lines

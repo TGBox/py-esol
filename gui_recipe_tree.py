@@ -9,6 +9,7 @@ from tkinter import ttk
 from typing import Any, Dict, List, Optional
 
 from support_helper import parse_esol_tree_nodes
+from i18n import tr
 
 # Bis zu dieser Tiefe wird beim Laden automatisch aufgeklappt
 _AUTO_OPEN_TIEFE = 1
@@ -32,11 +33,11 @@ class RecipeTreeFrame(ttk.Frame):
         bar = ttk.Frame(self)
         bar.pack(fill="x", pady=(0, 10))
 
-        ttk.Button(bar, text="➕ Alle aufklappen", command=self._expand_all).pack(side="left", padx=2)
-        ttk.Button(bar, text="➖ Alle zuklappen", command=self._collapse_all).pack(side="left", padx=2)
-        ttk.Button(bar, text="📋 Verordnungen", command=self._show_verordnungen).pack(side="left", padx=(10, 2))
+        ttk.Button(bar, text=tr("➕ Alle aufklappen"), command=self._expand_all).pack(side="left", padx=2)
+        ttk.Button(bar, text=tr("➖ Alle zuklappen"), command=self._collapse_all).pack(side="left", padx=2)
+        ttk.Button(bar, text=tr("📋 Verordnungen"), command=self._show_verordnungen).pack(side="left", padx=(10, 2))
 
-        ttk.Label(bar, text=" Filter:").pack(side="left", padx=(15, 5))
+        ttk.Label(bar, text=tr(" Filter:")).pack(side="left", padx=(15, 5))
         self.search_entry = ttk.Entry(bar, width=28)
         self.search_entry.pack(side="left", padx=5)
         self.search_entry.bind("<KeyRelease>", lambda e: self._filter_tree())
@@ -49,9 +50,9 @@ class RecipeTreeFrame(ttk.Frame):
         cols = ("details", "raw")
         self.tree = ttk.Treeview(self, columns=cols, selectmode="browse")
 
-        self.tree.heading("#0", text="Struktur / Segment (Klartext)")
-        self.tree.heading("details", text="Inhalte in Klartext")
-        self.tree.heading("raw", text="Rohsegment (EDIFACT)")
+        self.tree.heading("#0", text=tr("Struktur / Segment (Klartext)"))
+        self.tree.heading("details", text=tr("Inhalte in Klartext"))
+        self.tree.heading("raw", text=tr("Rohsegment (EDIFACT)"))
 
         self.tree.column("#0", width=340, anchor="w", stretch=False)
         self.tree.column("details", width=520, anchor="w", stretch=True)
@@ -84,9 +85,9 @@ class RecipeTreeFrame(ttk.Frame):
 
         anzahl = len(self._index)
         if nur_treffer is None:
-            self.lbl_status.config(text=f"{anzahl} Knoten")
+            self.lbl_status.config(text=tr("{anzahl} Knoten").format(anzahl=anzahl))
         else:
-            self.lbl_status.config(text=f"{anzahl} Treffer")
+            self.lbl_status.config(text=tr("{anzahl} Treffer").format(anzahl=anzahl))
 
     def _insert_node(self, parent_iid: str, node: Dict[str, Any], tiefe: int,
                      nur_treffer: Optional[set]) -> Optional[str]:

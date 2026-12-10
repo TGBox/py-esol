@@ -5,6 +5,7 @@ from rules.level3.content_helper import ContentHelper
 from rules.rule_interface import RuleInterface
 from validation_context import ValidationContext
 from validation_error import ValidationError
+from i18n import tr
 
 class BesContentRule(RuleInterface):
     """Rule 1.3.11 — BES segment content validation (Betrags-Summen)."""
@@ -47,7 +48,7 @@ class BesContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.11.1",
-                                f"BES (Block {block_idx}): BES-Segment darf bei VK 03 (Zuzahlungsforderung) nicht vorhanden sein.",
+                                tr("BES (Block {block_idx}): BES-Segment darf bei VK 03 (Zuzahlungsforderung) nicht vorhanden sein.").format(block_idx=block_idx),
                                 "BES",
                                 bes_seg_index,
                             )
@@ -60,7 +61,7 @@ class BesContentRule(RuleInterface):
                         ValidationError.error(
                             3,
                             "1.3.11.1",
-                            f"INV-Block {block_idx}: BES-Segment fehlt. Bei VK {vk} muss ein BES-Segment vorhanden sein.",
+                            tr("INV-Block {block_idx}: BES-Segment fehlt. Bei VK {vk} muss ein BES-Segment vorhanden sein.").format(block_idx=block_idx, vk=vk),
                             "INV",
                             inv_seg_index,
                         )
@@ -134,9 +135,10 @@ class BesContentRule(RuleInterface):
                         ValidationError.error(
                             3,
                             "1.3.11.2",
-                            f"BES (Block {block_idx}): Gesamtbetrag Brutto {ContentHelper.format_decimal(bes_brutto)} "
-                            f"stimmt nicht mit berechnetem Wert {ContentHelper.format_decimal(calculated_brutto)} überein "
-                            f"(Differenz: {ContentHelper.format_decimal(abs(bes_brutto - calculated_brutto))}).",
+                            tr(
+                                "BES (Block {block_idx}): Gesamtbetrag Brutto {v2} stimmt nicht mit "
+                                "berechnetem Wert {v3} überein (Differenz: {v4})."
+                            ).format(block_idx=block_idx, v2=ContentHelper.format_decimal(bes_brutto), v3=ContentHelper.format_decimal(calculated_brutto), v4=ContentHelper.format_decimal(abs(bes_brutto - calculated_brutto))),
                             "BES",
                             bes_seg_index,
                         )
@@ -157,8 +159,10 @@ class BesContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.11.4",
-                                f"BES (Block {block_idx}): Gesamtbetrag prozentuale Zuzahlung {ContentHelper.format_decimal(bes_proz_zuz)} "
-                                f"stimmt nicht mit berechnetem Wert {ContentHelper.format_decimal(calculated_proz_zuz)} überein.",
+                                tr(
+                                    "BES (Block {block_idx}): Gesamtbetrag prozentuale Zuzahlung {v2} stimmt "
+                                    "nicht mit berechnetem Wert {v3} überein."
+                                ).format(block_idx=block_idx, v2=ContentHelper.format_decimal(bes_proz_zuz), v3=ContentHelper.format_decimal(calculated_proz_zuz)),
                                 "BES",
                                 bes_seg_index,
                             )
@@ -185,10 +189,10 @@ class BesContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.11.3",
-                                f"BES (Block {block_idx}): Gesamtbetrag Zuzahlung {ContentHelper.format_decimal(bes_ges_zuz)} "
-                                f"≠ prozentuale Zuzahlung {ContentHelper.format_decimal(calc_proz_zuz)} "
-                                f"+ pauschale Zuzahlung {ContentHelper.format_decimal(calc_pausch_zuz)} "
-                                f"= {ContentHelper.format_decimal(calculated_ges_zuz)}.",
+                                tr(
+                                    "BES (Block {block_idx}): Gesamtbetrag Zuzahlung {v2} ≠ prozentuale "
+                                    "Zuzahlung {v3} + pauschale Zuzahlung {v4} = {v5}."
+                                ).format(block_idx=block_idx, v2=ContentHelper.format_decimal(bes_ges_zuz), v3=ContentHelper.format_decimal(calc_proz_zuz), v4=ContentHelper.format_decimal(calc_pausch_zuz), v5=ContentHelper.format_decimal(calculated_ges_zuz)),
                                 "BES",
                                 bes_seg_index,
                             )
@@ -207,9 +211,10 @@ class BesContentRule(RuleInterface):
                             ValidationError.warning(
                                 3,
                                 "1.3.11.5",
-                                f"BES (Block {block_idx}): Pauschaler Zuzahlungsbetrag {ContentHelper.format_decimal(bes_pausch_zuz)} "
-                                f"— erwartet: {ContentHelper.format_decimal(expected_pausch)} "
-                                f"(10,00 EUR, max Brutto - proz. Zuzahlung).",
+                                tr(
+                                    "BES (Block {block_idx}): Pauschaler Zuzahlungsbetrag {v2} — erwartet: "
+                                    "{v3} (10,00 EUR, max Brutto - proz. Zuzahlung)."
+                                ).format(block_idx=block_idx, v2=ContentHelper.format_decimal(bes_pausch_zuz), v3=ContentHelper.format_decimal(expected_pausch)),
                                 "BES",
                                 bes_seg_index,
                             )

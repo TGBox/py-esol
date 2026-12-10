@@ -4,6 +4,7 @@ from schema.schema import SchemaFactory
 from rules.rule_interface import RuleInterface
 from validation_context import ValidationContext
 from validation_error import ValidationError
+from i18n import tr
 
 
 class DecimalFormatRule(RuleInterface):
@@ -90,9 +91,11 @@ class DecimalFormatRule(RuleInterface):
                 return context.create_validation_error(
                     2,
                     "1.2.2.7",
-                    f'{tag}-Segment an Position {seg_index}: '
-                    f'Feld "{field_name}" (Feld {field_index}) soll keine Dezimalstellen haben, '
-                    f'enthält aber ein Komma: "{value}".',
+                    tr(
+                        "{tag}-Segment an Position {seg_index}: Feld \"{field_name}\" (Feld "
+                        "{field_index}) soll keine Dezimalstellen haben, enthält aber ein Komma: "
+                        "\"{value}\"."
+                    ).format(tag=tag, seg_index=seg_index, field_name=field_name, field_index=field_index, value=value),
                     tag,
                     seg_index,
                 )
@@ -102,9 +105,11 @@ class DecimalFormatRule(RuleInterface):
             return context.create_validation_error(
                 2,
                 "1.2.2.7",
-                f'{tag}-Segment an Position {seg_index}: '
-                f'Feld "{field_name}" (Feld {field_index}) muss {expected_decimals} Nachkommastellen haben, '
-                f'enthält aber kein Komma: "{value}".',
+                tr(
+                    "{tag}-Segment an Position {seg_index}: Feld \"{field_name}\" (Feld "
+                    "{field_index}) muss {expected_decimals} Nachkommastellen haben, enthält "
+                    "aber kein Komma: \"{value}\"."
+                ).format(tag=tag, seg_index=seg_index, field_name=field_name, field_index=field_index, expected_decimals=expected_decimals, value=value),
                 tag,
                 seg_index,
             )
@@ -116,9 +121,11 @@ class DecimalFormatRule(RuleInterface):
             return context.create_validation_error(
                 2,
                 "1.2.2.7",
-                f'{tag}-Segment an Position {seg_index}: '
-                f'Feld "{field_name}" (Feld {field_index}) muss {expected_decimals} Nachkommastellen haben, '
-                f'hat aber {actual_decimals}: "{value}".',
+                tr(
+                    "{tag}-Segment an Position {seg_index}: Feld \"{field_name}\" (Feld "
+                    "{field_index}) muss {expected_decimals} Nachkommastellen haben, hat "
+                    "aber {actual_decimals}: \"{value}\"."
+                ).format(tag=tag, seg_index=seg_index, field_name=field_name, field_index=field_index, expected_decimals=expected_decimals, actual_decimals=actual_decimals, value=value),
                 tag,
                 seg_index,
             )

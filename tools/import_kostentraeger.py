@@ -35,6 +35,13 @@ import sys
 from collections import Counter
 from pathlib import Path
 from typing import Any, Dict, Optional
+try:
+    from i18n import add_lang_argument, tr
+except ImportError:  # Skript direkt aus tools/ gestartet
+    import sys as _sys
+    from pathlib import Path as _Path
+    _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+    from i18n import add_lang_argument, tr
 
 _project_root = Path(__file__).resolve().parent.parent
 if str(_project_root) not in sys.path:
@@ -131,7 +138,7 @@ def lade_ktr_json(pfad: Path, art: str, quelle: str) -> Dict[str, Dict[str, Any]
     with pfad.open("r", encoding="utf-8") as fh:
         daten = json.load(fh)
     if not isinstance(daten, dict):
-        raise ValueError(f"{pfad.name}: Wurzelelement ist kein JSON-Objekt")
+        raise ValueError(tr("{name}: Wurzelelement ist kein JSON-Objekt").format(name=pfad.name))
 
     ergebnis: Dict[str, Dict[str, Any]] = {}
     for ik, eintrag in daten.items():
@@ -274,8 +281,7 @@ def baue_tabelle(quellen: Path) -> Dict[str, Any]:
 
     if not traeger:
         raise ValueError(
-            "Keine der Kostenträger-Quellen gefunden. Erwartet in "
-            f"{quellen}: " + ", ".join(name for name, _ in reihenfolge)
+            tr("Keine der Kostenträger-Quellen gefunden. Erwartet in {quellen}: {liste}").format(quellen=quellen, liste=", ".join(name for name, _ in reihenfolge))
         )
 
     arten = Counter(satz.get("art", "") for satz in traeger.values())
@@ -309,19 +315,20 @@ def main() -> None:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     parser = argparse.ArgumentParser(
-        description="Erzeugt data/kostentraeger.json aus den IK-Verzeichnissen in quellen/.",
+        description=tr("Erzeugt data/kostentraeger.json aus den IK-Verzeichnissen in quellen/."),
     )
+    add_lang_argument(parser)
     parser.add_argument(
         "--quellen", "-q", default=str(STANDARD_QUELLEN),
-        help=f"Verzeichnis mit den Quelldateien (Standard: {STANDARD_QUELLEN.name}/)",
+        help=tr("Verzeichnis mit den Quelldateien (Standard: {name}/)").format(name=STANDARD_QUELLEN.name),
     )
-    parser.add_argument("--out", "-o", default=str(STANDARD_ZIEL), help="Zieldatei")
+    parser.add_argument("--out", "-o", default=str(STANDARD_ZIEL), help=tr("Zieldatei"))
     args = parser.parse_args()
 
     try:
         daten = baue_tabelle(Path(args.quellen))
     except ValueError as e:
-        print(f"Fehler: {e}", file=sys.stderr)
+        print(tr("Fehler: {e}").format(e=e), file=sys.stderr)
         sys.exit(1)
 
     ziel = Path(args.out)
@@ -329,16 +336,16 @@ def main() -> None:
     ziel.write_text(json.dumps(daten, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     quelle = daten["_quelle"]
-    print("Kostenträger-Verzeichnisse eingelesen:")
+    print(tr("Kostenträger-Verzeichnisse eingelesen:"))
     for name, anzahl in quelle["gelesen"].items():
         print(f"  {anzahl:6}  {name}")
     if quelle["fehlende_dateien"]:
-        print(f"  nicht gefunden: {', '.join(quelle['fehlende_dateien'])}")
-    print(f"\n  {quelle['anzahl_ik']} Institutionskennzeichen insgesamt")
+        print(tr("  nicht gefunden: {liste}").format(liste=', '.join(quelle['fehlende_dateien'])))
+    print(tr("\n  {anzahl_ik} Institutionskennzeichen insgesamt").format(anzahl_ik=quelle['anzahl_ik']))
     for art, anzahl in quelle["arten"].items():
         print(f"    {anzahl:6}  {art}")
-    print(f"    {quelle['mit_annahmestelle']:6}  davon mit Datenannahmestelle")
-    print(f"\nGeschrieben: {ziel}")
+    print(tr("    {mit_annahmestelle:6}  davon mit Datenannahmestelle").format(mit_annahmestelle=quelle['mit_annahmestelle']))
+    print(tr("\nGeschrieben: {ziel}").format(ziel=ziel))
 
 
 if __name__ == "__main__":

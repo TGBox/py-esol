@@ -6,6 +6,7 @@ from rules.level3.content_helper import ContentHelper
 from rules.rule_interface import RuleInterface
 from validation_context import ValidationContext
 from validation_error import ValidationError
+from i18n import tr
 
 
 class EheContentRule(RuleInterface):
@@ -84,7 +85,7 @@ class EheContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.8.1",
-                                f'EHE (Block {block_idx}): Abrechnungscode "{abr_code}" muss 2-stellig sein.',
+                                tr("EHE (Block {block_idx}): Abrechnungscode \"{abr_code}\" muss 2-stellig sein.").format(block_idx=block_idx, abr_code=abr_code),
                                 "EHE",
                                 seg_index,
                             )
@@ -104,12 +105,11 @@ class EheContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.8.7",
-                                f'EHE (Block {block_idx}): Abrechnungscode "{abr_code}" '
-                                f"gehört nicht zum Leistungsbereich "
-                                f"'{leistungsbereich}' des UNB-Segmentes. Zulässig "
-                                f"nach Anlage 3 Abschnitt 8.1.14: "
-                                + ", ".join(sorted(erlaubte_codes))
-                                + ".",
+                                tr(
+                                    "EHE (Block {block_idx}): Abrechnungscode \"{abr_code}\" gehört nicht "
+                                    "zum Leistungsbereich '{leistungsbereich}' des UNB-Segmentes. Zulässig "
+                                    "nach Anlage 3 Abschnitt 8.1.14: {liste}."
+                                ).format(block_idx=block_idx, abr_code=abr_code, leistungsbereich=leistungsbereich, liste=", ".join(sorted(erlaubte_codes))),
                                 "EHE",
                                 seg_index,
                             )
@@ -121,7 +121,7 @@ class EheContentRule(RuleInterface):
                                 ValidationError.error(
                                     3,
                                     "1.3.8.1",
-                                    f'EHE (Block {block_idx}): Tarifkennzeichen "{tarif_kz}" muss 5-stellig sein.',
+                                    tr("EHE (Block {block_idx}): Tarifkennzeichen \"{tarif_kz}\" muss 5-stellig sein.").format(block_idx=block_idx, tarif_kz=tarif_kz),
                                     "EHE",
                                     seg_index,
                                 )
@@ -138,10 +138,11 @@ class EheContentRule(RuleInterface):
                                 ValidationError.error(
                                     3,
                                     "1.3.8.8",
-                                    f'EHE (Block {block_idx}): Tarifbereich "{bereich}" '
-                                    f"aus dem Tarifkennzeichen \"{tarif_kz}\" ist nach "
-                                    f"Anlage 3 Abschnitt 8.1.5.2 noch nicht vergeben "
-                                    f"(belegt sind 00-25, 50-75 und 90-99).",
+                                    tr(
+                                        "EHE (Block {block_idx}): Tarifbereich \"{bereich}\" aus dem "
+                                        "Tarifkennzeichen \"{tarif_kz}\" ist nach Anlage 3 Abschnitt 8.1.5.2 "
+                                        "noch nicht vergeben (belegt sind 00-25, 50-75 und 90-99)."
+                                    ).format(block_idx=block_idx, bereich=bereich, tarif_kz=tarif_kz),
                                     "EHE",
                                     seg_index,
                                 )
@@ -153,7 +154,7 @@ class EheContentRule(RuleInterface):
                                 ValidationError.error(
                                     3,
                                     "1.3.8.1",
-                                    f'EHE (Block {block_idx}): Tarifkennzeichen "{tarif_kz}" — Sondertarifbuchstaben müssen Großbuchstaben sein.',
+                                    tr("EHE (Block {block_idx}): Tarifkennzeichen \"{tarif_kz}\" — Sondertarifbuchstaben müssen Großbuchstaben sein.").format(block_idx=block_idx, tarif_kz=tarif_kz),
                                     "EHE",
                                     seg_index,
                                 )
@@ -172,10 +173,11 @@ class EheContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.8.2",
-                                f'EHE (Block {block_idx}): Abrechnungspositionsnummer '
-                                f'"{pos_nr}" muss genau 5-stellig sein '
-                                f"(Anlage 3 Abschnitt 8.2.1), gefunden: "
-                                f"{len(pos_nr)} Zeichen.",
+                                tr(
+                                    "EHE (Block {block_idx}): Abrechnungspositionsnummer \"{pos_nr}\" muss "
+                                    "genau 5-stellig sein (Anlage 3 Abschnitt 8.2.1), gefunden: {n_pos_nr} "
+                                    "Zeichen."
+                                ).format(block_idx=block_idx, pos_nr=pos_nr, n_pos_nr=len(pos_nr)),
                                 "EHE",
                                 seg_index,
                             )
@@ -189,7 +191,7 @@ class EheContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.8.3",
-                                f"EHE (Block {block_idx}): Anzahl/Menge muss > 0 sein, gefunden: {ContentHelper.get_field(seg, 2)}.",
+                                tr("EHE (Block {block_idx}): Anzahl/Menge muss > 0 sein, gefunden: {v2}.").format(block_idx=block_idx, v2=ContentHelper.get_field(seg, 2)),
                                 "EHE",
                                 seg_index,
                             )
@@ -203,7 +205,7 @@ class EheContentRule(RuleInterface):
                             ValidationError.error(
                                 3,
                                 "1.3.8.4",
-                                f"EHE (Block {block_idx}): Einzelbetrag muss >= 0 sein, gefunden: {ContentHelper.get_field(seg, 3)}.",
+                                tr("EHE (Block {block_idx}): Einzelbetrag muss >= 0 sein, gefunden: {v2}.").format(block_idx=block_idx, v2=ContentHelper.get_field(seg, 3)),
                                 "EHE",
                                 seg_index,
                             )
@@ -216,7 +218,7 @@ class EheContentRule(RuleInterface):
                                 ValidationError.error(
                                     3,
                                     "1.3.8.5",
-                                    f'EHE (Block {block_idx}): Datum Leistungserbringung "{datum_le}" ist kein gültiges Datum.',
+                                    tr("EHE (Block {block_idx}): Datum Leistungserbringung \"{datum_le}\" ist kein gültiges Datum.").format(block_idx=block_idx, datum_le=datum_le),
                                     "EHE",
                                     seg_index,
                                 )
@@ -226,7 +228,7 @@ class EheContentRule(RuleInterface):
                                 ValidationError.error(
                                     3,
                                     "1.3.8.5",
-                                    f'EHE (Block {block_idx}): Datum Leistungserbringung "{datum_le}" liegt nach dem Rechnungsdatum "{rechnungs_datum}".',
+                                    tr("EHE (Block {block_idx}): Datum Leistungserbringung \"{datum_le}\" liegt nach dem Rechnungsdatum \"{rechnungs_datum}\".").format(block_idx=block_idx, datum_le=datum_le, rechnungs_datum=rechnungs_datum),
                                     "EHE",
                                     seg_index,
                                 )
@@ -245,8 +247,11 @@ class EheContentRule(RuleInterface):
                             ValidationError.warning(
                                 3,
                                 "1.3.8.7",
-                                f'INV-Block {block_idx}: Abrechnungspositionsnummer "{pos_nr}" erscheint {count}x am Datum "{datum}". '
-                                f"Gleiche Positionen am gleichen Tag sollten in einem EHE zusammengefasst werden (via Anzahl).",
+                                tr(
+                                    "INV-Block {block_idx}: Abrechnungspositionsnummer \"{pos_nr}\" "
+                                    "erscheint {count}x am Datum \"{datum}\". Gleiche Positionen am gleichen "
+                                    "Tag sollten in einem EHE zusammengefasst werden (via Anzahl)."
+                                ).format(block_idx=block_idx, pos_nr=pos_nr, count=count, datum=datum),
                                 "EHE",
                                 None,
                             )

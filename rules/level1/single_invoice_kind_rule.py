@@ -2,6 +2,7 @@ from typing import List
 from rules.rule_interface import RuleInterface
 from validation_context import ValidationContext
 from validation_error import ValidationError
+from i18n import tr
 
 
 class SingleRechnungsartRule(RuleInterface):
@@ -31,7 +32,7 @@ class SingleRechnungsartRule(RuleInterface):
                 context.create_validation_error(
                     1,
                     "1.1.11",
-                    f"Gemischte Rechnungsarten in einer Datei nicht erlaubt: {rechnungsarten}",
+                    tr("Gemischte Rechnungsarten in einer Datei nicht erlaubt: {rechnungsarten}").format(rechnungsarten=rechnungsarten),
                     "REC",
                 )
             )
