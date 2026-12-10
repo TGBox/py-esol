@@ -570,21 +570,31 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
             )
             return False
 
-        return bool(
-            messagebox.askokcancel(
+        return messagebox.askokcancel(
+
                 tr("Records without a claim will be left out"),
+
                 tr(
+
                     "{n_ausgeschlossen} of {n_selected_belegnr_list} records are not included in "
+
                     "the file:\n\n{zeilen}\n\nThe file therefore contains {verbleibend} record(s). "
+
                     "Continue?"
+
                 ).format(
+
                     n_ausgeschlossen=len(excluded),
+
                     n_selected_belegnr_list=len(self.selected_belegnr_list),
+
                     zeilen=lines,
+
                     verbleibend=remaining,
+
                 ),
+
             )
-        )
 
     def _bestaetige_unveraenderte_belege(self, ist_handarbeit: bool) -> bool:
         """VKZ 02: warn about records copied unchanged from the initial invoice.
@@ -614,25 +624,39 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
         )
         if len(matches) > 12:
             lines += tr("\n  • … and {v2} more").format(v2=len(matches) - 12)
-        return bool(
-            messagebox.askyesno(
+        return messagebox.askyesno(
+
                 tr("Supplementary claim contains items already billed"),
+
                 tr(
+
                     "{n_treffer} of {n_selected_belegnr_list} records appear in the supplementary "
+
                     "claim exactly as in the initial invoice:\n\n{zeilen}\n\nAccording to "
+
                     "Annex 1, section 7.4.1, a supplementary claim (VKZ 02) may only contain "
+
                     "items, quantity or price differences that were missing from the initial "
+
                     "invoice. Saved like this, the file claims these records a second time.\n\n"
+
                     'If a quantity is missing per appointment, use the button "Quantity difference '
+
                     'per appointment".\n\nSave anyway?'
+
                 ).format(
+
                     n_treffer=len(matches),
+
                     n_selected_belegnr_list=len(self.selected_belegnr_list),
+
                     zeilen=lines,
+
                 ),
+
                 default="no",
+
             )
-        )
 
     def _apply_mengendifferenz(
         self, differenz: float | None = None, nachfragen: bool = True

@@ -5,6 +5,7 @@ All notable changes to `py-esol` are documented in this file.
 ## Unreleased (`overhaul` branch — Internationalization & Codebase Modernization)
 
 ### Changed
+
 - Migrated project layout to modern `src/py_esol/` package structure (`core/`, `parser/`, `schema/`, `rules/level1..4/`, `cli/`, `gui/`, `tools/`) using `hatchling` and `[project.scripts]` (`py-esol`, `py-esol-validate`, `py-esol-batch`).
 - Inverted internationalization (`i18n.py`): English source strings in `tr(...)` backed by `locale/de.json`, automatic OS locale detection, and CLI/GUI `--lang` override.
 - Translated module names, classes, public APIs (`level` / `get_by_level` / `SingleInvoiceKindRule`), CLI options (`--level`, `--records`, `--quantity-diff`, `--copayment-indicator`, `--groups`, `--all`, `--no-companion`), comments, Google-style docstrings, and test files into English while preserving official German § 302 SGB V / EDIFACT terms.
@@ -14,16 +15,19 @@ All notable changes to `py-esol` are documented in this file.
 - Replaced ad-hoc German documentation files with structured English documentation (`README.md`, `README.de.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `docs/ARCHITECTURE.md`, `docs/GLOSSARY.md`, `docs/compliance-report-annex1-v21.md`, `docs/roadmap.md`, `sources/README.md`, `examples/README.md`).
 
 ### Fixed
+
 - Added `--unused` verification mode to `python -m py_esol.tools.check_translations` and removed orphaned catalog entries.
 - Fixed latent `NameError`/`ImportError` paths exposed by strict Mypy analysis in `gui/cover_sheet_dialog.py` and `gui/muster13_preview.py`.
 
 ## [1.1.0]
 
 ### Added
+
 - Bilingual English/German GUI and CLI localization (`--lang en|de`, `PYESOL_LANG`, and in-app language switch).
 - Automated Windows standalone PyInstaller EXE build and GitHub Release attachment in CI.
 
-### Fixed
+### Fixed Language
+
 - `uv.lock` synchronization for Python 3.14 / PyInstaller / reportlab / Pillow dependencies.
 
 ## Earlier Milestones (Pre-1.1.0)
