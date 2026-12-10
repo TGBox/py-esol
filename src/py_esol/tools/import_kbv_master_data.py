@@ -37,9 +37,9 @@ from typing import Any
 from py_esol.i18n import add_lang_argument, tr
 from py_esol.paths import PROJECT_ROOT, get_sources_dir
 
-STANDARD_QUELLEN = get_sources_dir()
-ZIEL_DIAGNOSEGRUPPEN = PROJECT_ROOT / "data" / "diagnosegruppen.json"
-ZIEL_VERORDNUNGSBEDARF = PROJECT_ROOT / "data" / "verordnungsbedarf.json"
+DEFAULT_SOURCES = get_sources_dir()
+TARGET_DIAGNOSIS_GROUPS = PROJECT_ROOT / "data" / "diagnosegruppen.json"
+TARGET_PRESCRIPTION_NEEDS = PROJECT_ROOT / "data" / "verordnungsbedarf.json"
 
 # Annexes of the Heilmittel-Richtlinie as keyed in the master file
 _ANNEX_TEXT = {
@@ -119,7 +119,7 @@ def _extract_header(root: ET.Element) -> dict[str, str]:
 # ---------------------------------------------------------------------------
 
 
-def parse_sdhm(xml_pfad: Path) -> dict[str, Any]:
+def parse_sdhm(xml_path: Path) -> dict[str, Any]:
     """Read the KBV remedy master file (SDHM) and return data for data/diagnosegruppen.json.
 
     Args:
@@ -132,10 +132,10 @@ def parse_sdhm(xml_pfad: Path) -> dict[str, Any]:
         ValueError: If XML parsing fails or no ``<kapitel>`` elements are present.
     """
     try:
-        root = ET.parse(xml_pfad).getroot()
+        root = ET.parse(xml_path).getroot()
     except ET.ParseError as e:
         raise ValueError(
-            tr("{name} is not a valid XML file: {e}").format(name=xml_pfad.name, e=e)
+            tr("{name} is not a valid XML file: {e}").format(name=xml_path.name, e=e)
         ) from e
 
     chapter_elements = _find_all(root, "kapitel")
@@ -144,7 +144,7 @@ def parse_sdhm(xml_pfad: Path) -> dict[str, Any]:
             tr(
                 "{name} contains no <kapitel> elements. Is this really the KBV "
                 "remedy master file (SDHM)?"
-            ).format(name=xml_pfad.name)
+            ).format(name=xml_path.name)
         )
 
     groups: dict[str, dict[str, str]] = {}
@@ -197,7 +197,7 @@ def parse_sdhm(xml_pfad: Path) -> dict[str, Any]:
             "Zusammenhang ist ungeklärt und wird deshalb nirgends verwendet.",
         ],
         "_quelle": {
-            "datei": xml_pfad.name,
+            "datei": xml_path.name,
             **_extract_header(root),
             "anzahl_diagnosegruppen": len(groups),
             "anzahl_kapitel": len(chapter_list),
@@ -222,7 +222,7 @@ def _format_age_limit(element: ET.Element) -> str:
     return f"{value} {unit_text}".strip()
 
 
-def parse_sdhma(xml_pfad: Path) -> dict[str, Any]:
+def parse_sdhma(xml_path: Path) -> dict[str, Any]:
     """Read the KBV master file for remedy annexes (SDHMA) for data/verordnungsbedarf.json.
 
     An ICD code may appear multiple times (different annexes, different KV
@@ -238,10 +238,10 @@ def parse_sdhma(xml_pfad: Path) -> dict[str, Any]:
         ValueError: If XML parsing fails or no ``<verordnungsbedarf>`` elements exist.
     """
     try:
-        root = ET.parse(xml_pfad).getroot()
+        root = ET.parse(xml_path).getroot()
     except ET.ParseError as e:
         raise ValueError(
-            tr("{name} is not a valid XML file: {e}").format(name=xml_pfad.name, e=e)
+            tr("{name} is not a valid XML file: {e}").format(name=xml_path.name, e=e)
         ) from e
 
     requirements = _find_all(root, "verordnungsbedarf")
@@ -250,7 +250,7 @@ def parse_sdhma(xml_pfad: Path) -> dict[str, Any]:
             tr(
                 "{name} contains no <verordnungsbedarf> elements. Is this really "
                 "the KBV master file for remedy annexes (SDHMA)?"
-            ).format(name=xml_pfad.name)
+            ).format(name=xml_path.name)
         )
 
     by_icd: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -342,7 +342,7 @@ def parse_sdhma(xml_pfad: Path) -> dict[str, Any]:
             "der Verordnung und ist an einen Gültigkeitsstand gebunden (siehe _quelle).",
         ],
         "_quelle": {
-            "datei": xml_pfad.name,
+            "datei": xml_path.name,
             **_extract_header(root),
             "anzahl_icd": len(by_icd),
             "anzahl_verordnungsbedarfe": len(requirements),
@@ -387,9 +387,9 @@ def main() -> None:
     parser.add_argument(
         "--sources",
         "-s",
-        default=str(STANDARD_QUELLEN),
+        default=str(DEFAULT_SOURCES),
         help=tr("Directory with the XML files (default: {name}/)").format(
-            name=STANDARD_QUELLEN.name
+            name=DEFAULT_SOURCES.name
         ),
     )
     parser.add_argument("--sdhm", help=tr("Path to the remedy master file (overrides the search)"))
@@ -411,8 +411,8 @@ def main() -> None:
 
     written_count = 0
     for source_path, parser_fn, target_path, label in (
-        (sdhm_path, parse_sdhm, ZIEL_DIAGNOSEGRUPPEN, "Diagnosegruppen"),
-        (sdhma_path, parse_sdhma, ZIEL_VERORDNUNGSBEDARF, "Verordnungsbedarf"),
+        (sdhm_path, parse_sdhm, TARGET_DIAGNOSIS_GROUPS, "Diagnosegruppen"),
+        (sdhma_path, parse_sdhma, TARGET_PRESCRIPTION_NEEDS, "Verordnungsbedarf"),
     ):
         if not source_path:
             print(tr("Skipped: no source file for {was}.").format(was=label))

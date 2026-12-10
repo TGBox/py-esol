@@ -21,17 +21,17 @@ class RecordDashboardFrame(ttk.Frame):
     def __init__(
         self,
         parent: tk.Misc,
-        on_select_beleg_cb: Callable[[str], None] | None = None,
+        on_select_record_cb: Callable[[str], None] | None = None,
         on_open_editor_cb: Callable[[str], None] | None = None,
     ) -> None:
         super().__init__(parent, padding=10)
 
-        self.on_select_beleg_cb = on_select_beleg_cb
+        self.on_select_record_cb = on_select_record_cb
         self.on_open_editor_cb = on_open_editor_cb
 
-        self.belege_list: list[dict[str, Any]] = []
+        self.records_list: list[dict[str, Any]] = []
         self.validation_errors: list[str] = []
-        self.active_belegnr: str | None = None
+        self.active_record_nr: str | None = None
 
         self._setup_ui()
 
@@ -51,8 +51,8 @@ class RecordDashboardFrame(ttk.Frame):
         # Card 2: Gross grand total
         c2 = ttk.LabelFrame(kpi_frame, text=tr(" Gross grand total "), padding=8)
         c2.pack(side="left", fill="both", expand=True, padx=3)
-        self.lbl_kpi_brutto = ttk.Label(c2, text="0,00 €", font=("Consolas", 14, "bold"))
-        self.lbl_kpi_brutto.pack(anchor="center")
+        self.lbl_kpi_gross = ttk.Label(c2, text="0,00 €", font=("Consolas", 14, "bold"))
+        self.lbl_kpi_gross.pack(anchor="center")
 
         # Card 3: Total co-payment
         c3 = ttk.LabelFrame(kpi_frame, text=tr(" Total co-payment "), padding=8)
@@ -103,31 +103,31 @@ class RecordDashboardFrame(ttk.Frame):
         paned.add(left_frame, weight=3)
 
         cols = ("belegnr", "name", "versnr", "brutto", "zuzahlung", "status")
-        self.beleg_tree = ttk.Treeview(
+        self.record_tree = ttk.Treeview(
             left_frame, columns=cols, show="headings", selectmode="browse"
         )
 
-        self.beleg_tree.heading("belegnr", text=tr("Record no."))
-        self.beleg_tree.heading("name", text=tr("Insured person name"))
-        self.beleg_tree.heading("versnr", text=tr("Insured person ID"))
-        self.beleg_tree.heading("brutto", text=tr("Gross (€)"))
-        self.beleg_tree.heading("zuzahlung", text=tr("Co-payment (€)"))
-        self.beleg_tree.heading("status", text=tr("Status"))
+        self.record_tree.heading("belegnr", text=tr("Record no."))
+        self.record_tree.heading("name", text=tr("Insured person name"))
+        self.record_tree.heading("versnr", text=tr("Insured person ID"))
+        self.record_tree.heading("brutto", text=tr("Gross (€)"))
+        self.record_tree.heading("zuzahlung", text=tr("Co-payment (€)"))
+        self.record_tree.heading("status", text=tr("Status"))
 
-        self.beleg_tree.column("belegnr", width=100, anchor="w")
-        self.beleg_tree.column("name", width=180, anchor="w")
-        self.beleg_tree.column("versnr", width=110, anchor="center")
-        self.beleg_tree.column("brutto", width=90, anchor="e")
-        self.beleg_tree.column("zuzahlung", width=90, anchor="e")
-        self.beleg_tree.column("status", width=90, anchor="center")
+        self.record_tree.column("belegnr", width=100, anchor="w")
+        self.record_tree.column("name", width=180, anchor="w")
+        self.record_tree.column("versnr", width=110, anchor="center")
+        self.record_tree.column("brutto", width=90, anchor="e")
+        self.record_tree.column("zuzahlung", width=90, anchor="e")
+        self.record_tree.column("status", width=90, anchor="center")
 
-        sb_y = ttk.Scrollbar(left_frame, orient="vertical", command=self.beleg_tree.yview)
-        self.beleg_tree.configure(yscrollcommand=sb_y.set)
+        sb_y = ttk.Scrollbar(left_frame, orient="vertical", command=self.record_tree.yview)
+        self.record_tree.configure(yscrollcommand=sb_y.set)
 
-        self.beleg_tree.pack(side="left", fill="both", expand=True)
+        self.record_tree.pack(side="left", fill="both", expand=True)
         sb_y.pack(side="right", fill="y")
 
-        self.beleg_tree.bind("<<TreeviewSelect>>", self._on_beleg_selected)
+        self.record_tree.bind("<<TreeviewSelect>>", self._on_record_selected)
 
         # Right Pane: Support instructions & detail focus
         right_frame = ttk.LabelFrame(paned, text=tr(" Support instructions & details "), padding=8)
@@ -156,28 +156,28 @@ class RecordDashboardFrame(ttk.Frame):
         self.detail_notebook.add(self.tab_positions, text=tr(" 💶 Prescribed services "))
 
         pos_cols = ("tag", "code", "bezeichnung", "menge", "einzel", "gesamt")
-        self.beleg_pos_tree = ttk.Treeview(
+        self.record_pos_tree = ttk.Treeview(
             self.tab_positions, columns=pos_cols, show="headings", selectmode="browse"
         )
-        self.beleg_pos_tree.heading("tag", text=tr("Tag"))
-        self.beleg_pos_tree.heading("code", text=tr("Code"))
-        self.beleg_pos_tree.heading("bezeichnung", text=tr("Description (plain text)"))
-        self.beleg_pos_tree.heading("menge", text=tr("Quantity"))
-        self.beleg_pos_tree.heading("einzel", text=tr("Unit €"))
-        self.beleg_pos_tree.heading("gesamt", text=tr("Total €"))
+        self.record_pos_tree.heading("tag", text=tr("Tag"))
+        self.record_pos_tree.heading("code", text=tr("Code"))
+        self.record_pos_tree.heading("bezeichnung", text=tr("Description (plain text)"))
+        self.record_pos_tree.heading("menge", text=tr("Quantity"))
+        self.record_pos_tree.heading("einzel", text=tr("Unit €"))
+        self.record_pos_tree.heading("gesamt", text=tr("Total €"))
 
-        self.beleg_pos_tree.column("tag", width=45, minwidth=35, anchor="center")
-        self.beleg_pos_tree.column("code", width=70, minwidth=55, anchor="w")
-        self.beleg_pos_tree.column("bezeichnung", width=180, minwidth=110, anchor="w")
-        self.beleg_pos_tree.column("menge", width=55, minwidth=40, anchor="e")
-        self.beleg_pos_tree.column("einzel", width=65, minwidth=50, anchor="e")
-        self.beleg_pos_tree.column("gesamt", width=70, minwidth=55, anchor="e")
+        self.record_pos_tree.column("tag", width=45, minwidth=35, anchor="center")
+        self.record_pos_tree.column("code", width=70, minwidth=55, anchor="w")
+        self.record_pos_tree.column("bezeichnung", width=180, minwidth=110, anchor="w")
+        self.record_pos_tree.column("menge", width=55, minwidth=40, anchor="e")
+        self.record_pos_tree.column("einzel", width=65, minwidth=50, anchor="e")
+        self.record_pos_tree.column("gesamt", width=70, minwidth=55, anchor="e")
 
         sb_pos_y = ttk.Scrollbar(
-            self.tab_positions, orient="vertical", command=self.beleg_pos_tree.yview
+            self.tab_positions, orient="vertical", command=self.record_pos_tree.yview
         )
-        self.beleg_pos_tree.configure(yscrollcommand=sb_pos_y.set)
-        self.beleg_pos_tree.pack(side="left", fill="both", expand=True)
+        self.record_pos_tree.configure(yscrollcommand=sb_pos_y.set)
+        self.record_pos_tree.pack(side="left", fill="both", expand=True)
         sb_pos_y.pack(side="right", fill="y")
 
         # Action Buttons below detail box
@@ -205,18 +205,18 @@ class RecordDashboardFrame(ttk.Frame):
         self.info_box.tag_config("OK", foreground=colors["log_ok"])
         self.info_box.tag_config("HEADER", foreground=colors.get("log_header", "#0066cc"))
 
-    def load_data(self, belege_summary: list[dict[str, Any]], validation_errors: list[str]) -> None:
+    def load_data(self, records_summary: list[dict[str, Any]], validation_errors: list[str]) -> None:
         """Load record summary data and validation errors into the dashboard."""
-        self.belege_list = belege_summary
+        self.records_list = records_summary
         self.validation_errors = validation_errors
 
         # Update KPI tiles
-        total_count = len(belege_summary)
-        total_gross = sum(b.get("brutto", 0.0) for b in belege_summary)
-        total_copay = sum(b.get("total_zuzahlung", 0.0) for b in belege_summary)
+        total_count = len(records_summary)
+        total_gross = sum(b.get("brutto", 0.0) for b in records_summary)
+        total_copay = sum(b.get("total_zuzahlung", 0.0) for b in records_summary)
 
         self.lbl_kpi_count.config(text=str(total_count))
-        self.lbl_kpi_brutto.config(text=f"{total_gross:.2f} €".replace(".", ","))
+        self.lbl_kpi_gross.config(text=f"{total_gross:.2f} €".replace(".", ","))
         self.lbl_kpi_zuz.config(text=f"{total_copay:.2f} €".replace(".", ","))
 
         colors = theme_manager.get_theme_colors()
@@ -238,14 +238,14 @@ class RecordDashboardFrame(ttk.Frame):
         self._apply_filters()
 
     def _apply_filters(self) -> None:
-        for item in self.beleg_tree.get_children():
-            self.beleg_tree.delete(item)
+        for item in self.record_tree.get_children():
+            self.record_tree.delete(item)
 
         search_term = self.search_entry.get().strip().lower()
         # Compare index rather than text because combo entries are translated
         filter_mode = self.combo_filter.current()
 
-        for record in self.belege_list:
+        for record in self.records_list:
             record_nr = str(record.get("belegnr", ""))
             last_name = str(record.get("nachname", ""))
             first_name = str(record.get("vorname", ""))
@@ -277,7 +277,7 @@ class RecordDashboardFrame(ttk.Frame):
                 if not match:
                     continue
 
-            self.beleg_tree.insert(
+            self.record_tree.insert(
                 "",
                 "end",
                 iid=record_nr,
@@ -285,20 +285,20 @@ class RecordDashboardFrame(ttk.Frame):
             )
 
         # Select first item if available
-        children = self.beleg_tree.get_children()
+        children = self.record_tree.get_children()
         if children:
-            self.beleg_tree.selection_set(children[0])
-            self._on_beleg_selected(None)
+            self.record_tree.selection_set(children[0])
+            self._on_record_selected(None)
 
-    def _on_beleg_selected(self, event: tk.Event[Any] | None) -> None:
-        sel = self.beleg_tree.selection()
+    def _on_record_selected(self, event: tk.Event[Any] | None) -> None:
+        sel = self.record_tree.selection()
         if not sel:
             return
 
         record_nr = sel[0]
-        self.active_belegnr = record_nr
+        self.active_record_nr = record_nr
 
-        record = next((x for x in self.belege_list if str(x.get("belegnr")) == record_nr), None)
+        record = next((x for x in self.records_list if str(x.get("belegnr")) == record_nr), None)
         if not record:
             return
 
@@ -308,8 +308,8 @@ class RecordDashboardFrame(ttk.Frame):
         )
 
         # Update positions tree and info text
-        for item in self.beleg_pos_tree.get_children():
-            self.beleg_pos_tree.delete(item)
+        for item in self.record_pos_tree.get_children():
+            self.record_pos_tree.delete(item)
 
         positions = record.get("positions", [])
         # Nursing care entries in codelisten.json are grouped by billing code,
@@ -328,7 +328,7 @@ class RecordDashboardFrame(ttk.Frame):
             p_qty = f"{pos.get('anzahl', 0.0):g}"
             p_unit = f"{pos.get('einzelbetrag', 0.0):.2f}".replace(".", ",")
             p_total = f"{pos.get('gesamtbetrag', 0.0):.2f}".replace(".", ",")
-            self.beleg_pos_tree.insert(
+            self.record_pos_tree.insert(
                 "",
                 "end",
                 iid=str(idx),
@@ -410,13 +410,13 @@ class RecordDashboardFrame(ttk.Frame):
 
         self.info_box.config(state="disabled")
 
-        if self.on_select_beleg_cb:
-            self.on_select_beleg_cb(record_nr)
+        if self.on_select_record_cb:
+            self.on_select_record_cb(record_nr)
 
     def _trigger_preview(self) -> None:
-        if self.active_belegnr and self.on_select_beleg_cb:
-            self.on_select_beleg_cb(self.active_belegnr)
+        if self.active_record_nr and self.on_select_record_cb:
+            self.on_select_record_cb(self.active_record_nr)
 
     def _trigger_editor(self) -> None:
-        if self.active_belegnr and self.on_open_editor_cb:
-            self.on_open_editor_cb(self.active_belegnr)
+        if self.active_record_nr and self.on_open_editor_cb:
+            self.on_open_editor_cb(self.active_record_nr)

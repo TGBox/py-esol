@@ -203,21 +203,21 @@ def test_gui_support_components():
         dash = RecordDashboardFrame(root)
         dash.load_data(records, errors)
         assert dash.lbl_kpi_count.cget("text") == "1"
-        assert "100,00" in dash.lbl_kpi_brutto.cget("text")
+        assert "100,00" in dash.lbl_kpi_gross.cget("text")
         dash.destroy()
 
         # 2. RecipeTreeFrame
         raw_esol = "UNB+UNOC:3+'\nINV+A123456789+31000+1+00001'\nBES+100,00+20,00+10,00+10,00'"
         tree_frame = RecipeTreeFrame(root)
         tree_frame.load_tree(raw_esol)
-        tree_frame.focus_beleg("00001")
+        tree_frame.focus_record("00001")
         tree_frame.destroy()
 
         # 3. Muster13PreviewFrame
         m13 = Muster13PreviewFrame(root)
-        m13.load_beleg(records[0], errors)
+        m13.load_record(records[0], errors)
         assert m13.lbl_name.cget("text") == "Muster, Max"
-        assert "100,00" in m13.lbl_brutto.cget("text")
+        assert "100,00" in m13.lbl_gross.cget("text")
         m13.destroy()
 
     finally:
@@ -257,15 +257,15 @@ def test_main_gui_support_notebook_integration(tmp_path: Path, dialog_log):
 
         app._populate_support_tabs(str(test_file), ["R_IK_01 in Beleg 00001"])
 
-        assert len(app.last_belege_summary) == 1
-        assert app.last_belege_summary[0]["belegnr"] == "00001"
+        assert len(app.last_records_summary) == 1
+        assert app.last_records_summary[0]["belegnr"] == "00001"
         assert app.muster13_view.lbl_name.cget("text") == "Muster, Max"
 
         # Test ticket summary copy — explicitly without anonymization so plain
         # text can be verified. Otherwise export prompts for scope via dialog;
         # the anonymized path has its own tests in tests/test_anonymizer.py.
         with patch.object(app, "clipboard_append") as mock_clip:
-            app._copy_ticket_summary(gruppen=set())
+            app._copy_ticket_summary(groups=set())
             mock_clip.assert_called_once()
             args = mock_clip.call_args[0][0]
             assert "SUPPORT TICKET REPORT" in args

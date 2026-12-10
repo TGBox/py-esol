@@ -10,7 +10,7 @@ from py_esol.rules.level3.content_helper import ContentHelper
 class UnbContentRule(RuleInterface):
     """Rule 1.3.1 — UNB segment content validation."""
 
-    VALID_LEISTUNGSBEREICHE = [
+    VALID_SERVICE_SECTORS = [
         "A",
         "B",
         "C",
@@ -178,7 +178,7 @@ class UnbContentRule(RuleInterface):
 
         # 1.3.1.6: Service area
         service_area = ContentHelper.get_field(unb, 5)
-        if service_area and service_area not in self.VALID_LEISTUNGSBEREICHE:
+        if service_area and service_area not in self.VALID_SERVICE_SECTORS:
             errors.append(
                 ValidationError.error(
                     3,

@@ -38,8 +38,8 @@ from typing import Any
 from py_esol.i18n import add_lang_argument, tr
 from py_esol.paths import PROJECT_ROOT, get_sources_dir
 
-STANDARD_QUELLEN = get_sources_dir()
-STANDARD_ZIEL = PROJECT_ROOT / "data" / "kostentraeger.json"
+DEFAULT_SOURCES = get_sources_dir()
+DEFAULT_TARGET = PROJECT_ROOT / "data" / "kostentraeger.json"
 
 # Carrier type — controls display labeling
 ART_GKV = "gkv"
@@ -117,7 +117,7 @@ def _merge_record(target: dict[str, Any], new_entry: dict[str, Any]) -> None:
             target[key] = value
 
 
-def lade_ktr_json(pfad: Path, art: str, quelle: str) -> dict[str, dict[str, Any]]:
+def load_payer_json(path: Path, art: str, source: str) -> dict[str, dict[str, Any]]:
     """Read ktr_parsed.json / ktr_heilfuersorge.json (object mapping IK -> entry).
 
     VKGDFU (electronic data transfer), VKGANS (paper), and VKGZIEL (payment)
@@ -134,10 +134,10 @@ def lade_ktr_json(pfad: Path, art: str, quelle: str) -> dict[str, dict[str, Any]
     Raises:
         ValueError: If the JSON root element is not an object.
     """
-    with pfad.open("r", encoding="utf-8") as fh:
+    with path.open("r", encoding="utf-8") as fh:
         data = json.load(fh)
     if not isinstance(data, dict):
-        raise ValueError(tr("{name}: root element is not a JSON object").format(name=pfad.name))
+        raise ValueError(tr("{name}: root element is not a JSON object").format(name=path.name))
 
     result: dict[str, dict[str, Any]] = {}
     for ik, entry in data.items():
@@ -156,7 +156,7 @@ def lade_ktr_json(pfad: Path, art: str, quelle: str) -> dict[str, dict[str, Any]
                 "ort": normalize_text(ans.get("Ort")),
                 "strasse": normalize_text(ans.get("StrassePostfach")),
                 "email": normalize_text(entry.get("eMail")),
-                "quelle": quelle,
+                "quelle": source,
             }
         )
         if normalize_text(entry.get("Bundesland")):
@@ -188,7 +188,7 @@ def lade_ktr_json(pfad: Path, art: str, quelle: str) -> dict[str, dict[str, Any]
     return result
 
 
-def lade_gkvliste(pfad: Path) -> dict[str, dict[str, Any]]:
+def load_gkv_list(path: Path) -> dict[str, dict[str, Any]]:
     """Read gkvliste.txt (tab-delimited: Kassen-IK / Name / PLZ / Ort / Straße).
 
     Args:
@@ -198,7 +198,7 @@ def lade_gkvliste(pfad: Path) -> dict[str, dict[str, Any]]:
         Dictionary mapping 9-digit IKs to normalized payer entries.
     """
     result: dict[str, dict[str, Any]] = {}
-    with pfad.open("r", encoding="utf-8", errors="replace", newline="") as fh:
+    with path.open("r", encoding="utf-8", errors="replace", newline="") as fh:
         for row in csv.reader(fh, delimiter="\t"):
             if len(row) < 2:
                 continue
@@ -221,7 +221,7 @@ def lade_gkvliste(pfad: Path) -> dict[str, dict[str, Any]]:
     return result
 
 
-def lade_bgliste(pfad: Path) -> dict[str, dict[str, Any]]:
+def load_bg_list(path: Path) -> dict[str, dict[str, Any]]:
     """Read bgliste.txt (semicolon-delimited UV carrier directory).
 
     Columns: IK / Nachfolge-IK / Gültig ab / Gültig bis / Name1 / Name2 /
@@ -237,7 +237,7 @@ def lade_bgliste(pfad: Path) -> dict[str, dict[str, Any]]:
         Dictionary mapping 9-digit IKs to normalized payer entries.
     """
     result: dict[str, dict[str, Any]] = {}
-    with pfad.open("r", encoding="utf-8", errors="replace", newline="") as fh:
+    with path.open("r", encoding="utf-8", errors="replace", newline="") as fh:
         for row in csv.reader(fh, delimiter=";"):
             if len(row) < 5:
                 continue
@@ -267,7 +267,7 @@ def lade_bgliste(pfad: Path) -> dict[str, dict[str, Any]]:
     return result
 
 
-def build_table(quellen: Path) -> dict[str, Any]:
+def build_table(sources: Path) -> dict[str, Any]:
     """Merge all available payer directories in *quellen*.
 
     Missing files are skipped and noted in the output metadata so a partial set
@@ -283,12 +283,12 @@ def build_table(quellen: Path) -> dict[str, Any]:
         ValueError: If none of the expected payer sources were found.
     """
     order = [
-        ("ktr_parsed.json", lambda p: lade_ktr_json(p, ART_GKV, "ktr")),
-        ("ktr_heilfuersorge.json", lambda p: lade_ktr_json(p, ART_HEILFUERSORGE, "heilfuersorge")),
+        ("ktr_parsed.json", lambda p: load_payer_json(p, ART_GKV, "ktr")),
+        ("ktr_heilfuersorge.json", lambda p: load_payer_json(p, ART_HEILFUERSORGE, "heilfuersorge")),
         # bgliste before gkvliste: UV carriers appear in both directories,
         # but only bgliste includes regional administration and validity dates.
-        ("bgliste.txt", lade_bgliste),
-        ("gkvliste.txt", lade_gkvliste),
+        ("bgliste.txt", load_bg_list),
+        ("gkvliste.txt", load_gkv_list),
     ]
 
     carriers: dict[str, dict[str, Any]] = {}
@@ -296,7 +296,7 @@ def build_table(quellen: Path) -> dict[str, Any]:
     missing_files: list[str] = []
 
     for filename, reader in order:
-        path = quellen / filename
+        path = sources / filename
         if not path.is_file():
             missing_files.append(filename)
             continue
@@ -311,7 +311,7 @@ def build_table(quellen: Path) -> dict[str, Any]:
     if not carriers:
         raise ValueError(
             tr("None of the payer sources found. Expected in {quellen}: {liste}").format(
-                quellen=quellen, liste=", ".join(name for name, _ in order)
+                quellen=sources, liste=", ".join(name for name, _ in order)
             )
         )
 
@@ -356,12 +356,12 @@ def main() -> None:
     parser.add_argument(
         "--sources",
         "-s",
-        default=str(STANDARD_QUELLEN),
+        default=str(DEFAULT_SOURCES),
         help=tr("Directory with the source files (default: {name}/)").format(
-            name=STANDARD_QUELLEN.name
+            name=DEFAULT_SOURCES.name
         ),
     )
-    parser.add_argument("--out", "-o", default=str(STANDARD_ZIEL), help=tr("Target file"))
+    parser.add_argument("--out", "-o", default=str(DEFAULT_TARGET), help=tr("Target file"))
     args = parser.parse_args()
 
     try:

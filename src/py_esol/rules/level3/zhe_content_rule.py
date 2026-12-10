@@ -12,18 +12,18 @@ class ZheContentRule(RuleInterface):
     """Rule 1.3.9 — ZHE segment content validation (remedy prescription data)."""
 
     # Co-payment key, Annex 3 section 8.1.3 — only 0 through 5 are assigned.
-    VALID_ZUZAHLUNGSKZ = ["0", "1", "2", "3", "4", "5"]
+    VALID_COPAYMENT_IND = ["0", "1", "2", "3", "4", "5"]
 
     # Prescription type key for remedies, Annex 3 section 8.1.12: 01-05, 10, 11.
     # Value 99 comes from TA1 (ZHE segment) for cases outside the two remedy
     # directives.
-    VALID_VERORDNUNGSART = ["01", "02", "03", "04", "05", "10", "11", "99"]
+    VALID_PRESCRIPTION_TYPE = ["01", "02", "03", "04", "05", "10", "11", "99"]
 
     # Prescription particularities key, Annex 3 section 8.1.11
-    VALID_VERORDNUNGSBESONDERHEIT = ["1", "2", "3", "4", "7", "8", "9"]
+    VALID_PRESCRIPTION_SPECIAL = ["1", "2", "3", "4", "7", "8", "9"]
 
     # Accident/other key, Annex 3 section 8.1.2
-    VALID_UNFALLKENNZEICHEN = ["1", "2", "3"]
+    VALID_ACCIDENT_INDICATOR = ["1", "2", "3"]
 
     # BVG/SER key, Annex 3 section 8.1.2.1 — only 6 is assigned
     VALID_BVG_SER = ["6"]
@@ -108,7 +108,7 @@ class ZheContentRule(RuleInterface):
 
         # 1.3.9.4: Co-payment indicator
         copay_ind = ContentHelper.get_field(seg, 3)
-        if copay_ind and copay_ind not in self.VALID_ZUZAHLUNGSKZ:
+        if copay_ind and copay_ind not in self.VALID_COPAYMENT_IND:
             errors.append(
                 ValidationError.error(
                     3,
@@ -167,7 +167,7 @@ class ZheContentRule(RuleInterface):
                     seg_index,
                 )
             )
-        elif prescription_type and prescription_type not in self.VALID_VERORDNUNGSART:
+        elif prescription_type and prescription_type not in self.VALID_PRESCRIPTION_TYPE:
             errors.append(
                 ValidationError.error(
                     3,
@@ -178,7 +178,7 @@ class ZheContentRule(RuleInterface):
                     ).format(
                         block_idx=block_idx,
                         verordnungsart=prescription_type,
-                        liste=", ".join(self.VALID_VERORDNUNGSART),
+                        liste=", ".join(self.VALID_PRESCRIPTION_TYPE),
                     ),
                     "ZHE",
                     seg_index,
@@ -187,7 +187,7 @@ class ZheContentRule(RuleInterface):
 
         # 1.3.9.12: Prescription particularities (key 8.1.11)
         particularity = ContentHelper.get_field(seg, 6)
-        if particularity and particularity not in self.VALID_VERORDNUNGSBESONDERHEIT:
+        if particularity and particularity not in self.VALID_PRESCRIPTION_SPECIAL:
             errors.append(
                 ValidationError.error(
                     3,
@@ -199,7 +199,7 @@ class ZheContentRule(RuleInterface):
                     ).format(
                         block_idx=block_idx,
                         besonderheit=particularity,
-                        liste=", ".join(self.VALID_VERORDNUNGSBESONDERHEIT),
+                        liste=", ".join(self.VALID_PRESCRIPTION_SPECIAL),
                     ),
                     "ZHE",
                     seg_index,
@@ -208,7 +208,7 @@ class ZheContentRule(RuleInterface):
 
         # 1.3.9.13: Accident indicator (key 8.1.2)
         accident_ind = ContentHelper.get_field(seg, 7)
-        if accident_ind and accident_ind not in self.VALID_UNFALLKENNZEICHEN:
+        if accident_ind and accident_ind not in self.VALID_ACCIDENT_INDICATOR:
             errors.append(
                 ValidationError.error(
                     3,
@@ -219,7 +219,7 @@ class ZheContentRule(RuleInterface):
                     ).format(
                         block_idx=block_idx,
                         unfall=accident_ind,
-                        liste=", ".join(self.VALID_UNFALLKENNZEICHEN),
+                        liste=", ".join(self.VALID_ACCIDENT_INDICATOR),
                     ),
                     "ZHE",
                     seg_index,

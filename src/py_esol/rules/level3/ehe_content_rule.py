@@ -13,7 +13,7 @@ class EheContentRule(RuleInterface):
 
     # Service provider billing group key, Annex 3 section 8.1.14:
     # maps each service area (from the UNB segment) to its permitted billing codes.
-    ABRECHNUNGSCODES_JE_LEISTUNGSBEREICH = {
+    BILLING_CODES_PER_SERVICE_SECTOR = {
         "A": {"11", "12", "13", "14", "15", "16", "17", "18", "19"},
         "B": {"21", "22", "23", "24", "25", "26", "27", "28", "29", "71", "72", "73", "74"},
         "C": {"31", "32", "33", "34"},
@@ -55,9 +55,9 @@ class EheContentRule(RuleInterface):
                 break
 
         service_area = (
-            ContentHelper.get_file_leistungsbereich(context.get_parsed_segments()) or ""
+            ContentHelper.get_file_service_sector(context.get_parsed_segments()) or ""
         ).upper()
-        allowed_codes = self.ABRECHNUNGSCODES_JE_LEISTUNGSBEREICH.get(service_area)
+        allowed_codes = self.BILLING_CODES_PER_SERVICE_SECTOR.get(service_area)
 
         for msg in messages:
             if msg.get("type") != "SLLA":

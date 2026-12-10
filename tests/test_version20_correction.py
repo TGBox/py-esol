@@ -5,7 +5,7 @@ current version 21. Only 20 -> 21 is upgraded, and only the message identifier
 in UNH.
 """
 
-from py_esol.core.correction import _unh_auf_aktuelle_version, generate_correction_esol
+from py_esol.core.correction import _unh_to_current_version, generate_correction_esol
 from py_esol.core.validator import EsolValidator
 
 ORIGINAL_V20 = (
@@ -32,21 +32,21 @@ ORIGINAL_V20 = (
 
 
 def test_unh_is_upgraded_from_20_to_21():
-    assert _unh_auf_aktuelle_version("UNH+00001+SLGA:20:0:0'") == "UNH+00001+SLGA:21:0:0'"
-    assert _unh_auf_aktuelle_version("UNH+00002+SLLA:20:0:0'") == "UNH+00002+SLLA:21:0:0'"
+    assert _unh_to_current_version("UNH+00001+SLGA:20:0:0'") == "UNH+00001+SLGA:21:0:0'"
+    assert _unh_to_current_version("UNH+00002+SLLA:20:0:0'") == "UNH+00002+SLLA:21:0:0'"
 
 
 def test_other_versions_remain_unchanged():
     # 21 is already current; for older versions the migration step is unknown
-    assert _unh_auf_aktuelle_version("UNH+00001+SLGA:21:0:0'") == "UNH+00001+SLGA:21:0:0'"
-    assert _unh_auf_aktuelle_version("UNH+00001+SLGA:19:0:0'") == "UNH+00001+SLGA:19:0:0'"
+    assert _unh_to_current_version("UNH+00001+SLGA:21:0:0'") == "UNH+00001+SLGA:21:0:0'"
+    assert _unh_to_current_version("UNH+00001+SLGA:19:0:0'") == "UNH+00001+SLGA:19:0:0'"
 
 
 def test_correction_for_v20_original_is_version_21_and_valid():
     updated = generate_correction_esol(
         raw_content=ORIGINAL_V20,
         target_vk="02",
-        selected_belegnr_list=["00001"],
+        selected_record_nr_list=["00001"],
         new_rec_nr="0201",
         new_rec_date="20261002",
     )

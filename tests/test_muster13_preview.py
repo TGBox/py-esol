@@ -36,7 +36,7 @@ def test_muster13_preview_frame_initialization(tk_root):
     assert frame is not None
     assert frame.active_side == "front"
     assert frame.zoom_mode == "fit"
-    assert frame.current_beleg is None
+    assert frame.current_record is None
 
 
 def test_muster13_preview_load_record(tk_root):
@@ -74,11 +74,11 @@ def test_muster13_preview_load_record(tk_root):
         ],
     }
 
-    frame.load_beleg(sample_record, validation_errors=["Fehler Beleg-Nr. 12345"])
-    assert frame.current_beleg == sample_record
+    frame.load_record(sample_record, validation_errors=["Fehler Beleg-Nr. 12345"])
+    assert frame.current_record == sample_record
     assert frame.current_rendered_image is not None
-    assert frame.lbl_beleg_nr.cget("text") == "Record no. 12345"
-    assert "Gross: 150,00 €" in frame.lbl_brutto.cget("text")
+    assert frame.lbl_record_nr.cget("text") == "Record no. 12345"
+    assert "Gross: 150,00 €" in frame.lbl_gross.cget("text")
 
 
 def test_muster13_preview_side_switch(tk_root):
@@ -91,7 +91,7 @@ def test_muster13_preview_side_switch(tk_root):
         "total_zuzahlung": 10.0,
         "positions": [],
     }
-    frame.load_beleg(sample_record)
+    frame.load_record(sample_record)
 
     frame._set_active_side("back")
     assert frame.active_side == "back"
@@ -104,7 +104,7 @@ def test_muster13_preview_side_switch(tk_root):
 def test_muster13_preview_zoom_toggle(tk_root):
     frame = Muster13PreviewFrame(tk_root)
     sample_record = {"belegnr": "100", "positions": []}
-    frame.load_beleg(sample_record)
+    frame.load_record(sample_record)
 
     frame._toggle_zoom()
     assert frame.zoom_mode == "100"
@@ -116,7 +116,7 @@ def test_muster13_preview_zoom_toggle(tk_root):
 def test_muster13_preview_apply_theme(tk_root):
     frame = Muster13PreviewFrame(tk_root)
     sample_record = {"belegnr": "200", "positions": []}
-    frame.load_beleg(sample_record)
+    frame.load_record(sample_record)
 
     frame.apply_theme("dark")
     frame.apply_theme("light")
@@ -223,19 +223,19 @@ def test_muster13_payer_name_resolution(tk_root):
 
     # 1. Direct name in record
     record1 = {"krankenkasse_name": "Meine Betriebskrankenkasse"}
-    assert frame._get_krankenkasse_name(record1) == "Meine Betriebskrankenkasse"
+    assert frame._get_insurer_name(record1) == "Meine Betriebskrankenkasse"
 
     # 2. Known IK for TK
     record2 = {"kostentraeger_ik": "101777502"}
-    assert frame._get_krankenkasse_name(record2) == "TECHNIKER KRANKENKASSE"
+    assert frame._get_insurer_name(record2) == "TECHNIKER KRANKENKASSE"
 
     # 3. Known IK for AOK via 'ik'
     record3 = {"ik": "104212505"}
-    assert frame._get_krankenkasse_name(record3) == "AOK Rheinland/Hamburg"
+    assert frame._get_insurer_name(record3) == "AOK Rheinland/Hamburg"
 
     # 4. Unknown IK fallback
     record4 = {"ik": "999888777"}
-    assert frame._get_krankenkasse_name(record4) == "Krankenkasse (IK 999888777)"
+    assert frame._get_insurer_name(record4) == "Krankenkasse (IK 999888777)"
 
 
 def test_muster13_remedy_rows_and_diagnosis_rendering(tk_root):
@@ -297,7 +297,7 @@ def test_muster13_remedy_rows_and_diagnosis_rendering(tk_root):
 def test_muster13_mouse_controls_and_zoom(tk_root):
     frame = Muster13PreviewFrame(tk_root)
     record = {"belegnr": "2002", "positions": []}
-    frame.load_beleg(record)
+    frame.load_record(record)
 
     # Initial zoom factor
     assert frame.zoom_factor == 1.0
@@ -337,7 +337,7 @@ def test_muster13_export_prescription(tk_root, tmp_path):
         "vorname": "Test",
         "positions": [{"code": "20501", "anzahl": 6.0, "einzelbetrag": 30.0}],
     }
-    frame.load_beleg(record)
+    frame.load_record(record)
 
     with patch("py_esol.gui.muster13_preview.messagebox.showinfo"):
         # 1. Export as PDF

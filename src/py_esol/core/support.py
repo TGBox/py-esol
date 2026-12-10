@@ -133,7 +133,7 @@ def translate_error(error_msg: str) -> dict[str, str]:
 
 
 def generate_ticket_summary(
-    file_name: str, validation_errors: list[str], belege_summary: list[dict[str, Any]]
+    file_name: str, validation_errors: list[str], records_summary: list[dict[str, Any]]
 ) -> str:
     """Generate a structured plain-text summary for ticket trackers and hotline notes.
 
@@ -146,9 +146,9 @@ def generate_ticket_summary(
         Formatted multi-line plain-text report.
     """
     now_str = datetime.datetime.now().strftime("%d.%m.%Y %H:%M")
-    total_records = len(belege_summary)
-    total_gross = sum(b.get("brutto", 0.0) for b in belege_summary)
-    total_copay = sum(b.get("total_zuzahlung", 0.0) for b in belege_summary)
+    total_records = len(records_summary)
+    total_gross = sum(b.get("brutto", 0.0) for b in records_summary)
+    total_copay = sum(b.get("total_zuzahlung", 0.0) for b in records_summary)
 
     lines = [
         "==================================================",
@@ -184,10 +184,10 @@ def generate_ticket_summary(
             tr("\nNo validation errors found. The file complies with all checked guidelines.")
         )
 
-    if belege_summary:
+    if records_summary:
         lines.append("\n--------------------------------------------------")
         lines.append(tr("[PRESCRIPTION OVERVIEW]"))
-        for rec in belege_summary:
+        for rec in records_summary:
             rec_nr = rec.get("belegnr", "-")
             name = f"{rec.get('nachname', '')}, {rec.get('vorname', '')}".strip(", ")
             gross = f"{rec.get('brutto', 0.0):.2f} €".replace(".", ",")
@@ -209,8 +209,8 @@ def generate_ticket_summary(
 def generate_html_report(
     file_name: str,
     validation_errors: list[str],
-    belege_summary: list[dict[str, Any]],
-    anonymisierung_kopf: list[str] | None = None,
+    records_summary: list[dict[str, Any]],
+    anonymization_header: list[str] | None = None,
 ) -> str:
     """Create a standalone formatted HTML validation report.
 
@@ -226,21 +226,21 @@ def generate_html_report(
         Complete HTML document string.
     """
     now_str = datetime.datetime.now().strftime("%d.%m.%Y %H:%M")
-    total_records = len(belege_summary)
-    total_gross = sum(b.get("brutto", 0.0) for b in belege_summary)
-    total_copay = sum(b.get("total_zuzahlung", 0.0) for b in belege_summary)
+    total_records = len(records_summary)
+    total_gross = sum(b.get("brutto", 0.0) for b in records_summary)
+    total_copay = sum(b.get("total_zuzahlung", 0.0) for b in records_summary)
     status_class = "error" if validation_errors else "success"
 
     # Place anonymization notice at the top of the report
     anon_html = ""
-    if anonymisierung_kopf:
+    if anonymization_header:
         items = "".join(
             f"<li>{html.escape(line.strip())}</li>"
-            for line in anonymisierung_kopf[1:]
+            for line in anonymization_header[1:]
             if line.strip()
         )
         anon_html = (
-            f'<div class="anon"><strong>{html.escape(anonymisierung_kopf[0])}</strong>'
+            f'<div class="anon"><strong>{html.escape(anonymization_header[0])}</strong>'
             f"<ul>{items}</ul></div>"
         )
 
@@ -265,7 +265,7 @@ def generate_html_report(
             """
 
     table_rows = ""
-    for rec in belege_summary:
+    for rec in records_summary:
         rec_nr = html.escape(str(rec.get("belegnr", "-")))
         name = html.escape(f"{rec.get('nachname', '')}, {rec.get('vorname', '')}".strip(", "))
         gross = f"{rec.get('brutto', 0.0):.2f} €".replace(".", ",")
@@ -626,7 +626,7 @@ def _segment_summary(tag: str, fields: list[Any], msg_type: str = "") -> str:
     if tag in ("UNH", "UNT", "UNZ"):
         return " | ".join(x for x in (g(0), g(1)) if x)
 
-    if tag in prescription.POSITIONS_SEGMENTE:
+    if tag in prescription.POSITIONS_SEGMENTS:
         pos_info = _position_from_fields(tag, fields)
         code = pos_info.get("code", "")
         abr = pos_info.get("abr_code", "")
@@ -913,7 +913,7 @@ def parse_esol_tree_nodes(raw_content: str) -> list[dict[str, Any]]:
             msg_node = None
             n = _node(ids, tag, _SEGMENT_LABEL_MAP[tag], _segment_summary(tag, fields), raw)
             n["children"] = _field_children(ids, tag, fields, raw)
-            n["children"].extend(_zusatz_children(ids, tag, fields))
+            n["children"].extend(_extra_children(ids, tag, fields))
             tree.append(n)
             continue
 
@@ -995,7 +995,7 @@ def parse_esol_tree_nodes(raw_content: str) -> list[dict[str, Any]]:
                 inv_state["versicherter"] = _build_simple_node(ids, tag, fields, raw, msg_type)
                 continue
 
-            if tag in prescription.VERORDNUNGS_SEGMENTE:
+            if tag in prescription.PRESCRIPTION_SEGMENTS:
                 inv_state["verordnung"] = _zhe_node(ids, tag, fields, raw)
                 if tag == "ZHE":
                     inv_state["zhe_decoded"] = prescription.decode_zhe(fields)
@@ -1009,7 +1009,7 @@ def parse_esol_tree_nodes(raw_content: str) -> list[dict[str, Any]]:
                 inv_state["genehmigung"].append(_build_simple_node(ids, tag, fields, raw, msg_type))
                 continue
 
-            if tag in prescription.POSITIONS_SEGMENTE:
+            if tag in prescription.POSITIONS_SEGMENTS:
                 pos = _position_from_fields(tag, fields)
                 if not inv_state["abrechnungscode"] and pos.get("abr_code"):
                     inv_state["abrechnungscode"] = pos["abr_code"]
@@ -1043,11 +1043,11 @@ def _build_simple_node(
         raw,
     )
     node["children"] = _field_children(ids, tag, fields, raw, msg_type)
-    node["children"].extend(_zusatz_children(ids, tag, fields))
+    node["children"].extend(_extra_children(ids, tag, fields))
     return node
 
 
-def _zusatz_children(ids: _IdGen, tag: str, fields: list[Any]) -> list[dict[str, Any]]:
+def _extra_children(ids: _IdGen, tag: str, fields: list[Any]) -> list[dict[str, Any]]:
     """Build supplementary lookup child nodes (DIA, FKT, UNB, item positions).
 
     Returns an empty list when nothing is found in the code lists without
@@ -1095,7 +1095,7 @@ def _zusatz_children(ids: _IdGen, tag: str, fields: list[Any]) -> list[dict[str,
             children.append(node)
         return children
 
-    if tag in prescription.POSITIONS_SEGMENTE:
+    if tag in prescription.POSITIONS_SEGMENTS:
         pos_info = _position_from_fields(tag, fields)
         code = pos_info.get("code", "")
         abr = pos_info.get("abr_code", "")
@@ -1162,14 +1162,14 @@ def _position_from_fields(tag: str, fields: list[Any]) -> dict[str, Any]:
     }
     layout = layouts.get(tag, {"code": 1, "anzahl": 2, "einzel": 3, "datum": 4, "zuz": 5})
 
-    anzahl_idx = layout["anzahl"]
-    einzel_idx = layout["einzel"]
+    count_idx = layout["anzahl"]
+    single_idx = layout["einzel"]
     zuz_idx = layout["zuz"]
     code_idx = layout["code"]
-    datum_idx = layout["datum"]
+    date_idx = layout["datum"]
 
-    qty = num(anzahl_idx) if anzahl_idx is not None else 0.0
-    unit_price = num(einzel_idx) if einzel_idx is not None else 0.0
+    qty = num(count_idx) if count_idx is not None else 0.0
+    unit_price = num(single_idx) if single_idx is not None else 0.0
     copay = num(zuz_idx) if zuz_idx is not None else 0.0
 
     return {
@@ -1177,7 +1177,7 @@ def _position_from_fields(tag: str, fields: list[Any]) -> dict[str, Any]:
         "code": g(code_idx) if code_idx is not None else "",
         "abr_code": abr,
         "tarif_kz": tariff,
-        "datum": g(datum_idx) if datum_idx is not None else "",
+        "datum": g(date_idx) if date_idx is not None else "",
         "anzahl": qty,
         "einzelbetrag": unit_price,
         "gesamtbetrag": round(qty * unit_price, 2),

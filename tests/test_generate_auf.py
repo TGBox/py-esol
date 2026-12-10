@@ -10,9 +10,9 @@ def test_create_order_file_format(tmp_path: Path):
     auf_str = create_order_record(
         file_path=esol_file,
         owner_ik="101777502",
-        absender_ik="123456789",
-        empfaenger_ik="661430035",
-        logischer_name="SL030179S03",
+        sender_ik="123456789",
+        recipient_ik="661430035",
+        logical_name="SL030179S03",
         timestamp="202603231040",
         size=13,
     )
@@ -31,9 +31,9 @@ def test_order_record_charset_at_position_203(tmp_path: Path):
     auf_str = create_order_record(
         file_path=tmp_path / "ESOL0156",  # Procedure ESOL0 + transfer no. 156
         owner_ik="101777502",
-        absender_ik="123456789",
-        empfaenger_ik="661430035",
-        logischer_name="SL030179S03",
+        sender_ik="123456789",
+        recipient_ik="661430035",
+        logical_name="SL030179S03",
         timestamp="202603231040",
         size=13,
     )
@@ -95,9 +95,9 @@ def test_order_record_rejects_invalid_filename(tmp_path: Path):
         create_order_record(
             file_path=tmp_path / "ESOL0253_VK02",
             owner_ik="101777502",
-            absender_ik="123456789",
-            empfaenger_ik="661430035",
-            logischer_name="SL030179S03",
+            sender_ik="123456789",
+            recipient_ik="661430035",
+            logical_name="SL030179S03",
             timestamp="202603231040",
             size=13,
         )
@@ -107,9 +107,9 @@ def test_order_record_pads_short_logical_name(tmp_path: Path):
     auf_str = create_order_record(
         file_path=tmp_path / "ESOL0156",
         owner_ik="101777502",
-        absender_ik="123456789",
-        empfaenger_ik="661430035",
-        logischer_name="SL0301",
+        sender_ik="123456789",
+        recipient_ik="661430035",
+        logical_name="SL0301",
         timestamp="202603231040",
         size=13,
     )

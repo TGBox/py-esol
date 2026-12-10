@@ -46,7 +46,7 @@ def test_support_helper_positions_segment_summary():
 def test_support_helper_positions_extra_children():
     ids = sh._IdGen()
     fields = [["26", "00501"], "54103", "1,00", "45,50", "20260116", "4,55"]
-    children = sh._zusatz_children(ids, "EHE", fields)
+    children = sh._extra_children(ids, "EHE", fields)
     assert len(children) >= 1
     assert children[0]["label"] == "Service description"
     assert "Sensomotorisch" in children[0]["details"]
@@ -104,13 +104,13 @@ def test_record_dashboard_positions_tab_and_text():
         dash.load_data([record], [])
 
         # Select the item
-        dash.beleg_tree.selection_set("12345")
-        dash._on_beleg_selected(None)
+        dash.record_tree.selection_set("12345")
+        dash._on_record_selected(None)
 
         # Check positions treeview
-        pos_items = dash.beleg_pos_tree.get_children()
+        pos_items = dash.record_pos_tree.get_children()
         assert len(pos_items) == 1
-        vals = dash.beleg_pos_tree.item(pos_items[0], "values")
+        vals = dash.record_pos_tree.item(pos_items[0], "values")
         assert vals[0] == "EHE"
         assert vals[1] == "54103"
         assert "Sensomotorisch" in vals[2]

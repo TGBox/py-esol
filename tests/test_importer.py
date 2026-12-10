@@ -99,7 +99,7 @@ def test_payers_ignores_non_nine_digit_keys(tmp_path):
     assert "Kassen-IK" not in payers
 
 
-def test_bgliste_overrides_type_and_name(tmp_path):
+def test_bg_list_overrides_type_and_name(tmp_path):
     """
     gkvliste is read after bgliste and must not turn the accident insurance
     carrier into a statutory health insurer — otherwise the UI would label a
@@ -129,7 +129,7 @@ def test_payers_receiving_office_is_stored_flat(tmp_path):
     assert "papier" not in entry["annahmestelle"], "empty VKGANS must not create an entry"
 
 
-def test_payers_federal_state_goes_into_zusatz(tmp_path):
+def test_payers_federal_state_goes_into_extra(tmp_path):
     entry = ktr.build_table(_payer_sources(tmp_path))["traeger"]["999999901"]
     assert entry["zusatz"] == "Land BY"
     assert entry["art"] == ktr.ART_HEILFUERSORGE
@@ -361,7 +361,7 @@ def test_catalog_does_not_import_prices(tmp_path):
         assert "preis" not in entry and "einzelpreis" not in entry
 
 
-def test_catalog_heilmittelpreise_wins_over_codes_csv(tmp_path):
+def test_catalog_remedy_prices_wins_over_codes_csv(tmp_path):
     """
     Both sources know X4102. heilmittelpreise.csv has the full text,
     codes.csv only the suffix — the first source must win.

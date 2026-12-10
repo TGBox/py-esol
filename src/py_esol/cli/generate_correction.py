@@ -103,8 +103,8 @@ def main() -> None:
             if args.quantity_diff is not None:
                 record_modifications, report = quantity_diff_modifications(
                     raw,
-                    selected_belegnr_list=args.records,
-                    differenz=args.quantity_diff,
+                    selected_record_nr_list=args.records,
+                    difference=args.quantity_diff,
                 )
                 skipped = [b for b in report if b["ausgelassen"]]
                 selected_records = [b["belegnr"] for b in report if not b["ausgelassen"]]
@@ -131,7 +131,7 @@ def main() -> None:
                 if not selected_records:
                     raise ValueError(tr("No record with time-interval items — no file is created."))
             else:
-                unchanged = vk02_unchanged_records(raw, selected_belegnr_list=args.records)
+                unchanged = vk02_unchanged_records(raw, selected_record_nr_list=args.records)
                 if unchanged:
                     print(
                         tr(
@@ -145,8 +145,8 @@ def main() -> None:
         if args.type == "03" and input_path.is_file():
             excluded = vk03_excluded_records(
                 read_esol_file_text(input_path),
-                selected_belegnr_list=args.records,
-                zuzahlungskennzeichen=args.copayment_indicator,
+                selected_record_nr_list=args.records,
+                copayment_indicator=args.copayment_indicator,
             )
             if excluded:
                 print(
@@ -166,12 +166,12 @@ def main() -> None:
             input_path=input_path,
             output_path=Path(args.output_file) if args.output_file else None,
             target_vk=args.type,
-            selected_belegnr_list=selected_records,
+            selected_record_nr_list=selected_records,
             new_rec_nr=args.new_rec_nr,
             new_rec_date=args.new_rec_date,
-            zuzahlungskennzeichen=args.copayment_indicator,
+            copayment_indicator=args.copayment_indicator,
             out_dir=Path(args.out_dir) if args.out_dir else None,
-            beleg_modifications=record_modifications,
+            record_modifications=record_modifications,
         )
         print(
             tr("Correction file (VKZ {type}) created successfully: {res_path}").format(

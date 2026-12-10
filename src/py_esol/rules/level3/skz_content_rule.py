@@ -20,7 +20,7 @@ class SkzContentRule(RuleInterface):
     """
 
     # Annex 3, section 8.1.17 — complete key list
-    ART_DER_GENEHMIGUNG = {
+    APPROVAL_KIND = {
         "A1",
         "A2",
         "B1",
@@ -46,7 +46,7 @@ class SkzContentRule(RuleInterface):
     }
 
     # Values explicitly listed as unassigned in Annex 3
-    NICHT_BELEGT = {"B1"}
+    NOT_ASSIGNED = {"B1"}
 
     def get_level(self) -> int:
         return 3
@@ -54,7 +54,7 @@ class SkzContentRule(RuleInterface):
     def validate(self, context: ValidationContext) -> list[ValidationError]:
         errors: list[ValidationError] = []
         service_area = (
-            ContentHelper.get_file_leistungsbereich(context.get_parsed_segments()) or ""
+            ContentHelper.get_file_service_sector(context.get_parsed_segments()) or ""
         ).upper()
 
         for msg in context.get_messages():
@@ -129,7 +129,7 @@ class SkzContentRule(RuleInterface):
         if not approval_type:
             return
 
-        if approval_type not in self.ART_DER_GENEHMIGUNG:
+        if approval_type not in self.APPROVAL_KIND:
             errors.append(
                 ValidationError.error(
                     3,
@@ -144,7 +144,7 @@ class SkzContentRule(RuleInterface):
             )
             return
 
-        if approval_type in self.NICHT_BELEGT:
+        if approval_type in self.NOT_ASSIGNED:
             errors.append(
                 ValidationError.error(
                     3,

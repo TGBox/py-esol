@@ -36,7 +36,7 @@ NOTE = "NOTE"
 OK = "OK"
 
 # (key, 1-based start position, length, label)
-FELDER: list[tuple[str, int, int, str]] = [
+FIELDS: list[tuple[str, int, int, str]] = [
     ("kennung", 1, 6, tr("Identifier")),
     ("version", 7, 2, tr("Version")),
     ("laenge", 9, 8, tr("Length of the order record")),
@@ -66,7 +66,7 @@ FELDER: list[tuple[str, int, int, str]] = [
 ]
 
 # Fields shown in the plain-text summary (remaining fields are technical)
-ANZEIGE = [
+DISPLAY = [
     "dateiname",
     "absender_eigner",
     "absender_physisch",
@@ -148,7 +148,7 @@ def find_payload_file(auf_path: Path) -> Path | None:
 def read_fields(roh: bytes) -> dict[str, str]:
     """Slice raw ISO-8859-1 order record bytes into named fixed-width fields."""
     text = roh.decode("iso-8859-1")
-    return {name: text[start - 1 : start - 1 + length] for name, start, length, _ in FELDER}
+    return {name: text[start - 1 : start - 1 + length] for name, start, length, _ in FIELDS}
 
 
 def _parse_int(value: str) -> int | None:
@@ -176,22 +176,22 @@ def _lookup_code(value: str, table: dict[str, str]) -> str:
     return tr("{w} (meaning not available)").format(w=stripped) if stripped else "—"
 
 
-def plain_text(name: str, wert: str) -> str:
+def plain_text(name: str, value: str) -> str:
     """Return a human-readable display string for an order-record field."""
     if name in _IK_FIELDS:
-        return code_lists.describe_ik(wert.strip())
+        return code_lists.describe_ik(value.strip())
     if name in ("erstellt", "gesendet"):
-        return _format_timestamp(wert) or "—"
+        return _format_timestamp(value) or "—"
     if name in ("groesse_nutzdaten", "groesse_uebertragen"):
-        num = _parse_int(wert)
-        return f"{num} Bytes" if num is not None else repr(wert)
+        num = _parse_int(value)
+        return f"{num} Bytes" if num is not None else repr(value)
     if name == "zeichensatz":
-        return _lookup_code(wert, _CHARSETS)
+        return _lookup_code(value, _CHARSETS)
     if name in ("komprimierung", "verschluesselung"):
-        return _lookup_code(wert, _NONE_MAP)
+        return _lookup_code(value, _NONE_MAP)
     if name == "fehler_nummer":
-        return wert.strip() if wert.strip("0 ") else "—"
-    return wert.strip() or "—"
+        return value.strip() if value.strip("0 ") else "—"
+    return value.strip() or "—"
 
 
 # ---------------------------------------------------------------------------
@@ -247,7 +247,7 @@ def _read_payload_info(path: Path) -> _PayloadInfo:
 
 
 def data_receiving_office(
-    kostentraeger_ik: str, max_schritte: int = 4
+    payer_ik: str, max_steps: int = 4
 ) -> tuple[dict[str, str], list[str]]:
     """Resolve the DFÜ data receiving office for a payer IK.
 
@@ -263,9 +263,9 @@ def data_receiving_office(
     Returns:
         Tuple ``(receiving_office_dict, ik_chain)``.
     """
-    chain = [kostentraeger_ik]
-    ik = kostentraeger_ik
-    for _ in range(max_schritte):
+    chain = [payer_ik]
+    ik = payer_ik
+    for _ in range(max_steps):
         office = code_lists.receiving_office(ik, "dfu")
         if office.get("ik"):
             return office, chain
@@ -505,7 +505,7 @@ def _check_routing(report: OrderReport, payload: _PayloadInfo, auf_recipient: st
         )
 
 
-def check_order_record(pfad: Path) -> OrderReport:
+def check_order_record(path: Path) -> OrderReport:
     """Validate an order record (``.auf``) against its companion ESOL payload file.
 
     Args:
@@ -515,19 +515,19 @@ def check_order_record(pfad: Path) -> OrderReport:
     Returns:
         Populated ``OrderReport`` instance with findings and routing info.
     """
-    pfad = Path(pfad)
-    if pfad.suffix.lower() == ".auf":
-        auf_path, payload_path = pfad, find_payload_file(pfad)
+    path = Path(path)
+    if path.suffix.lower() == ".auf":
+        auf_path, payload_path = path, find_payload_file(path)
     else:
-        found_auf = find_order_file(pfad)
+        found_auf = find_order_file(path)
         if found_auf is None:
-            report = OrderReport(auf_path=Path(str(pfad) + ".auf"), payload_path=pfad)
+            report = OrderReport(auf_path=Path(str(path) + ".auf"), payload_path=path)
             report.add(
                 WARNING,
-                tr("No order record {name}.auf found next to the file.").format(name=pfad.name),
+                tr("No order record {name}.auf found next to the file.").format(name=path.name),
             )
             return report
-        auf_path, payload_path = found_auf, pfad
+        auf_path, payload_path = found_auf, path
 
     report = OrderReport(auf_path=auf_path, payload_path=payload_path)
     raw_bytes = auf_path.read_bytes()
@@ -623,7 +623,7 @@ def check_order_record(pfad: Path) -> OrderReport:
 # Report formatting
 # ---------------------------------------------------------------------------
 
-_FIELD_LABELS = {name: text for name, _, _, text in FELDER}
+_FIELD_LABELS = {name: text for name, _, _, text in FIELDS}
 
 
 def format_report(b: OrderReport) -> str:
@@ -631,8 +631,8 @@ def format_report(b: OrderReport) -> str:
     lines = [tr("Order record: {name}").format(name=b.auf_path.name)]
     if b.fields:
         lines.append("")
-        width = max(len(_FIELD_LABELS[n]) for n in ANZEIGE) + 1
-        for name in ANZEIGE:
+        width = max(len(_FIELD_LABELS[n]) for n in DISPLAY) + 1
+        for name in DISPLAY:
             lines.append(
                 f"  {(_FIELD_LABELS[name] + ':').ljust(width)} {plain_text(name, b.fields[name])}"
             )

@@ -41,7 +41,7 @@ class RecContentRule(RuleInterface):
                                 seg_index,
                             )
                         )
-                    if not ContentHelper.is_valid_rechnungsnummer_part(collective_nr):
+                    if not ContentHelper.is_valid_invoice_number_part(collective_nr):
                         errors.append(
                             ValidationError.error(
                                 3,
@@ -69,7 +69,7 @@ class RecContentRule(RuleInterface):
                                 seg_index,
                             )
                         )
-                    if single_nr != "0" and not ContentHelper.is_valid_rechnungsnummer_part(
+                    if single_nr != "0" and not ContentHelper.is_valid_invoice_number_part(
                         single_nr
                     ):
                         errors.append(

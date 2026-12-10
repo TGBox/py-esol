@@ -38,7 +38,7 @@ def test_vk02_granular_position_and_price_edit(tmp_path: Path):
     orig_file.write_text(orig_esol, encoding="iso-8859-1")
 
     # Modify position: change price from 100,00 to 120,00 and quantity to 2
-    beleg_mods = {
+    record_mods = {
         "00001": {
             "tarifkennzeichen": "00501",
             "zuzahlungskennzeichen": "3",
@@ -59,10 +59,10 @@ def test_vk02_granular_position_and_price_edit(tmp_path: Path):
     res_file = generate_correction_file(
         orig_file,
         target_vk="02",
-        selected_belegnr_list=["00001"],
+        selected_record_nr_list=["00001"],
         new_rec_nr="05200",
         new_rec_date="20260325",
-        beleg_modifications=beleg_mods,
+        record_modifications=record_mods,
     )
 
     assert res_file.exists()
@@ -126,7 +126,7 @@ def test_vk02_add_and_delete_positions(tmp_path: Path):
     # only permits EHE as the item segment. Previously an ENF (service area G-N)
     # stood here; that was invalid but went unnoticed because level 2 findings
     # were lost (see validation_context).
-    beleg_mods = {
+    record_mods = {
         "00001": {
             "positions": [
                 {
@@ -154,8 +154,8 @@ def test_vk02_add_and_delete_positions(tmp_path: Path):
     res_file = generate_correction_file(
         orig_file,
         target_vk="02",
-        selected_belegnr_list=["00001"],
-        beleg_modifications=beleg_mods,
+        selected_record_nr_list=["00001"],
+        record_modifications=record_mods,
     )
 
     content = res_file.read_text(encoding="iso-8859-1")
@@ -208,7 +208,7 @@ def test_vk02_segment_order_and_deleted_positions(tmp_path: Path):
     orig_file.write_text(orig_esol, encoding="iso-8859-1")
 
     # Keep only 2 positions (59741 and 54503 modified to 98.59)
-    beleg_mods = {
+    record_mods = {
         "00122": {
             "tarifkennzeichen": "00502",
             "zuzahlungskennzeichen": "2",
@@ -238,8 +238,8 @@ def test_vk02_segment_order_and_deleted_positions(tmp_path: Path):
     res_file = generate_correction_file(
         orig_file,
         target_vk="02",
-        selected_belegnr_list=["00122"],
-        beleg_modifications=beleg_mods,
+        selected_record_nr_list=["00122"],
+        record_modifications=record_mods,
     )
 
     content = res_file.read_text(encoding="iso-8859-1")
@@ -299,7 +299,7 @@ def test_vk02_copayment_flat_rate_toggle(tmp_path: Path):
     orig_file.write_text(orig_esol, encoding="iso-8859-1")
 
     # Set zuzahlung_pausch to 0.0 (patient already paid 10 EUR flat rate)
-    beleg_mods = {
+    record_mods = {
         "00122": {
             "tarifkennzeichen": "00502",
             "zuzahlungskennzeichen": "2",
@@ -321,8 +321,8 @@ def test_vk02_copayment_flat_rate_toggle(tmp_path: Path):
     res_file = generate_correction_file(
         orig_file,
         target_vk="02",
-        selected_belegnr_list=["00122"],
-        beleg_modifications=beleg_mods,
+        selected_record_nr_list=["00122"],
+        record_modifications=record_mods,
     )
 
     content = res_file.read_text(encoding="iso-8859-1")
@@ -386,7 +386,7 @@ def test_dialog_rec_nr_and_german_date_moved_to_second_dialog(tmp_path: Path):
         dlg2 = VKZCorrectionEditorDialog(
             parent=root,
             file_path=str(orig_file),
-            selected_belegnr_list=["00001"],
+            selected_record_nr_list=["00001"],
             target_vk="03",
         )
         assert hasattr(dlg2, "entry_rec_nr")

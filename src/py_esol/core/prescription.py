@@ -26,32 +26,32 @@ from py_esol.schema.schema import SchemaFactory, SchemaRegistry, SegmentDefiniti
 # ---------------------------------------------------------------------------
 ZHE_BSNR = 0
 ZHE_LANR = 1
-ZHE_VERORDNUNGSDATUM = 2
-ZHE_ZUZAHLUNGSKZ = 3
-ZHE_DIAGNOSEGRUPPE = 4
-ZHE_VERORDNUNGSART = 5
-ZHE_VERORDNUNGSBESONDERHEITEN = 6
-ZHE_UNFALLKENNZEICHEN = 7
+ZHE_PRESCRIPTION_DATE = 2
+ZHE_COPAYMENT_IND = 3
+ZHE_DIAGNOSIS_GROUP = 4
+ZHE_PRESCRIPTION_TYPE = 5
+ZHE_PRESCRIPTION_SPECIALS = 6
+ZHE_ACCIDENT_INDICATOR = 7
 ZHE_BVG = 8
-ZHE_BEHANDLUNGSBEGINN = 9  # Dropped per TA1, always empty
-ZHE_THERAPIEBERICHT = 10
-ZHE_HAUSBESUCH = 11
-ZHE_LEITSYMPTOMATIK = 12
-ZHE_IND_LEITSYMPTOMATIK = 13
-ZHE_DRINGLICH = 14
-ZHE_HEILMITTELBEREICH = 15
-ZHE_THERAPIEFREQUENZ = 16
+ZHE_TREATMENT_START = 9  # Dropped per TA1, always empty
+ZHE_THERAPY_REPORT = 10
+ZHE_HOME_VISIT = 11
+ZHE_LEAD_SYMPTOMS = 12
+ZHE_IND_LEAD_SYMPTOMS = 13
+ZHE_URGENT = 14
+ZHE_REMEDY_AREA = 15
+ZHE_THERAPY_FREQUENCY = 16
 
 # Leading-symptom bit positions. Position 4 = patient-specific leading
 # symptoms, also confirmed by rules/level3/zhe_content_rule.py (1.3.9.8).
-LEITSYMPTOMATIK_STELLEN = ("a", "b", "c", tr("X (patient-specific)"))
-LEITSYMPTOMATIK_INDIVIDUELL = "9999"
+LEAD_SYMPTOMS_DIGITS = ("a", "b", "c", tr("X (patient-specific)"))
+LEAD_SYMPTOMS_INDIVIDUAL = "9999"
 
 # Segments describing a prescription (supplementary info per service area).
-VERORDNUNGS_SEGMENTE = ("ZHE", "ZHI", "ZHK", "ZHH", "ZKT", "ZHB", "ZSP", "ZUZ", "ZUV")
+PRESCRIPTION_SEGMENTS = ("ZHE", "ZHI", "ZHK", "ZHH", "ZKT", "ZHB", "ZSP", "ZUZ", "ZUV")
 
 # Service/item segments per service area.
-POSITIONS_SEGMENTE = ("EHE", "ENF", "EHI", "EHK", "EKT", "EHB", "ESP", "EHH", "EHP")
+POSITIONS_SEGMENTS = ("EHE", "ENF", "EHI", "EHK", "EKT", "EHB", "ESP", "EHH", "EHP")
 
 _registry: SchemaRegistry | None = None
 
@@ -211,7 +211,7 @@ def decode_leading_symptoms(value: Any) -> dict[str, Any]:
         result["valide"] = False
         return result
 
-    if raw == LEITSYMPTOMATIK_INDIVIDUELL:
+    if raw == LEAD_SYMPTOMS_INDIVIDUAL:
         result["individuell"] = True
         result["text"] = tr("9999 — patient-specific leading symptoms")
         return result
@@ -221,7 +221,7 @@ def decode_leading_symptoms(value: Any) -> dict[str, Any]:
         result["text"] = tr("{raw} (invalid — expected 4 digits of 0/1 or 9999)").format(raw=raw)
         return result
 
-    active_positions = [LEITSYMPTOMATIK_STELLEN[i] for i, ch in enumerate(raw) if ch == "1"]
+    active_positions = [LEAD_SYMPTOMS_DIGITS[i] for i, ch in enumerate(raw) if ch == "1"]
     result["stellen"] = active_positions
     result["individuell"] = raw[3] == "1"
     result["text"] = f"{raw} — " + (
@@ -242,21 +242,21 @@ def decode_zhe(fields: list[Any]) -> dict[str, Any]:
         "rohfelder": [_as_text(f) for f in fields],
         "bsnr": g(ZHE_BSNR),
         "lanr": g(ZHE_LANR),
-        "verordnungsdatum": g(ZHE_VERORDNUNGSDATUM),
-        "zuzahlungskennzeichen": g(ZHE_ZUZAHLUNGSKZ),
-        "diagnosegruppe": g(ZHE_DIAGNOSEGRUPPE),
-        "verordnungsart": g(ZHE_VERORDNUNGSART),
-        "verordnungsbesonderheiten": g(ZHE_VERORDNUNGSBESONDERHEITEN),
-        "unfallkennzeichen": g(ZHE_UNFALLKENNZEICHEN),
+        "verordnungsdatum": g(ZHE_PRESCRIPTION_DATE),
+        "zuzahlungskennzeichen": g(ZHE_COPAYMENT_IND),
+        "diagnosegruppe": g(ZHE_DIAGNOSIS_GROUP),
+        "verordnungsart": g(ZHE_PRESCRIPTION_TYPE),
+        "verordnungsbesonderheiten": g(ZHE_PRESCRIPTION_SPECIALS),
+        "unfallkennzeichen": g(ZHE_ACCIDENT_INDICATOR),
         "bvg": g(ZHE_BVG),
-        "behandlungsbeginn": g(ZHE_BEHANDLUNGSBEGINN),
-        "therapiebericht": g(ZHE_THERAPIEBERICHT),
-        "hausbesuch": g(ZHE_HAUSBESUCH),
-        "leitsymptomatik": g(ZHE_LEITSYMPTOMATIK),
-        "ind_leitsymptomatik": g(ZHE_IND_LEITSYMPTOMATIK),
-        "dringlich": g(ZHE_DRINGLICH),
-        "heilmittelbereich": g(ZHE_HEILMITTELBEREICH),
-        "therapiefrequenz": g(ZHE_THERAPIEFREQUENZ),
+        "behandlungsbeginn": g(ZHE_TREATMENT_START),
+        "therapiebericht": g(ZHE_THERAPY_REPORT),
+        "hausbesuch": g(ZHE_HOME_VISIT),
+        "leitsymptomatik": g(ZHE_LEAD_SYMPTOMS),
+        "ind_leitsymptomatik": g(ZHE_IND_LEAD_SYMPTOMS),
+        "dringlich": g(ZHE_URGENT),
+        "heilmittelbereich": g(ZHE_REMEDY_AREA),
+        "therapiefrequenz": g(ZHE_THERAPY_FREQUENCY),
     }
 
     zhe["verordnungsdatum_text"] = format_date(zhe["verordnungsdatum"]) or "—"
@@ -274,20 +274,20 @@ def decode_zhe(fields: list[Any]) -> dict[str, Any]:
     )
     zhe["verordnungsart_text"] = code_lists.describe("verordnungsart", zhe["verordnungsart"])
     zhe["verordnungsbesonderheiten_text"] = code_lists.describe(
-        "verordnungsbesonderheiten", zhe["verordnungsbesonderheiten"], leer_text=tr("none")
+        "verordnungsbesonderheiten", zhe["verordnungsbesonderheiten"], empty_text=tr("none")
     )
     zhe["unfallkennzeichen_text"] = code_lists.describe(
-        "unfallkennzeichen", zhe["unfallkennzeichen"], leer_text=tr("no accident")
+        "unfallkennzeichen", zhe["unfallkennzeichen"], empty_text=tr("no accident")
     )
-    zhe["bvg_text"] = code_lists.describe("bvg_sonstiges_ser", zhe["bvg"], leer_text="—")
+    zhe["bvg_text"] = code_lists.describe("bvg_sonstiges_ser", zhe["bvg"], empty_text="—")
     zhe["therapiebericht_text"] = code_lists.describe(
-        "therapiebericht", zhe["therapiebericht"], leer_text=tr("not specified")
+        "therapiebericht", zhe["therapiebericht"], empty_text=tr("not specified")
     )
     zhe["hausbesuch_text"] = code_lists.describe(
-        "hausbesuch", zhe["hausbesuch"], leer_text=tr("not specified")
+        "hausbesuch", zhe["hausbesuch"], empty_text=tr("not specified")
     )
     zhe["dringlich_text"] = code_lists.describe(
-        "dringlicher_behandlungsbedarf", zhe["dringlich"], leer_text=tr("not specified")
+        "dringlicher_behandlungsbedarf", zhe["dringlich"], empty_text=tr("not specified")
     )
     zhe["heilmittelbereich_text"] = code_lists.describe(
         "heilmittelbereich", zhe["heilmittelbereich"]
@@ -404,32 +404,32 @@ def group_positions(positions: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return result
 
 
-def legal_basis_text(grundlage: str) -> str:
+def legal_basis_text(basis: str) -> str:
     """Map ``'125'`` / ``'125a'`` to a display-ready statutory reference."""
-    if grundlage == "125a":
+    if basis == "125a":
         return "§ 125a (Blankoversorgung)"
-    if grundlage == "125":
+    if basis == "125":
         return "§ 125 (Regelversorgung)"
     return ""
 
 
-def legal_basis_suffix(bezeichnung: str, grundlage: str) -> str:
+def legal_basis_suffix(description: str, basis: str) -> str:
     """Return a statutory reference suffix only if not already stated in *bezeichnung*.
 
     Section 125a descriptions already include ``"§ 125a SGB V"``, whereas
     Section 125 descriptions omit it and need the suffix to distinguish
     standard care from blank prescriptions.
     """
-    if not grundlage:
+    if not basis:
         return ""
     # Normalize spaces: source data sometimes uses non-breaking spaces after '§'
-    text = " ".join((bezeichnung or "").replace("\u00a0", " ").split())
-    if f"§ {grundlage}" in text or f"§{grundlage}" in text:
+    text = " ".join((description or "").replace("\u00a0", " ").split())
+    if f"§ {basis}" in text or f"§{basis}" in text:
         return ""
-    return legal_basis_text(grundlage)
+    return legal_basis_text(basis)
 
 
-def provider_group(abr_code: Any, tarif_kz: Any) -> dict[str, str]:
+def provider_group(abr_code: Any, tariff_code: Any) -> dict[str, str]:
     """Split a service provider group into components and resolve plain texts.
 
     Layout per Annex 3 to TP 5, section 8.1.5 (7 characters total):
@@ -446,7 +446,7 @@ def provider_group(abr_code: Any, tarif_kz: Any) -> dict[str, str]:
         ``sondertarif_text``, and ``text``.
     """
     abr = _as_text(abr_code)
-    tariff = _as_text(tarif_kz)
+    tariff = _as_text(tariff_code)
 
     area = tariff[:2] if len(tariff) >= 2 else ""
     special = tariff[2:5] if len(tariff) >= 3 else ""
@@ -504,14 +504,14 @@ def treatment_summary(positions: list[dict[str, Any]]) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
-def check_prescription(beleg: dict[str, Any]) -> list[dict[str, str]]:
+def check_prescription(record: dict[str, Any]) -> list[dict[str, str]]:
     """Return support-oriented plausibility hints for a prescription record.
 
     Each item is ``{'stufe': 'fehler'|'warnung'|'info', 'text': ...}``.
     """
     hints: list[dict[str, str]] = []
-    zhe: dict[str, Any] = beleg.get("verordnung") or {}
-    positions: list[dict[str, Any]] = beleg.get("positions") or []
+    zhe: dict[str, Any] = record.get("verordnung") or {}
+    positions: list[dict[str, Any]] = record.get("positions") or []
 
     if zhe.get("fehlt"):
         hints.append(
@@ -600,7 +600,7 @@ def check_prescription(beleg: dict[str, Any]) -> list[dict[str, str]]:
         )
 
     # Diagnoses
-    if not beleg.get("diagnosen"):
+    if not record.get("diagnosen"):
         hints.append(
             {
                 "stufe": "fehler",
@@ -611,7 +611,7 @@ def check_prescription(beleg: dict[str, Any]) -> list[dict[str, str]]:
     # Co-payment vs. co-payment indicator
     zkz = str(zhe.get("zuzahlungskennzeichen", ""))
     try:
-        copay_total = float(beleg.get("total_zuzahlung", 0.0) or 0.0)
+        copay_total = float(record.get("total_zuzahlung", 0.0) or 0.0)
     except (TypeError, ValueError):
         copay_total = 0.0
     if zkz == "1" and copay_total > 0:
@@ -655,25 +655,25 @@ def check_prescription(beleg: dict[str, Any]) -> list[dict[str, str]]:
 # ---------------------------------------------------------------------------
 
 
-def prescription_text_lines(beleg: dict[str, Any]) -> list[str]:
+def prescription_text_lines(record: dict[str, Any]) -> list[str]:
     """Return a multi-line plain-text summary of a prescription for tickets and reports."""
-    zhe = beleg.get("verordnung") or {}
+    zhe = record.get("verordnung") or {}
     if zhe.get("fehlt"):
         return [tr("Prescription: no prescription data (ZHE segment missing)")]
 
-    diagnoses = beleg.get("diagnosen") or []
+    diagnoses = record.get("diagnosen") or []
     dia_text = (
         "; ".join(d["code"] + (f" ({d['text']})" if d.get("text") else "") for d in diagnoses)
         or "—"
     )
 
-    summary = beleg.get("behandlung") or {}
+    summary = record.get("behandlung") or {}
     provider = provider_group(
-        beleg.get("abrechnungscode"),
+        record.get("abrechnungscode"),
         next(
             (
                 str(g.get("tarif_kz") or "")
-                for g in (beleg.get("positionsgruppen") or [])
+                for g in (record.get("positionsgruppen") or [])
                 if g.get("tarif_kz")
             ),
             "",
@@ -734,10 +734,10 @@ def prescription_text_lines(beleg: dict[str, Any]) -> list[str]:
         ("krankenkasse_ik", tr("Health insurer")),
         ("leistungserbringer_ik", tr("IK service prov.")),
     ):
-        ik = str(beleg.get(key) or "").strip()
+        ik = str(record.get(key) or "").strip()
         if not ik:
             continue
-        if key == "krankenkasse_ik" and ik == str(beleg.get("kostentraeger_ik") or ""):
+        if key == "krankenkasse_ik" and ik == str(record.get("kostentraeger_ik") or ""):
             continue  # Identical to kostentraeger_ik in most FKT segments
         lines.append(f"{label + ':':20} {code_lists.describe_ik(ik)}")
         office = code_lists.receiving_office(ik, "dfu")
@@ -757,8 +757,8 @@ def prescription_text_lines(beleg: dict[str, Any]) -> list[str]:
         for line in req_lines[1:]:
             lines.append(f"                       {line}")
 
-    if beleg.get("genehmigung"):
-        for skz in beleg["genehmigung"]:
+    if record.get("genehmigung"):
+        for skz in record["genehmigung"]:
             lines.append(
                 tr("Approval:           {kennzeichen} of {v2} (type {v3})").format(
                     kennzeichen=skz.get("kennzeichen", "—"),
@@ -766,8 +766,8 @@ def prescription_text_lines(beleg: dict[str, Any]) -> list[str]:
                     v3=skz.get("art") or "—",
                 )
             )
-    if beleg.get("ursprungsrechnung"):
-        for uri in beleg["ursprungsrechnung"]:
+    if record.get("ursprungsrechnung"):
+        for uri in record["ursprungsrechnung"]:
             lines.append(tr("Original invoice:   {uri}").format(uri=uri))
 
     return lines

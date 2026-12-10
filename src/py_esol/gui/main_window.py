@@ -49,7 +49,7 @@ class EsolValidatorGUI(tk.Tk):
         self.minsize(900, 700)
 
         self.user_selected_out_dir: bool = False
-        self.last_belege_summary: list[dict[str, Any]] = []
+        self.last_records_summary: list[dict[str, Any]] = []
         self.last_validation_errors: list[str] = []
         self.last_processed_file: str | None = None
 
@@ -171,10 +171,10 @@ class EsolValidatorGUI(tk.Tk):
         )
         self.btn_correction.pack(side="left", fill="x", expand=True, padx=2)
 
-        self.btn_begleitzettel = ttk.Button(
+        self.btn_cover_sheet = ttk.Button(
             btn_frame, text=tr("📄 Cover sheet PDF"), command=self._start_cover_sheet_dialog
         )
-        self.btn_begleitzettel.pack(side="left", fill="x", expand=True, padx=2)
+        self.btn_cover_sheet.pack(side="left", fill="x", expand=True, padx=2)
 
         # Progress bar (indeterminate)
         self.progress = ttk.Progressbar(top_frame, mode="indeterminate")
@@ -201,8 +201,8 @@ class EsolValidatorGUI(tk.Tk):
 
         self.dashboard_view = RecordDashboardFrame(
             dash_paned,
-            on_select_beleg_cb=self._on_dashboard_beleg_selected,
-            on_open_editor_cb=self._open_editor_for_beleg,
+            on_select_record_cb=self._on_dashboard_record_selected,
+            on_open_editor_cb=self._open_editor_for_record,
         )
         dash_paned.add(self.dashboard_view, weight=3)
 
@@ -380,7 +380,7 @@ class EsolValidatorGUI(tk.Tk):
         self.btn_auf.config(state=state)
         self.btn_ehe.config(state=state)
         self.btn_correction.config(state=state)
-        self.btn_begleitzettel.config(state=state)
+        self.btn_cover_sheet.config(state=state)
 
     def _start_validation(self) -> None:
         raw_path = self.path_entry.get().strip()
@@ -768,13 +768,13 @@ class EsolValidatorGUI(tk.Tk):
 
         self.after(0, write)
 
-    def _on_dashboard_beleg_selected(self, belegnr: str) -> None:
-        b = next((x for x in self.last_belege_summary if str(x.get("belegnr")) == belegnr), None)
+    def _on_dashboard_record_selected(self, record_nr: str) -> None:
+        b = next((x for x in self.last_records_summary if str(x.get("belegnr")) == record_nr), None)
         if b:
-            self.muster13_view.load_beleg(b, self.last_validation_errors)
-        self.recipe_tree_view.focus_beleg(belegnr)
+            self.muster13_view.load_record(b, self.last_validation_errors)
+        self.recipe_tree_view.focus_record(record_nr)
 
-    def _open_editor_for_beleg(self, belegnr: str) -> None:
+    def _open_editor_for_record(self, record_nr: str) -> None:
         if self.last_processed_file and Path(self.last_processed_file).is_file():
             from py_esol.gui.vkz_correction_editor import VKZCorrectionEditorDialog
 
@@ -792,7 +792,7 @@ class EsolValidatorGUI(tk.Tk):
             VKZCorrectionEditorDialog(
                 parent=self,
                 file_path=self.last_processed_file,
-                selected_belegnr_list=[belegnr],
+                selected_record_nr_list=[record_nr],
                 target_vk="02",
                 on_complete_callback=on_done,
             )
@@ -813,10 +813,10 @@ class EsolValidatorGUI(tk.Tk):
         if groups is None:
             return None
 
-        anon = anonymizer.Anonymizer(gruppen=groups)
-        records = anon.belege(self.last_belege_summary)
-        errors = anon.texte(self.last_validation_errors)
-        return records, errors, anon.bericht()
+        anon = anonymizer.Anonymizer(groups=groups)
+        records = anon.records(self.last_records_summary)
+        errors = anon.texts(self.last_validation_errors)
+        return records, errors, anon.report()
 
     def _export_anonymous_file(self) -> None:
         """Write an anonymized copy of the checked ESOL file for sharing."""
@@ -855,7 +855,7 @@ class EsolValidatorGUI(tk.Tk):
         target = target_dir / f"{source.name}_anonym"
 
         try:
-            target, anon = anonymize_file(source, target, groups, begleitdatei=True)
+            target, anon = anonymize_file(source, target, groups, companion_file=True)
         except Exception as e:
             messagebox.showerror(
                 tr("Error"), tr("The anonymous copy could not be created:\n{e}").format(e=e)
@@ -872,7 +872,7 @@ class EsolValidatorGUI(tk.Tk):
         new_errors = {str(e) for e in after.get_errors()} - {str(e) for e in before.get_errors()}
 
         text = tr("Anonymous copy created:\n\n{ziel}\n\n{liste}").format(
-            ziel=target, liste="\n".join(anon.bericht())
+            ziel=target, liste="\n".join(anon.report())
         )
         if new_errors:
             # Either a replacement value is invalid, or fixing a level 1/2
@@ -899,14 +899,14 @@ class EsolValidatorGUI(tk.Tk):
             text += tr("\n\nThe copy must NOT be billed.")
             messagebox.showinfo(tr("Anonymous copy"), text)
 
-    def _copy_ticket_summary(self, gruppen: set[str] | None = None) -> None:
+    def _copy_ticket_summary(self, groups: set[str] | None = None) -> None:
         data = self._anonymized_data(
             tr("Copy support report"),
             tr(
                 "The report goes to the clipboard and from there usually into the ticket system. "
                 "What should be replaced?"
             ),
-            gruppen,
+            groups,
         )
         if data is None:
             return
@@ -918,7 +918,7 @@ class EsolValidatorGUI(tk.Tk):
         ticket_text = generate_ticket_summary(
             file_name=file_name,
             validation_errors=errors,
-            belege_summary=records,
+            records_summary=records,
         )
         # Prepend the anonymization header so recipients can distinguish
         # anonymized placeholders from missing data.
@@ -933,11 +933,11 @@ class EsolValidatorGUI(tk.Tk):
             ),
         )
 
-    def _export_html_report(self, gruppen: set[str] | None = None) -> None:
+    def _export_html_report(self, groups: set[str] | None = None) -> None:
         data = self._anonymized_data(
             tr("Export HTML check report"),
             tr("The report is saved as a file and passed on. What should be replaced?"),
-            gruppen,
+            groups,
         )
         if data is None:
             return
@@ -949,8 +949,8 @@ class EsolValidatorGUI(tk.Tk):
         html_content = generate_html_report(
             file_name=file_name,
             validation_errors=errors,
-            belege_summary=records,
-            anonymisierung_kopf=header_lines,
+            records_summary=records,
+            anonymization_header=header_lines,
         )
 
         out_dir = self.out_dir_entry.get().strip()
@@ -981,21 +981,21 @@ class EsolValidatorGUI(tk.Tk):
 
         try:
             raw_content = read_esol_file_text(Path(file_path))
-            belege = parse_esol_records_summary(raw_content)
+            records = parse_esol_records_summary(raw_content)
 
             self.last_processed_file = file_path
-            self.last_belege_summary = belege
+            self.last_records_summary = records
             self.last_validation_errors = errors
 
             # Populate Dashboard
-            self.dashboard_view.load_data(belege, errors)
+            self.dashboard_view.load_data(records, errors)
 
             # Populate Recipe Tree
             self.recipe_tree_view.load_tree(raw_content)
 
             # Populate Muster 13 preview with first Beleg
-            if belege:
-                self.muster13_view.load_beleg(belege[0], errors)
+            if records:
+                self.muster13_view.load_record(records[0], errors)
         except Exception as e:
             self._append_log(
                 tr("Could not fill support tabs for {file_path}: {e}\n").format(

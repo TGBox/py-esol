@@ -51,13 +51,13 @@ _RX_NEED_FILENAME = "verordnungsbedarf.json"
 _TIME_INTERVAL_FILENAME = "zeitintervall_positionen.json"
 
 # Environment variables to override file paths (useful for tests)
-_ENV_CODELISTEN = "PY_ESOL_CODELISTEN"
+_ENV_CODE_LISTS = "PY_ESOL_CODELISTEN"
 _ENV_HMP = "PY_ESOL_HEILMITTELPREISE"
-_ENV_KATALOG = "PY_ESOL_HEILMITTELKATALOG"
-_ENV_KOSTENTRAEGER = "PY_ESOL_KOSTENTRAEGER"
-_ENV_DIAGNOSEGRUPPEN = "PY_ESOL_DIAGNOSEGRUPPEN"
-_ENV_VERORDNUNGSBEDARF = "PY_ESOL_VERORDNUNGSBEDARF"
-_ENV_ZEITINTERVALL = "PY_ESOL_ZEITINTERVALL"
+_ENV_CATALOG = "PY_ESOL_HEILMITTELKATALOG"
+_ENV_PAYER = "PY_ESOL_KOSTENTRAEGER"
+_ENV_DIAGNOSIS_GROUPS = "PY_ESOL_DIAGNOSEGRUPPEN"
+_ENV_PRESCRIPTION_NEEDS = "PY_ESOL_VERORDNUNGSBEDARF"
+_ENV_TIME_INTERVAL = "PY_ESOL_ZEITINTERVALL"
 
 # Short display labels for remedy catalog chapter names.
 # Stripping "Maßnahmen der " would yield genitive ("Podologischen Therapie")
@@ -153,13 +153,13 @@ class _Source:
         return self._error
 
 
-_code_lists_src = _Source(_CODELIST_FILENAME, _ENV_CODELISTEN)
+_code_lists_src = _Source(_CODELIST_FILENAME, _ENV_CODE_LISTS)
 _hmp_src = _Source(_HMP_FILENAME, _ENV_HMP)
-_catalog_src = _Source(_CATALOG_FILENAME, _ENV_KATALOG)
-_payers_src = _Source(_PAYERS_FILENAME, _ENV_KOSTENTRAEGER)
-_diag_groups_src = _Source(_DIAG_GROUPS_FILENAME, _ENV_DIAGNOSEGRUPPEN)
-_rx_need_src = _Source(_RX_NEED_FILENAME, _ENV_VERORDNUNGSBEDARF)
-_time_interval_src = _Source(_TIME_INTERVAL_FILENAME, _ENV_ZEITINTERVALL)
+_catalog_src = _Source(_CATALOG_FILENAME, _ENV_CATALOG)
+_payers_src = _Source(_PAYERS_FILENAME, _ENV_PAYER)
+_diag_groups_src = _Source(_DIAG_GROUPS_FILENAME, _ENV_DIAGNOSIS_GROUPS)
+_rx_need_src = _Source(_RX_NEED_FILENAME, _ENV_PRESCRIPTION_NEEDS)
+_time_interval_src = _Source(_TIME_INTERVAL_FILENAME, _ENV_TIME_INTERVAL)
 
 _ALL_SOURCES = (
     _code_lists_src,
@@ -337,7 +337,7 @@ def source_descriptions() -> list[str]:
 # ---------------------------------------------------------------------------
 
 
-def lookup(liste: str, code: Any, default: str = "") -> str:
+def lookup(listing: str, code: Any, default: str = "") -> str:
     """Look up plain text for *code* in *liste*, returning *default* if absent.
 
     Never guesses or derives values. For ``'diagnosegruppe'``, falls back to the
@@ -349,7 +349,7 @@ def lookup(liste: str, code: Any, default: str = "") -> str:
     if not key:
         return default
 
-    table = load().get(liste)
+    table = load().get(listing)
     if isinstance(table, dict):
         value = table.get(key)
         if value is None:
@@ -358,12 +358,12 @@ def lookup(liste: str, code: Any, default: str = "") -> str:
         if isinstance(value, str) and value.strip():
             return value.strip()
 
-    if liste == "diagnosegruppe":
+    if listing == "diagnosegruppe":
         description = diagnosis_group_info(key).get("bezeichnung", "")
         if description:
             return description
 
-    if liste == "sondertarif":
+    if listing == "sondertarif":
         range_text = special_tariff_range(key)
         if range_text:
             return range_text
@@ -530,7 +530,7 @@ def _from_position_table(positions: Any, code: Any) -> dict[str, str]:
     return {}
 
 
-def position_info(code: Any, abrechnungscode: Any = None) -> dict[str, str]:
+def position_info(code: Any, billing_code: Any = None) -> dict[str, str]:
     """Return full metadata for a billing item number across all three sources.
 
     Returns:
@@ -553,7 +553,7 @@ def position_info(code: Any, abrechnungscode: Any = None) -> dict[str, str]:
     if not key:
         return dict(empty)
 
-    manual = _from_code_lists(key, abrechnungscode)
+    manual = _from_code_lists(key, billing_code)
     if manual:
         return {**empty, "bezeichnung": manual, "quelle": "codelisten"}
 
@@ -574,9 +574,9 @@ def position_info(code: Any, abrechnungscode: Any = None) -> dict[str, str]:
     return dict(empty)
 
 
-def lookup_position(code: Any, abrechnungscode: Any = None, default: str = "") -> str:
+def lookup_position(code: Any, billing_code: Any = None, default: str = "") -> str:
     """Resolve plain text for an item number (manual -> HMP -> catalog)."""
-    description = position_info(code, abrechnungscode).get("bezeichnung", "")
+    description = position_info(code, billing_code).get("bezeichnung", "")
     return description or default
 
 
@@ -732,11 +732,11 @@ def ik_name(ik: Any, default: str = "") -> str:
     return payer_info(ik).get("name", "") or default
 
 
-def describe_ik(ik: Any, leer_text: str = "—") -> str:
+def describe_ik(ik: Any, empty_text: str = "—") -> str:
     """Format IK and institution name for display."""
     key = "" if ik is None else str(ik).strip()
     if not key:
-        return leer_text
+        return empty_text
     entry = payer_info(key)
     name = entry.get("name", "")
     if not name:
@@ -833,7 +833,7 @@ def normalize_icd(code: Any) -> tuple[str, str]:
     return match.group(1).upper(), (match.group(2) or "").upper()
 
 
-def _icd_kandidaten(icd: str) -> list[str]:
+def _icd_candidates(icd: str) -> list[str]:
     """Return ICD lookup candidates from most specific to parent code.
 
     Tries both exact and wildcard-suffixed forms (e.g. ``G35.1`` and
@@ -887,7 +887,7 @@ def prescription_requirement(code: Any) -> dict[str, Any]:
         return result
 
     # Tiers 1 & 2: exact match, then parent truncation
-    for candidate in _icd_kandidaten(icd):
+    for candidate in _icd_candidates(icd):
         entries = _requirement_entries(candidate)
         if entries:
             result["treffer"] = entries
@@ -1007,29 +1007,29 @@ def prescription_requirement_lines(code: Any) -> list[str]:
 # ---------------------------------------------------------------------------
 
 
-def describe(liste: str, code: Any, leer_text: str = "—") -> str:
+def describe(listing: str, code: Any, empty_text: str = "—") -> str:
     """Format a code and its plain-text description for display."""
     key = "" if code is None else str(code).strip()
     if not key:
-        return leer_text
-    text = lookup(liste, key)
+        return empty_text
+    text = lookup(listing, key)
     return f"{key} — {text}" if text else f"{key} ({NO_PLAIN_TEXT})"
 
 
-def describe_position(code: Any, abrechnungscode: Any = None, leer_text: str = "—") -> str:
+def describe_position(code: Any, billing_code: Any = None, empty_text: str = "—") -> str:
     """Format an item number and its plain-text description for display."""
     key = "" if code is None else str(code).strip()
     if not key:
-        return leer_text
-    text = lookup_position(key, abrechnungscode)
+        return empty_text
+    text = lookup_position(key, billing_code)
     return f"{key} — {text}" if text else f"{key} ({NO_PLAIN_TEXT})"
 
 
-def describe_diagnosis_group(code: Any, leer_text: str = "—") -> str:
+def describe_diagnosis_group(code: Any, empty_text: str = "—") -> str:
     """Format a diagnosis group with its description and short remedy area."""
     key = "" if code is None else str(code).strip()
     if not key:
-        return leer_text
+        return empty_text
     info = diagnosis_group_info(key)
     if not info["bezeichnung"]:
         return f"{key} ({NO_PLAIN_TEXT})"
@@ -1040,9 +1040,9 @@ def describe_diagnosis_group(code: Any, leer_text: str = "—") -> str:
     return text
 
 
-def short_area(bereich: Any) -> str:
+def short_area(area: Any) -> str:
     """Shorten a remedy area label (e.g. ``'Maßnahmen der Ergotherapie'``)."""
-    text = "" if bereich is None else str(bereich).strip()
+    text = "" if area is None else str(area).strip()
     if not text:
         return ""
     return _AREA_SHORT.get(text, text)

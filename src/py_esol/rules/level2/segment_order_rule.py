@@ -309,7 +309,7 @@ class SegmentOrderRule(RuleInterface):
         if not tags:
             return errors
 
-        lb = ContentHelper.get_file_leistungsbereich(context.get_parsed_segments()) or "B"
+        lb = ContentHelper.get_file_service_sector(context.get_parsed_segments()) or "B"
         lb = lb.upper()
         lb_group = "G-N" if lb in ("G", "H", "I", "J", "K", "L", "M", "N") else lb
 

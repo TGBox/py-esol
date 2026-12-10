@@ -44,7 +44,7 @@ from typing import Any
 from py_esol.i18n import add_lang_argument, tr
 from py_esol.paths import PROJECT_ROOT
 
-STANDARD_ZIEL = PROJECT_ROOT / "data" / "heilmittelpreise.json"
+DEFAULT_TARGET = PROJECT_ROOT / "data" / "heilmittelpreise.json"
 
 # Fields expected per HMP entry
 _REQUIRED_FIELDS = ("HMP4", "Heilmittelbereich", "Bezeichnung")
@@ -82,7 +82,7 @@ def normalize_text(text: str) -> str:
     return " ".join(text.split())
 
 
-def parse_hmp(xml_pfad: Path) -> dict[str, Any]:
+def parse_hmp(xml_path: Path) -> dict[str, Any]:
     """Read an HMP XML file and return the structure for heilmittelpreise.json.
 
     Raises ValueError if the file does not resemble an HMP master file — a clean
@@ -99,10 +99,10 @@ def parse_hmp(xml_pfad: Path) -> dict[str, Any]:
             ``<HMP>`` entries exist.
     """
     try:
-        tree = ET.parse(xml_pfad)
+        tree = ET.parse(xml_path)
     except ET.ParseError as e:
         raise ValueError(
-            tr("{name} is not a valid XML file: {e}").format(name=xml_pfad.name, e=e)
+            tr("{name} is not a valid XML file: {e}").format(name=xml_path.name, e=e)
         ) from e
 
     root = tree.getroot()
@@ -159,7 +159,7 @@ def parse_hmp(xml_pfad: Path) -> dict[str, Any]:
     return _wrap_output(
         [
             {
-                "datei": xml_pfad.name,
+                "datei": xml_path.name,
                 "hmp_version": root.attrib.get("HMP_Version", ""),
                 "schema_version": root.attrib.get("Schema_Version", ""),
                 "hmp_gueltig_ab": root.attrib.get("HMP_Gueltig_ab", ""),
@@ -174,7 +174,7 @@ def parse_hmp(xml_pfad: Path) -> dict[str, Any]:
     )
 
 
-def parse_multiple(xml_pfade: list[Path]) -> dict[str, Any]:
+def parse_multiple(xml_paths: list[Path]) -> dict[str, Any]:
     """Read and merge multiple HMP XML files.
 
     When the same code appears in multiple files, the first file listed takes
@@ -192,7 +192,7 @@ def parse_multiple(xml_pfade: list[Path]) -> dict[str, Any]:
     skipped = 0
     duplicates: list[str] = []
 
-    for path in xml_pfade:
+    for path in xml_paths:
         part = parse_hmp(path)
         sources.extend(part["_quelle"]["dateien"])
         skipped += part["_uebersprungen"]
@@ -278,8 +278,8 @@ def main() -> None:
     parser.add_argument(
         "--out",
         "-o",
-        default=str(STANDARD_ZIEL),
-        help=tr("Target file (default: {v2})").format(v2=STANDARD_ZIEL.relative_to(PROJECT_ROOT)),
+        default=str(DEFAULT_TARGET),
+        help=tr("Target file (default: {v2})").format(v2=DEFAULT_TARGET.relative_to(PROJECT_ROOT)),
     )
     args = parser.parse_args()
 

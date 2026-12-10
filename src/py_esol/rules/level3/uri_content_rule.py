@@ -111,7 +111,7 @@ class UriContentRule(RuleInterface):
                         seg_index,
                     )
                 )
-            if not ContentHelper.is_valid_rechnungsnummer_part(collective_nr):
+            if not ContentHelper.is_valid_invoice_number_part(collective_nr):
                 errors.append(
                     ValidationError.error(
                         3,

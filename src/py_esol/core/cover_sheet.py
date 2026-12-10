@@ -51,9 +51,9 @@ def generate_cover_sheet_pdf(data: dict[str, Any], output_path: str) -> str:
 
     # --- 4. Sender Line above Address Window (Fensterzeile) ---
     c.setFont("Helvetica", 8)
-    fensterzeile = data.get("absender_fensterzeile", "").strip()
-    if fensterzeile:
-        c.drawString(60, height - 150, fensterzeile)
+    window_line = data.get("absender_fensterzeile", "").strip()
+    if window_line:
+        c.drawString(60, height - 150, window_line)
 
     # --- 5. Address Window Recipient (Empfänger) ---
     c.setFont("Helvetica", 10.5)

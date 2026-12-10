@@ -67,12 +67,12 @@ def main() -> None:
 
     before = _validate(read_esol_file_text(source_path))
     target_path, anon = anonymize_file(
-        source_path, target_path, groups, begleitdatei=not args.no_companion
+        source_path, target_path, groups, companion_file=not args.no_companion
     )
     after = _validate(target_path.read_text(encoding="iso-8859-1"))
 
     print(tr("Anonymised copy: {ziel}").format(ziel=target_path))
-    for line in anon.bericht():
+    for line in anon.report():
         print(f"  {line}")
 
     print(
