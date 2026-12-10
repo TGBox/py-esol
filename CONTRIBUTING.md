@@ -63,6 +63,7 @@ All code under `src/py_esol/` and `tests/` must satisfy strict linting, formatti
    ```
    Every run must report **0 missing**, **0 placeholder mismatches**, and **0 unused entries**.
 4. Tests pin `PYESOL_LANG=en` via an `autouse` fixture in `tests/conftest.py` so assertions remain locale-independent.
+5. The GUI opens a Quick Tour on first start and stores `tutorial_completed` in `~/.pyesol_config.json`. Set `PYESOL_SKIP_TUTORIAL=1` to suppress it during development; the test suite sets it in `tests/conftest.py`.
 
 ---
 
