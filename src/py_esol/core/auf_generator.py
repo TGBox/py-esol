@@ -21,9 +21,9 @@ from py_esol.rules.level3.content_helper import ContentHelper
 def create_order_record(
     file_path: Path,
     owner_ik: str,
-    absender_ik: str,
-    empfaenger_ik: str,
-    logischer_name: str,
+    sender_ik: str,
+    recipient_ik: str,
+    logical_name: str,
     timestamp: str,
     size: int,
     encoding_code: str = "I1",
@@ -62,10 +62,10 @@ def create_order_record(
     if len(clean_timestamp) == 12:
         clean_timestamp += "00"
 
-    sender_padded = str(absender_ik).strip().ljust(15)
-    recipient_padded = str(empfaenger_ik).strip().ljust(15)
+    sender_padded = str(sender_ik).strip().ljust(15)
+    recipient_padded = str(recipient_ik).strip().ljust(15)
     # Positions 105-115: logical file name, 11 characters
-    logical_name_str = str(logischer_name).strip()
+    logical_name_str = str(logical_name).strip()
     if len(logical_name_str) > 11:
         raise ValueError(
             tr("Logical file name '{logischer_name_str}' is longer than 11 characters.").format(
@@ -187,9 +187,9 @@ def generate_auf(
     auf_content = create_order_record(
         file_path=input_path,
         owner_ik=my_ik,
-        absender_ik=sender_ik,
-        empfaenger_ik=recver_ik,
-        logischer_name=logical_name,
+        sender_ik=sender_ik,
+        recipient_ik=recver_ik,
+        logical_name=logical_name,
         timestamp=timestamp,
         size=size,
     )

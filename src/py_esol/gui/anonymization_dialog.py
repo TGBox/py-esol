@@ -31,10 +31,10 @@ class AnonymizationDialog(tk.Toplevel):
     """
 
     def __init__(
-        self, parent: tk.Misc, titel: str, zweck: str, vorbelegung: set[str] | None = None
+        self, parent: tk.Misc, title: str, purpose: str, prefill: set[str] | None = None
     ) -> None:
         super().__init__(parent)
-        self.title(titel)
+        self.title(title)
         self.resizable(False, False)
         top = parent if isinstance(parent, tk.Wm) else parent.winfo_toplevel()
         if isinstance(top, tk.Wm):
@@ -42,34 +42,34 @@ class AnonymizationDialog(tk.Toplevel):
 
         theme_manager.apply_theme(self)
 
-        self.ergebnis: set[str] | None = None
+        self.outcome: set[str] | None = None
         self._vars: dict[str, tk.BooleanVar] = {}
 
-        defaults = anonymizer.default_groups() if vorbelegung is None else set(vorbelegung)
+        defaults = anonymizer.default_groups() if prefill is None else set(prefill)
 
         frame = ttk.Frame(self, padding=15)
         frame.pack(fill="both", expand=True)
 
         ttk.Label(
-            frame, text=zweck, font=("Segoe UI", 10, "bold"), wraplength=560, justify="left"
+            frame, text=purpose, font=("Segoe UI", 10, "bold"), wraplength=560, justify="left"
         ).pack(anchor="w", pady=(0, 10))
 
-        self.var_aktiv = tk.BooleanVar(value=True)
+        self.var_active = tk.BooleanVar(value=True)
         ttk.Checkbutton(
             frame,
             text=tr("Anonymise data"),
-            variable=self.var_aktiv,
+            variable=self.var_active,
             command=self._toggle_groups,
         ).pack(anchor="w", pady=(0, 8))
 
-        self.gruppen_rahmen = ttk.LabelFrame(frame, text=tr(" What will be replaced "), padding=10)
-        self.gruppen_rahmen.pack(fill="x")
+        self.groups_frame = ttk.LabelFrame(frame, text=tr(" What will be replaced "), padding=10)
+        self.groups_frame.pack(fill="x")
 
         for name, group in anonymizer.FIELD_GROUPS.items():
             var = tk.BooleanVar(value=name in defaults)
             self._vars[name] = var
 
-            row = ttk.Frame(self.gruppen_rahmen)
+            row = ttk.Frame(self.groups_frame)
             row.pack(fill="x", pady=(0, 6))
 
             ttk.Checkbutton(
@@ -121,32 +121,32 @@ class AnonymizationDialog(tk.Toplevel):
 
     def _toggle_groups(self) -> None:
         """Field groups are only selectable when anonymization is active."""
-        state = "normal" if self.var_aktiv.get() else "disabled"
-        for child in self.gruppen_rahmen.winfo_children():
+        state = "normal" if self.var_active.get() else "disabled"
+        for child in self.groups_frame.winfo_children():
             for grandchild in child.winfo_children():
                 with contextlib.suppress(tk.TclError):
                     cast(Any, grandchild).configure(state=state)
 
     def _confirm(self) -> None:
-        if not self.var_aktiv.get():
-            self.ergebnis = set()
+        if not self.var_active.get():
+            self.outcome = set()
         else:
-            self.ergebnis = {name for name, var in self._vars.items() if var.get()}
+            self.outcome = {name for name, var in self._vars.items() if var.get()}
         self.destroy()
 
     def _cancel(self) -> None:
-        self.ergebnis = None
+        self.outcome = None
         self.destroy()
 
 
 def ask_anonymization(
-    parent: tk.Misc, titel: str, zweck: str, vorbelegung: set[str] | None = None
+    parent: tk.Misc, title: str, purpose: str, prefill: set[str] | None = None
 ) -> set[str] | None:
     """Display the dialog and wait for the user's decision.
 
     Returns the same value as AnonymizationDialog.ergebnis: None if cancelled,
     otherwise the selected field groups (empty set = plain text).
     """
-    dialog = AnonymizationDialog(parent, titel, zweck, vorbelegung)
+    dialog = AnonymizationDialog(parent, title, purpose, prefill)
     parent.wait_window(dialog)
-    return dialog.ergebnis
+    return dialog.outcome

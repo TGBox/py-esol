@@ -73,22 +73,22 @@ def test_default_groups_are_insured_and_physician():
 
 def test_unknown_group_is_rejected():
     with pytest.raises(ValueError, match="Unknown field group"):
-        an.Anonymizer(gruppen={"versicherter", "doesnotexist"})
+        an.Anonymizer(groups={"versicherter", "doesnotexist"})
 
 
 def test_empty_group_set_leaves_everything_untouched():
-    anon = an.Anonymizer(gruppen=set())
-    assert anon.aktiv is False
+    anon = an.Anonymizer(groups=set())
+    assert anon.active is False
     records = parse_esol_records_summary(_source_esol())
-    assert anon.belege(records) == records
+    assert anon.records(records) == records
     assert anon.esol(_source_esol()) == _source_esol()
     assert anon.text('Versichertennummer "E430685837"') == 'Versichertennummer "E430685837"'
 
 
 def test_letter_numbering():
-    assert an._buchstaben(1) == "A"
-    assert an._buchstaben(26) == "Z"
-    assert an._buchstaben(27) == "AA"
+    assert an._letters(1) == "A"
+    assert an._letters(26) == "Z"
+    assert an._letters(27) == "AA"
 
 
 # ------------------------------------------------------------------ Reports
@@ -97,7 +97,7 @@ def test_letter_numbering():
 def test_insured_person_is_replaced_in_report():
     records = parse_esol_records_summary(_source_esol())
     anon = an.Anonymizer()
-    result = anon.belege(records)
+    result = anon.records(records)
 
     text = " ".join(str(r) for r in result)
     for original in ("Stein", "Bryan", "Wansart", "Cecilia", "E430685837", "20190405"):
@@ -112,7 +112,7 @@ def test_pseudonyms_are_stable_within_one_export():
     Two records for the same person must receive the same pseudonym — otherwise
     during error analysis you can no longer tell that they belong together.
     """
-    result = an.Anonymizer().belege(parse_esol_records_summary(_source_esol()))
+    result = an.Anonymizer().records(parse_esol_records_summary(_source_esol()))
     assert result[0]["nachname"] == result[1]["nachname"]
     assert result[0]["nachname"] != result[2]["nachname"]
 
@@ -125,17 +125,17 @@ def test_pseudonyms_do_not_persist_across_exports():
     """
     records = parse_esol_records_summary(_source_esol())
     a1 = an.Anonymizer()
-    a1.belege(records)
+    a1.records(records)
     a2 = an.Anonymizer()
-    a2.belege([records[2], records[0]])  # different order
+    a2.records([records[2], records[0]])  # different order
 
     # In a1 Stein is the first insured person, in a2 the second
-    assert a1._zuordnung["versicherter"] != a2._zuordnung["versicherter"]
+    assert a1._mapping["versicherter"] != a2._mapping["versicherter"]
 
 
 def test_birth_year_is_preserved():
     """Age thresholds (prescription requirement, pediatric treatment) stay checkable."""
-    result = an.Anonymizer().belege(parse_esol_records_summary(_source_esol()))
+    result = an.Anonymizer().records(parse_esol_records_summary(_source_esol()))
     assert "2019" in result[0]["geburtstag"]
     assert "1933" in result[2]["geburtstag"]
     # but day and month are not
@@ -147,7 +147,7 @@ def test_lanr_is_replaced_bsnr_remains():
     The LANR identifies a natural person, the BSNR the practice site.
     Without BSNR a case could hardly be correlated.
     """
-    result = an.Anonymizer(gruppen={"arzt"}).belege(parse_esol_records_summary(_source_esol()))
+    result = an.Anonymizer(groups={"arzt"}).records(parse_esol_records_summary(_source_esol()))
     zhe = result[0]["verordnung"]
     assert zhe["lanr"] != "034072134"
     assert zhe["bsnr"] == "242373500"
@@ -158,10 +158,10 @@ def test_lanr_is_replaced_bsnr_remains():
 
 def test_diagnoses_remain_unless_selected():
     """Health data, but usually the core of the issue when troubleshooting."""
-    result = an.Anonymizer().belege(parse_esol_records_summary(_source_esol()))
+    result = an.Anonymizer().records(parse_esol_records_summary(_source_esol()))
     assert result[0]["diagnosen"][0]["code"] == "F92.8"
 
-    with_diag = an.Anonymizer(gruppen={"diagnosen"}).belege(
+    with_diag = an.Anonymizer(groups={"diagnosen"}).records(
         parse_esol_records_summary(_source_esol())
     )
     assert with_diag[0]["diagnosen"][0]["code"] != "F92.8"
@@ -174,7 +174,7 @@ def test_original_list_remains_unchanged():
     """
     records = parse_esol_records_summary(_source_esol())
     before = records[0]["nachname"]
-    an.Anonymizer().belege(records)
+    an.Anonymizer().records(records)
     assert records[0]["nachname"] == before
 
 
@@ -188,7 +188,7 @@ def test_error_messages_are_anonymized():
     Without this step, plain text would leak into the report despite anonymization.
     """
     anon = an.Anonymizer()
-    anon.belege(parse_esol_records_summary(_source_esol()))
+    anon.records(parse_esol_records_summary(_source_esol()))
 
     msg = 'INV (Block 0): Versichertennummer "E430685837" hat ungültiges Format.'
     replaced = anon.text(msg)
@@ -217,9 +217,9 @@ def test_ticket_report_without_plain_text():
     errors = ['INV: Versichertennummer "E430685837" ist ungültig.']
 
     anon = an.Anonymizer()
-    report = sh.generate_ticket_summary("ESOL0001", anon.texte(errors), anon.belege(records))
+    report = sh.generate_ticket_summary("ESOL0001", anon.texts(errors), anon.records(records))
     # texte() must run after belege(); intentionally verified both ways here
-    report = sh.generate_ticket_summary("ESOL0001", anon.texte(errors), anon.belege(records))
+    report = sh.generate_ticket_summary("ESOL0001", anon.texts(errors), anon.records(records))
 
     for original in ("Stein", "Bryan", "E430685837", "034072134", "20190405"):
         assert original not in report, f"{original} present in ticket report"
@@ -228,8 +228,8 @@ def test_ticket_report_without_plain_text():
 
 def test_html_report_shows_anonymization_scope():
     anon = an.Anonymizer()
-    records = anon.belege(parse_esol_records_summary(_source_esol()))
-    html = sh.generate_html_report("ESOL0001", [], records, anonymisierung_kopf=anon.bericht())
+    records = anon.records(parse_esol_records_summary(_source_esol()))
+    html = sh.generate_html_report("ESOL0001", [], records, anonymization_header=anon.report())
 
     assert "Anonymisation: on" in html
     assert "Stein" not in html
@@ -245,7 +245,7 @@ def test_anonymized_file_remains_valid():
     source = _source_esol()
     before = {str(e) for e in _validate(source).get_errors()}
 
-    anon = an.Anonymizer(gruppen=set(an.FIELD_GROUPS), stil=an.STYLE_FORMAT_PRESERVING)
+    anon = an.Anonymizer(groups=set(an.FIELD_GROUPS), style=an.STYLE_FORMAT_PRESERVING)
     anonymized = anon.esol(source)
     after = {str(e) for e in _validate(anonymized).get_errors()}
 
@@ -253,7 +253,7 @@ def test_anonymized_file_remains_valid():
 
 
 def test_anonymized_file_contains_no_original_values():
-    anon = an.Anonymizer(gruppen=set(an.FIELD_GROUPS), stil=an.STYLE_FORMAT_PRESERVING)
+    anon = an.Anonymizer(groups=set(an.FIELD_GROUPS), style=an.STYLE_FORMAT_PRESERVING)
     anonymized = anon.esol(_source_esol())
 
     for original in (
@@ -277,9 +277,9 @@ def test_replacement_ik_satisfies_check_digit():
     An IK without a valid check digit makes the copy invalid — and thus unusable
     for error analysis.
     """
-    anon = an.Anonymizer(gruppen={"belegnummer"}, stil=an.STYLE_FORMAT_PRESERVING)
+    anon = an.Anonymizer(groups={"belegnummer"}, style=an.STYLE_FORMAT_PRESERVING)
     anon.esol(_source_esol())
-    replacements = anon._zuordnung.get("ik", {})
+    replacements = anon._mapping.get("ik", {})
     assert replacements, "no IK was replaced"
     for value in replacements.values():
         assert ContentHelper.is_valid_ik_check_digit(value), value
@@ -290,24 +290,24 @@ def test_replacement_ik_keeps_classification():
     The first two digits indicate whether it is a health insurer or a service
     provider. They identify nobody, carry domain meaning, and are preserved.
     """
-    anon = an.Anonymizer(gruppen={"belegnummer"}, stil=an.STYLE_FORMAT_PRESERVING)
+    anon = an.Anonymizer(groups={"belegnummer"}, style=an.STYLE_FORMAT_PRESERVING)
     anon.esol(_source_esol())
-    for original, replacement in anon._zuordnung["ik"].items():
+    for original, replacement in anon._mapping["ik"].items():
         assert replacement[:2] == original[:2], f"{original} -> {replacement}"
 
 
 def test_insured_number_keeps_format():
     """Rule 1.3.5.1 requires letter + digits, up to 12 characters."""
-    anon = an.Anonymizer(gruppen={"versicherter"}, stil=an.STYLE_FORMAT_PRESERVING)
+    anon = an.Anonymizer(groups={"versicherter"}, style=an.STYLE_FORMAT_PRESERVING)
     anon.esol(_source_esol())
-    for replacement in anon._zuordnung["versichertennummer"].values():
+    for replacement in anon._mapping["versichertennummer"].values():
         assert replacement[0].isalpha(), replacement
         assert replacement[1:].isdigit(), replacement
         assert len(replacement) <= 12, replacement
 
 
 def test_birth_date_in_file_remains_valid_date():
-    anon = an.Anonymizer(gruppen={"versicherter"}, stil=an.STYLE_FORMAT_PRESERVING)
+    anon = an.Anonymizer(groups={"versicherter"}, style=an.STYLE_FORMAT_PRESERVING)
     anonymized = anon.esol(_source_esol())
     nad_lines = [line for line in anonymized.splitlines() if line.startswith("NAD+")]
     assert nad_lines
@@ -323,7 +323,7 @@ def test_segment_counts_and_totals_remain_untouched():
     and totals must not shift.
     """
     source = _source_esol()
-    anonymized = an.Anonymizer(gruppen=set(an.FIELD_GROUPS), stil=an.STYLE_FORMAT_PRESERVING).esol(
+    anonymized = an.Anonymizer(groups=set(an.FIELD_GROUPS), style=an.STYLE_FORMAT_PRESERVING).esol(
         source
     )
 
@@ -339,15 +339,15 @@ def test_escaped_plus_is_not_split_as_separator():
     '?' escapes the following character in ESOL. 'NAD+Mü?+ller+Max' has three
     fields, not four — naive splitting breaks the name.
     """
-    assert an._teile_felder("NAD+Mü?+ller+Max") == ["NAD", "Mü?+ller", "Max"]
-    assert an._teile_felder("NAD+A+B") == ["NAD", "A", "B"]
-    assert an._teile_felder("NAD") == ["NAD"]
+    assert an._split_fields("NAD+Mü?+ller+Max") == ["NAD", "Mü?+ller", "Max"]
+    assert an._split_fields("NAD+A+B") == ["NAD", "A", "B"]
+    assert an._split_fields("NAD") == ["NAD"]
 
 
 def test_line_endings_are_preserved():
     """ESOL files use CRLF. A lost \\r makes the file invalid."""
     source = _source_esol().replace("\n", "\r\n")
-    anonymized = an.Anonymizer(stil=an.STYLE_FORMAT_PRESERVING).esol(source)
+    anonymized = an.Anonymizer(style=an.STYLE_FORMAT_PRESERVING).esol(source)
     assert anonymized.count("\r\n") == source.count("\r\n")
 
 
@@ -360,8 +360,8 @@ def test_report_mentions_no_original_values():
     leak itself.
     """
     anon = an.Anonymizer()
-    anon.belege(parse_esol_records_summary(_source_esol()))
-    text = "\n".join(anon.bericht())
+    anon.records(parse_esol_records_summary(_source_esol()))
+    text = "\n".join(anon.report())
 
     for original in ("Stein", "Bryan", "E430685837", "034072134"):
         assert original not in text
@@ -370,7 +370,7 @@ def test_report_mentions_no_original_values():
 
 
 def test_report_warns_when_anonymization_disabled():
-    text = "\n".join(an.Anonymizer(gruppen=set()).bericht())
+    text = "\n".join(an.Anonymizer(groups=set()).report())
     assert "off" in text and "plain-text" in text
 
 
@@ -379,7 +379,7 @@ def test_companion_file_mentions_fabricated_birth_date():
     Anyone reading the copy must know that January 1st is fabricated — otherwise
     they will read it as a real birth date.
     """
-    anon = an.Anonymizer(stil=an.STYLE_FORMAT_PRESERVING)
+    anon = an.Anonymizer(style=an.STYLE_FORMAT_PRESERVING)
     text = an.esol_header_lines(anon, "ESOL0001")
     assert "1 January" in text
     assert "made up" in text

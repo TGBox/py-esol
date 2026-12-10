@@ -13,13 +13,13 @@ incorporated — in both cases it should be caught.
 
 import pytest
 from tests.annex_base import (
-    basis_zeilen,
+    basis_lines,
     codes,
-    echte_dateien,
-    ersetzt,
+    real_files,
+    replaced,
     mit_segment,
     warnungen,
-    zusammensetzen,
+    assemble,
 )
 
 from py_esol.core import code_lists
@@ -28,7 +28,7 @@ from py_esol.rules.level3.content_helper import ContentHelper
 
 
 def test_base_file_is_error_free():
-    assert codes(zusammensetzen(basis_zeilen())) == set()
+    assert codes(assemble(basis_lines())) == set()
 
 
 # --- 8.1.3 Co-payment -------------------------------------------------------
@@ -40,9 +40,9 @@ def test_copayment_indicator_only_0_to_5():
     values 6 through 9 do not exist, yet passed validation.
     """
     for value in ("0", "1", "2", "3", "4", "5"):
-        assert "1.3.9.4" not in codes(ersetzt("+20250528+0+EN1", f"+20250528+{value}+EN1")), value
+        assert "1.3.9.4" not in codes(replaced("+20250528+0+EN1", f"+20250528+{value}+EN1")), value
     for value in ("6", "7", "8", "9"):
-        assert "1.3.9.4" in codes(ersetzt("+20250528+0+EN1", f"+20250528+{value}+EN1")), value
+        assert "1.3.9.4" in codes(replaced("+20250528+0+EN1", f"+20250528+{value}+EN1")), value
 
 
 # --- 8.1.12 Prescription type indicator for remedies ------------------------
@@ -55,9 +55,9 @@ def test_prescription_type_only_valid_key_values():
     exist — they were previously accepted by the rule.
     """
     for value in ("03", "04", "05", "10", "11", "99"):
-        assert "1.3.9.6" not in codes(ersetzt("+EN1+04+", f"+EN1+{value}+")), value
+        assert "1.3.9.6" not in codes(replaced("+EN1+04+", f"+EN1+{value}+")), value
     for value in ("06", "07", "12", "20", "77"):
-        assert "1.3.9.6" in codes(ersetzt("+EN1+04+", f"+EN1+{value}+")), value
+        assert "1.3.9.6" in codes(replaced("+EN1+04+", f"+EN1+{value}+")), value
 
 
 # --- 8.1.11 Special prescription indicator ----------------------------------
@@ -66,9 +66,9 @@ def test_prescription_type_only_valid_key_values():
 def test_special_prescription_only_valid_key_values():
     """Defined values are 1, 2, 3, 4, 7, 8, and 9 — there is no 0, 5, or 6."""
     for value in ("1", "2", "3", "4", "7", "8", "9"):
-        assert "1.3.9.12" not in codes(ersetzt("+EN1+04+++++1", f"+EN1+04+{value}++++1")), value
+        assert "1.3.9.12" not in codes(replaced("+EN1+04+++++1", f"+EN1+04+{value}++++1")), value
     for value in ("0", "5", "6"):
-        assert "1.3.9.12" in codes(ersetzt("+EN1+04+++++1", f"+EN1+04+{value}++++1")), value
+        assert "1.3.9.12" in codes(replaced("+EN1+04+++++1", f"+EN1+04+{value}++++1")), value
 
 
 # --- 8.1.2 and 8.1.2.1 ------------------------------------------------------
@@ -76,15 +76,15 @@ def test_special_prescription_only_valid_key_values():
 
 def test_accident_indicator_only_1_to_3():
     for value in ("1", "2", "3"):
-        assert "1.3.9.13" not in codes(ersetzt("+EN1+04+++++1", f"+EN1+04++{value}+++1")), value
+        assert "1.3.9.13" not in codes(replaced("+EN1+04+++++1", f"+EN1+04++{value}+++1")), value
     for value in ("0", "4", "9"):
-        assert "1.3.9.13" in codes(ersetzt("+EN1+04+++++1", f"+EN1+04++{value}+++1")), value
+        assert "1.3.9.13" in codes(replaced("+EN1+04+++++1", f"+EN1+04++{value}+++1")), value
 
 
 def test_bvg_ser_only_six():
-    assert "1.3.9.14" not in codes(ersetzt("+EN1+04+++++1", "+EN1+04+++6++1"))
+    assert "1.3.9.14" not in codes(replaced("+EN1+04+++++1", "+EN1+04+++6++1"))
     for value in ("1", "5", "7"):
-        assert "1.3.9.14" in codes(ersetzt("+EN1+04+++++1", f"+EN1+04+++{value}++1")), value
+        assert "1.3.9.14" in codes(replaced("+EN1+04+++++1", f"+EN1+04+++{value}++1")), value
 
 
 def test_treatment_start_only_raises_warning():
@@ -93,7 +93,7 @@ def test_treatment_start_only_raises_warning():
     as an empty field." A populated field does not make the file invalid, but
     should be flagged — hence a warning rather than an error.
     """
-    text = ersetzt("+EN1+04+++++1", "+EN1+04++++20250101+1")
+    text = replaced("+EN1+04+++++1", "+EN1+04++++20250101+1")
     assert "1.3.9.15" in warnungen(text)
     assert codes(text) == set()
 
@@ -107,10 +107,10 @@ def test_billing_code_must_match_service_area():
     The fixture declares "B" (remedies) in UNB; 21-29 and 71-74 are valid there.
     """
     for value in ("21", "22", "26", "29", "71", "74"):
-        assert "1.3.8.7" not in codes(ersetzt("EHE+26:00501+", f"EHE+{value}:00501+")), value
+        assert "1.3.8.7" not in codes(replaced("EHE+26:00501+", f"EHE+{value}:00501+")), value
     # 15 is medical aids (A), 50 midwives (F), B1 pilot projects (S)
     for value in ("15", "50", "B1"):
-        assert "1.3.8.7" in codes(ersetzt("EHE+26:00501+", f"EHE+{value}:00501+")), value
+        assert "1.3.8.7" in codes(replaced("EHE+26:00501+", f"EHE+{value}:00501+")), value
 
 
 # --- 8.2.1 Billing item number for remedies ---------------------------------
@@ -123,11 +123,11 @@ def test_item_number_must_be_five_digits():
     number must be transmitted." Previously only the upper bound was checked.
     """
     for value in ("597", "5970"):
-        assert "1.3.8.2" in codes(ersetzt("EHE+26:00501+59702+", f"EHE+26:00501+{value}+")), value
+        assert "1.3.8.2" in codes(replaced("EHE+26:00501+59702+", f"EHE+26:00501+{value}+")), value
 
     # Too long is already caught at level 2 (field length, rule 1.2.2.6).
     # Validation stops there and level 3 does not run — hence 1.3.8.2 is absent.
-    assert "1.2.2.6" in codes(ersetzt("EHE+26:00501+59702+", "EHE+26:00501+597020+"))
+    assert "1.2.2.6" in codes(replaced("EHE+26:00501+59702+", "EHE+26:00501+597020+"))
 
 
 # --- 8.1.5.2 Tariff area ----------------------------------------------------
@@ -139,9 +139,9 @@ def test_tariff_area_must_be_assigned():
     listed as "still to be assigned" in the annex.
     """
     for value in ("00", "08", "25", "50", "75", "90", "99"):
-        assert "1.3.8.8" not in codes(ersetzt("EHE+26:00501+", f"EHE+26:{value}501+")), value
+        assert "1.3.8.8" not in codes(replaced("EHE+26:00501+", f"EHE+26:{value}501+")), value
     for value in ("26", "30", "49", "76", "89"):
-        assert "1.3.8.8" in codes(ersetzt("EHE+26:00501+", f"EHE+26:{value}501+")), value
+        assert "1.3.8.8" in codes(replaced("EHE+26:00501+", f"EHE+26:{value}501+")), value
 
 
 # --- 8.1.17 Approval type (SKZ) ---------------------------------------------
@@ -168,9 +168,9 @@ def test_voucher_info_only_0_to_2():
     Previously the rule allowed 0 through 9.
     """
     for value in ("0", "1", "2"):
-        assert "1.3.5.3" not in codes(ersetzt("+30000+1+00001", f"+30000+{value}+00001")), value
+        assert "1.3.5.3" not in codes(replaced("+30000+1+00001", f"+30000+{value}+00001")), value
     for value in ("3", "5", "9"):
-        assert "1.3.5.3" in codes(ersetzt("+30000+1+00001", f"+30000+{value}+00001")), value
+        assert "1.3.5.3" in codes(replaced("+30000+1+00001", f"+30000+{value}+00001")), value
 
 
 # --- 8.1.6 Total status -----------------------------------------------------
@@ -181,20 +181,20 @@ def test_total_status_follows_first_digit():
     "The second through fifth digits in the insured status field are ignored
     when determining the total status."
     """
-    assert ContentHelper.summenstatus("10000") == "11"
-    assert ContentHelper.summenstatus("10005") == "11"
-    assert ContentHelper.summenstatus("30000") == "31"
-    assert ContentHelper.summenstatus("50032") == "51"
-    assert ContentHelper.summenstatus("70000") == "99"
-    assert ContentHelper.summenstatus("") == "99"
-    assert ContentHelper.summenstatus(None) == "99"
+    assert ContentHelper.summary_status("10000") == "11"
+    assert ContentHelper.summary_status("10005") == "11"
+    assert ContentHelper.summary_status("30000") == "31"
+    assert ContentHelper.summary_status("50032") == "51"
+    assert ContentHelper.summary_status("70000") == "99"
+    assert ContentHelper.summary_status("") == "99"
+    assert ContentHelper.summary_status(None) == "99"
 
 
 def test_total_status_must_be_valid_key_value():
     for value in ("11", "31", "51", "99"):
-        assert "1.3.13.8" not in codes(ersetzt("GES+31+", f"GES+{value}+")), value
+        assert "1.3.13.8" not in codes(replaced("GES+31+", f"GES+{value}+")), value
     for value in ("42", "12", "01"):
-        assert "1.3.13.8" in codes(ersetzt("GES+31+", f"GES+{value}+")), value
+        assert "1.3.13.8" in codes(replaced("GES+31+", f"GES+{value}+")), value
 
 
 # Two records with different insured statuses: a dependent (30000) and a
@@ -269,10 +269,10 @@ def test_code_lists_match_validation_rules():
 
     data = code_lists.load()
     pairs = [
-        ("zuzahlungskennzeichen", ZheContentRule.VALID_ZUZAHLUNGSKZ),
-        ("verordnungsart", ZheContentRule.VALID_VERORDNUNGSART),
-        ("verordnungsbesonderheiten", ZheContentRule.VALID_VERORDNUNGSBESONDERHEIT),
-        ("unfallkennzeichen", ZheContentRule.VALID_UNFALLKENNZEICHEN),
+        ("zuzahlungskennzeichen", ZheContentRule.VALID_COPAYMENT_IND),
+        ("verordnungsart", ZheContentRule.VALID_PRESCRIPTION_TYPE),
+        ("verordnungsbesonderheiten", ZheContentRule.VALID_PRESCRIPTION_SPECIAL),
+        ("unfallkennzeichen", ZheContentRule.VALID_ACCIDENT_INDICATOR),
         ("bvg_sonstiges_ser", ZheContentRule.VALID_BVG_SER),
     ]
     for list_key, allowed in pairs:
@@ -300,7 +300,7 @@ def test_special_tariff_ranges_from_annex():
 # --- Cross-check on real files ----------------------------------------------
 
 
-@pytest.mark.skipif(not echte_dateien(), reason="testdata/in is not available")
+@pytest.mark.skipif(not real_files(), reason="testdata/in is not available")
 def test_key_checks_do_not_trigger_on_real_files():
     """
     None of the new key checks may trigger on real billing files. Known and
@@ -309,7 +309,7 @@ def test_key_checks_do_not_trigger_on_real_files():
     testdata/ is not in the repository — in CI this test is skipped.
     """
     unexpected = {}
-    for path in echte_dateien():
+    for path in real_files():
         found = codes(read_esol_file_text(path)) - {"1.2.3.1"}
         if found:
             unexpected[path.name] = sorted(found)

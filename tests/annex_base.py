@@ -21,18 +21,18 @@ FIXTURE = Path(__file__).resolve().parent / "fixtures" / "valid_esol_smoke"
 
 # Directory with real billing files. Not in the repository; where present,
 # the tests additionally verify that no rule triggers on real data.
-ECHTE_DATEIEN = Path(__file__).resolve().parent.parent / "testdata" / "in"
+REAL_FILES = Path(__file__).resolve().parent.parent / "testdata" / "in"
 
 
 def basis() -> str:
     return read_esol_file_text(FIXTURE)
 
 
-def basis_zeilen() -> list[str]:
+def basis_lines() -> list[str]:
     return [line for line in basis().replace("\r\n", "\n").split("\n") if line]
 
 
-def zusammensetzen(lines) -> str:
+def assemble(lines) -> str:
     """
     Reassemble lines into an ESOL file and update the segment/message counts:
     UNT segment count and UNZ message count. Without this, any edit would
@@ -76,32 +76,32 @@ def warnungen(text: str) -> set:
     return {w.code for w in _result(text).get_warnings()}
 
 
-def ersetzt(old: str, new: str) -> str:
+def replaced(old: str, new: str) -> str:
     """Return the fixture with exactly one occurrence replaced."""
     text = basis()
     assert old in text, f"Pattern {old!r} not found in fixture"
-    return zusammensetzen(text.replace(old, new, 1).replace("\r\n", "\n").split("\n"))
+    return assemble(text.replace(old, new, 1).replace("\r\n", "\n").split("\n"))
 
 
-def ohne(tag: str) -> str:
+def without(tag: str) -> str:
     """Return the fixture without any segments starting with the given tag."""
-    return zusammensetzen([line for line in basis_zeilen() if not line.startswith(tag)])
+    return assemble([line for line in basis_lines() if not line.startswith(tag)])
 
 
 def mit_segment(after_tag: str, segment: str) -> str:
     """Return the fixture with an additional segment inserted after each <after_tag>."""
     lines = []
-    for line in basis_zeilen():
+    for line in basis_lines():
         lines.append(line)
         if line.startswith(after_tag):
             lines.append(segment)
-    return zusammensetzen(lines)
+    return assemble(lines)
 
 
-def echte_dateien() -> list[Path]:
+def real_files() -> list[Path]:
     """Return the available real billing files, or an empty list."""
-    if not ECHTE_DATEIEN.is_dir():
+    if not REAL_FILES.is_dir():
         return []
     # Only ESOL payload files (without extension) — .auf order files and reports
     # are not EDIFACT and would otherwise report 1.1.x structure errors.
-    return sorted(p for p in ECHTE_DATEIEN.iterdir() if p.is_file() and p.suffix == "")
+    return sorted(p for p in REAL_FILES.iterdir() if p.is_file() and p.suffix == "")

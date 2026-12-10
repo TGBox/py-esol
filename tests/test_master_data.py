@@ -187,7 +187,7 @@ def test_unknown_ik_is_not_guessed():
 def test_describe_ik_with_empty_value():
     assert code_lists.describe_ik("") == "—"
     assert code_lists.describe_ik(None) == "—"
-    assert code_lists.describe_ik("", leer_text="") == ""
+    assert code_lists.describe_ik("", empty_text="") == ""
 
 
 def test_describe_ik_appends_regional_office():
@@ -298,8 +298,8 @@ def test_prescription_requirement_lines_include_groups_and_version():
 
 
 def test_icd_candidate_order():
-    assert code_lists._icd_kandidaten("G35.30")[:4] == ["G35.30", "G35.30-", "G35.3", "G35.3-"]
-    assert code_lists._icd_kandidaten("G35") == ["G35", "G35.-"]
+    assert code_lists._icd_candidates("G35.30")[:4] == ["G35.30", "G35.30-", "G35.3", "G35.3-"]
+    assert code_lists._icd_candidates("G35") == ["G35", "G35.-"]
 
 
 # ------------------------------------------------------- Item numbers

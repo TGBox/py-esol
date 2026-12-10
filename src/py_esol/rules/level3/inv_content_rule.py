@@ -15,7 +15,7 @@ class InvContentRule(RuleInterface):
     #   0 = no record transmission for the case
     #   1 = records transmitted by mail
     #   2 = records transmitted electronically (e.g., image)
-    VALID_BELEGINFORMATION = ["0", "1", "2"]
+    VALID_RECORD_INFORMATION = ["0", "1", "2"]
 
     def get_level(self) -> int:
         return 3
@@ -104,7 +104,7 @@ class InvContentRule(RuleInterface):
 
                 # 1.3.5.3: Record information
                 record_info = ContentHelper.get_field(inv_seg, 2)
-                if record_info and record_info not in self.VALID_BELEGINFORMATION:
+                if record_info and record_info not in self.VALID_RECORD_INFORMATION:
                     errors.append(
                         ValidationError.error(
                             3,

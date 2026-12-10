@@ -78,7 +78,7 @@ def test_source_is_valid():
 
 
 def test_only_time_interval_items_with_diff_quantity():
-    mods, report = quantity_diff_modifications(SOURCE_ESOL, differenz=1)
+    mods, report = quantity_diff_modifications(SOURCE_ESOL, difference=1)
 
     assert set(mods) == {"00001"}
     pos = mods["00001"]["positions"]
@@ -99,15 +99,15 @@ def test_only_time_interval_items_with_diff_quantity():
 
 
 def test_generated_file_contains_only_difference():
-    mods, report = quantity_diff_modifications(SOURCE_ESOL, differenz=1)
+    mods, report = quantity_diff_modifications(SOURCE_ESOL, difference=1)
     records = [r["belegnr"] for r in report if not r["ausgelassen"]]
     text = generate_correction_esol(
         SOURCE_ESOL,
         target_vk="02",
-        selected_belegnr_list=records,
+        selected_record_nr_list=records,
         new_rec_nr="0201",
         new_rec_date="20261001",
-        beleg_modifications=mods,
+        record_modifications=mods,
     )
 
     assert _segments(text, "FKT")[0].startswith("FKT+02+")
@@ -127,9 +127,9 @@ def test_generated_file_contains_only_difference():
 
 
 def test_quantity_diff_two():
-    mods, _ = quantity_diff_modifications(SOURCE_ESOL, selected_belegnr_list=["00001"], differenz=2)
+    mods, _ = quantity_diff_modifications(SOURCE_ESOL, selected_record_nr_list=["00001"], difference=2)
     text = generate_correction_esol(
-        SOURCE_ESOL, target_vk="02", selected_belegnr_list=["00001"], beleg_modifications=mods
+        SOURCE_ESOL, target_vk="02", selected_record_nr_list=["00001"], record_modifications=mods
     )
     assert _segments(text, "BES") == ["BES+78,68+7,88+7,88+0,00'"]
     assert _validate(text).is_valid()
@@ -137,12 +137,12 @@ def test_quantity_diff_two():
 
 def test_quantity_diff_must_be_positive():
     with pytest.raises(ValueError):
-        quantity_diff_modifications(SOURCE_ESOL, differenz=0)
+        quantity_diff_modifications(SOURCE_ESOL, difference=0)
 
 
 def test_without_item_list_nothing_is_guessed():
     with pytest.raises(ValueError, match="time-interval"):
-        quantity_diff_modifications(SOURCE_ESOL, zeitintervall_codes=[])
+        quantity_diff_modifications(SOURCE_ESOL, time_interval_codes=[])
 
 
 def test_item_list_exists_in_project():
@@ -159,9 +159,9 @@ def test_unchanged_records_are_detected():
     hits = vk02_unchanged_records(SOURCE_ESOL)
     assert {h["belegnr"] for h in hits} == {"00001", "00002"}
 
-    mods, _ = quantity_diff_modifications(SOURCE_ESOL, selected_belegnr_list=["00001"])
+    mods, _ = quantity_diff_modifications(SOURCE_ESOL, selected_record_nr_list=["00001"])
     hits = vk02_unchanged_records(
-        SOURCE_ESOL, selected_belegnr_list=["00001"], beleg_modifications=mods
+        SOURCE_ESOL, selected_record_nr_list=["00001"], record_modifications=mods
     )
     assert hits == []
 
@@ -267,7 +267,7 @@ def editor(tmp_path: Path):
         dlg = VKZCorrectionEditorDialog(
             parent=root,
             file_path=str(src),
-            selected_belegnr_list=["00001", "00002"],
+            selected_record_nr_list=["00001", "00002"],
             target_vk="02",
             output_dir=str(tmp_path / "out"),
         )
@@ -284,18 +284,18 @@ def editor(tmp_path: Path):
 
 
 def test_editor_applies_quantity_diff_for_all_records(editor):
-    editor._apply_mengendifferenz(differenz=1, nachfragen=False)
+    editor._apply_quantity_diff(difference=1, ask=False)
 
-    assert editor.selected_belegnr_list == ["00001"]
-    assert not editor.beleg_tree.exists("00002")
+    assert editor.selected_record_nr_list == ["00001"]
+    assert not editor.record_tree.exists("00002")
     assert set(editor.modifications) == {"00001"}
-    assert editor.var_pausch.get() is False
+    assert editor.var_flat.get() is False
 
-    preview = editor._generiere_vorschau(nur_aktiver_beleg=False)
+    preview = editor._generate_preview(only_active_record=False)
     assert _segments(preview, "BES") == ["BES+39,34+3,94+3,94+0,00'"]
     assert (
         vk02_unchanged_records(
-            editor.raw_content, editor.selected_belegnr_list, editor.modifications
+            editor.raw_content, editor.selected_record_nr_list, editor.modifications
         )
         == []
     )
@@ -306,12 +306,12 @@ def test_editor_warns_about_unchanged_records(editor, monkeypatch):
 
     prompted = []
     monkeypatch.setattr(messagebox, "askyesno", lambda *a, **k: prompted.append(a) or False)
-    assert editor._bestaetige_unveraenderte_belege(ist_handarbeit=False) is False
+    assert editor._confirm_unchanged_records(is_manual_edit=False) is False
     assert prompted and "7.4.1" in prompted[0][1]
 
     prompted.clear()
-    editor._apply_mengendifferenz(differenz=1, nachfragen=False)
-    assert editor._bestaetige_unveraenderte_belege(ist_handarbeit=False) is True
+    editor._apply_quantity_diff(difference=1, ask=False)
+    assert editor._confirm_unchanged_records(is_manual_edit=False) is True
     assert not prompted
 
 
@@ -327,7 +327,7 @@ def test_integration_counseling_counts_as_time_interval():
         "EHE+26:00502+59973+1,00+28,56+20260105+2,86'\n"
         "EHE+26:00502+54149+4,00+19,67+20260105+1,97'\n",
     )
-    mods, report = quantity_diff_modifications(source, differenz=1)
+    mods, report = quantity_diff_modifications(source, difference=1)
 
     pos = mods["00001"]["positions"]
     assert [(p["code"], p["datum"]) for p in pos] == [

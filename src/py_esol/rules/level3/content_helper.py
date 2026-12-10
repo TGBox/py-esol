@@ -106,7 +106,7 @@ class ContentHelper:
             return False
 
     @staticmethod
-    def is_valid_rechnungsnummer_part(value: str) -> bool:
+    def is_valid_invoice_number_part(value: str) -> bool:
         if not value:
             return False
 
@@ -162,23 +162,23 @@ class ContentHelper:
     #   31 = Dependents        (insured status starts with "3")
     #   51 = Retirees          (insured status starts with "5")
     #   99 = Unassigned statuses
-    SUMMENSTATUS = {"1": "11", "3": "31", "5": "51"}
+    SUMMARY_STATUS = {"1": "11", "3": "31", "5": "51"}
 
     @staticmethod
-    def summenstatus(versichertenstatus: str | None) -> str:
+    def summary_status(insured_status: str | None) -> str:
         """Return the total status code for an insured status per Annex 3, 8.1.6.
 
         Only the first digit counts: the 2nd through 5th digits of the insured
         status field are ignored, and no distinction by legal jurisdiction is
         made. Any status that cannot be assigned maps to "99".
         """
-        status_str = (versichertenstatus or "").strip()
+        status_str = (insured_status or "").strip()
         if not status_str:
             return "99"
-        return ContentHelper.SUMMENSTATUS.get(status_str[0], "99")
+        return ContentHelper.SUMMARY_STATUS.get(status_str[0], "99")
 
     @staticmethod
-    def get_file_leistungsbereich(parsed_segments: list[dict[str, Any]]) -> str | None:
+    def get_file_service_sector(parsed_segments: list[dict[str, Any]]) -> str | None:
         for seg in parsed_segments:
             if seg.get("tag") == "UNB":
                 return ContentHelper.get_field(seg, 5)

@@ -46,16 +46,16 @@ class CorrectionSelectionDialog(tk.Toplevel):
 
         theme_manager.apply_theme(self)
 
-        self._load_belege_data()
+        self._load_records_data()
         self._setup_ui()
 
-    def _load_belege_data(self) -> None:
+    def _load_records_data(self) -> None:
         try:
             content = read_esol_file_text(self.file_path)
-            self.belege_list = parse_esol_records_summary(content)
+            self.records_list = parse_esol_records_summary(content)
         except Exception as e:
             messagebox.showerror(tr("Read error"), tr("Could not read ESOL file:\n{e}").format(e=e))
-            self.belege_list = []
+            self.records_list = []
 
     def _setup_ui(self) -> None:
         # Header Info
@@ -116,7 +116,7 @@ class CorrectionSelectionDialog(tk.Toplevel):
 
         # Populate tree items
         self.item_select_map = {}
-        for record in self.belege_list:
+        for record in self.records_list:
             record_nr = record.get("belegnr", "")
             name = f"{record.get('nachname', '')}, {record.get('vorname', '')}".strip(", ")
             dob_str = format_date_german(record.get("geburtstag", ""))
@@ -260,9 +260,9 @@ class CorrectionSelectionDialog(tk.Toplevel):
         VKZCorrectionEditorDialog(
             parent=parent_tk,
             file_path=f_path,
-            selected_belegnr_list=selected_records,
+            selected_record_nr_list=selected_records,
             target_vk=target_vk,
             output_dir=o_dir,
-            zuzahlungskennzeichen=selected_zkz,
+            copayment_indicator=selected_zkz,
             on_complete_callback=cb,
         )

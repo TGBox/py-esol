@@ -21,7 +21,7 @@ CONFIG_KEY = "begleitzettel"
 
 # Fields that rarely change between billing runs and are therefore remembered
 # after generating a PDF.
-GEMERKTE_FELDER = (
+REMEMBERED_FIELDS = (
     "absender_name",
     "absender_strasse",
     "absender_plz_ort",
@@ -35,7 +35,7 @@ GEMERKTE_FELDER = (
 )
 
 # Fields that vary by payer (IK) and are stored per IK.
-FELDER_JE_IK = (
+FIELDS_PER_IK = (
     "name_krankenkasse",
     "empfaenger_zeile1",
     "empfaenger_zeile2",
@@ -43,9 +43,9 @@ FELDER_JE_IK = (
 )
 
 
-def build_window_line(*teile: str) -> str:
+def build_window_line(*split: str) -> str:
     """Build the compact window return address from non-empty parts joined by commas."""
-    return ", ".join(t.strip() for t in teile if t and t.strip())
+    return ", ".join(t.strip() for t in split if t and t.strip())
 
 
 def load_remembered_values() -> dict[str, Any]:
@@ -57,11 +57,11 @@ def load_remembered_values() -> dict[str, Any]:
 def save_remembered_values(data: dict[str, str]) -> None:
     """Persist constant fields as well as insurer name and recipient per payer IK."""
     values = load_remembered_values()
-    for key in GEMERKTE_FELDER:
+    for key in REMEMBERED_FIELDS:
         values[key] = data.get(key, "")
 
     ik = data.get("ik_kostentraeger", "").strip()
-    per_ik = {key: data.get(key, "").strip() for key in FELDER_JE_IK}
+    per_ik = {key: data.get(key, "").strip() for key in FIELDS_PER_IK}
     if ik and any(per_ik.values()):
         payer_info = values.get("kostentraeger")
         if not isinstance(payer_info, dict):
@@ -72,15 +72,15 @@ def save_remembered_values(data: dict[str, str]) -> None:
     theme_manager.save_config({CONFIG_KEY: values})
 
 
-def values_for_ik(gemerkt: dict[str, Any], ik: str) -> dict[str, str]:
+def values_for_ik(remembered: dict[str, Any], ik: str) -> dict[str, str]:
     """Return stored insurer name and recipient lines for this IK (or {} if none)."""
-    payer_info = gemerkt.get("kostentraeger", {})
+    payer_info = remembered.get("kostentraeger", {})
     if not isinstance(payer_info, dict):
         return {}
     entry = payer_info.get(ik.strip(), {})
     if not isinstance(entry, dict) or not entry:
         return {}
-    return {key: str(entry.get(key, "")) for key in FELDER_JE_IK}
+    return {key: str(entry.get(key, "")) for key in FIELDS_PER_IK}
 
 
 def extract_cover_sheet_defaults(file_path: Path) -> dict[str, str]:
@@ -193,8 +193,8 @@ class CoverSheetDialog(tk.Toplevel):
         self.ent_abs_name.grid(row=0, column=1, sticky="ew", padx=4, pady=2)
 
         ttk.Label(sec_sender, text=tr("Street & no.:")).grid(row=0, column=2, sticky="w", pady=2)
-        self.ent_abs_strasse = ttk.Entry(sec_sender)
-        self.ent_abs_strasse.grid(row=0, column=3, sticky="ew", padx=4, pady=2)
+        self.ent_abs_street = ttk.Entry(sec_sender)
+        self.ent_abs_street.grid(row=0, column=3, sticky="ew", padx=4, pady=2)
 
         ttk.Label(sec_sender, text=tr("Postal code & city:")).grid(
             row=1, column=0, sticky="w", pady=2
@@ -203,8 +203,8 @@ class CoverSheetDialog(tk.Toplevel):
         self.ent_abs_plz_ort.grid(row=1, column=1, sticky="ew", padx=4, pady=2)
 
         ttk.Label(sec_sender, text=tr("Phone:")).grid(row=1, column=2, sticky="w", pady=2)
-        self.ent_abs_telefon = ttk.Entry(sec_sender)
-        self.ent_abs_telefon.grid(row=1, column=3, sticky="ew", padx=4, pady=2)
+        self.ent_abs_phone = ttk.Entry(sec_sender)
+        self.ent_abs_phone.grid(row=1, column=3, sticky="ew", padx=4, pady=2)
 
         ttk.Label(sec_sender, text=tr("E-mail:")).grid(row=2, column=0, sticky="w", pady=2)
         self.ent_abs_email = ttk.Entry(sec_sender)
@@ -218,8 +218,8 @@ class CoverSheetDialog(tk.Toplevel):
         sec_window.columnconfigure(1, weight=1)
 
         ttk.Label(sec_window, text=tr("Short address:")).grid(row=0, column=0, sticky="w", pady=2)
-        self.ent_fensterzeile = ttk.Entry(sec_window)
-        self.ent_fensterzeile.grid(row=0, column=1, sticky="ew", padx=4, pady=2)
+        self.ent_window_line = ttk.Entry(sec_window)
+        self.ent_window_line.grid(row=0, column=1, sticky="ew", padx=4, pady=2)
 
         # Sync button to generate window line from sender details
         btn_sync = ttk.Button(
@@ -237,20 +237,20 @@ class CoverSheetDialog(tk.Toplevel):
         ttk.Label(sec_recipient, text=tr("Name / line 1:")).grid(
             row=0, column=0, sticky="w", pady=2
         )
-        self.ent_empf_1 = ttk.Entry(sec_recipient)
-        self.ent_empf_1.grid(row=0, column=1, sticky="ew", padx=4, pady=2)
+        self.ent_recv_1 = ttk.Entry(sec_recipient)
+        self.ent_recv_1.grid(row=0, column=1, sticky="ew", padx=4, pady=2)
 
         ttk.Label(sec_recipient, text=tr("Street / line 2:")).grid(
             row=1, column=0, sticky="w", pady=2
         )
-        self.ent_empf_2 = ttk.Entry(sec_recipient)
-        self.ent_empf_2.grid(row=1, column=1, sticky="ew", padx=4, pady=2)
+        self.ent_recv_2 = ttk.Entry(sec_recipient)
+        self.ent_recv_2.grid(row=1, column=1, sticky="ew", padx=4, pady=2)
 
         ttk.Label(sec_recipient, text=tr("Postal code city / line 3:")).grid(
             row=2, column=0, sticky="w", pady=2
         )
-        self.ent_empf_3 = ttk.Entry(sec_recipient)
-        self.ent_empf_3.grid(row=2, column=1, sticky="ew", padx=4, pady=2)
+        self.ent_recv_3 = ttk.Entry(sec_recipient)
+        self.ent_recv_3.grid(row=2, column=1, sticky="ew", padx=4, pady=2)
 
         # --- Section 4: Billing & record data ---
         sec_data = ttk.LabelFrame(main_frame, text=tr(" 4. Billing & record data "), padding=8)
@@ -271,12 +271,12 @@ class CoverSheetDialog(tk.Toplevel):
             (tr("Number of original documents:"), "anzahl_urbelege", 4, 0),
         ]
 
-        self.entries_daten = {}
+        self.entries_data = {}
         for label_text, key, r, c in fields_meta:
             ttk.Label(sec_data, text=label_text).grid(row=r, column=c, sticky="w", pady=2)
             entry = ttk.Entry(sec_data)
             entry.grid(row=r, column=c + 1, sticky="ew", padx=4, pady=2)
-            self.entries_daten[key] = entry
+            self.entries_data[key] = entry
 
         # --- Footer Actions ---
         btn_bar = ttk.Frame(main_frame, padding=(0, 10))
@@ -303,24 +303,24 @@ class CoverSheetDialog(tk.Toplevel):
         if not defaults.get("name_rechnungssteller"):
             defaults["name_rechnungssteller"] = remembered.get("name_rechnungssteller", "")
 
-        for key, entry in self.entries_daten.items():
+        for key, entry in self.entries_data.items():
             val = defaults.get(key, "")
             entry.delete(0, tk.END)
             entry.insert(0, val)
 
-        self.empfaenger_felder = {
-            "empfaenger_zeile1": self.ent_empf_1,
-            "empfaenger_zeile2": self.ent_empf_2,
-            "empfaenger_zeile3": self.ent_empf_3,
+        self.recipient_fields = {
+            "empfaenger_zeile1": self.ent_recv_1,
+            "empfaenger_zeile2": self.ent_recv_2,
+            "empfaenger_zeile3": self.ent_recv_3,
         }
         fixed_fields = {
             "absender_name": self.ent_abs_name,
-            "absender_strasse": self.ent_abs_strasse,
+            "absender_strasse": self.ent_abs_street,
             "absender_plz_ort": self.ent_abs_plz_ort,
-            "absender_telefon": self.ent_abs_telefon,
+            "absender_telefon": self.ent_abs_phone,
             "absender_email": self.ent_abs_email,
-            "absender_fensterzeile": self.ent_fensterzeile,
-            **self.empfaenger_felder,
+            "absender_fensterzeile": self.ent_window_line,
+            **self.recipient_fields,
         }
         for key, entry in fixed_fields.items():
             entry.delete(0, tk.END)
@@ -329,13 +329,13 @@ class CoverSheetDialog(tk.Toplevel):
         # If values are already stored for this payer IK, they override the last-used values.
         self._last_ik = ""
         self._apply_values_for_ik()
-        self.entries_daten["ik_kostentraeger"].bind(
+        self.entries_data["ik_kostentraeger"].bind(
             "<FocusOut>", lambda _e: self._apply_values_for_ik()
         )
 
     def _apply_values_for_ik(self) -> None:
         """Fill insurer name and recipient when values are stored for the (changed) IK."""
-        ik = self.entries_daten["ik_kostentraeger"].get().strip()
+        ik = self.entries_data["ik_kostentraeger"].get().strip()
         if not ik or ik == self._last_ik:
             return
         self._last_ik = ik
@@ -345,8 +345,8 @@ class CoverSheetDialog(tk.Toplevel):
             return
 
         targets = {
-            "name_krankenkasse": self.entries_daten["name_krankenkasse"],
-            **self.empfaenger_felder,
+            "name_krankenkasse": self.entries_data["name_krankenkasse"],
+            **self.recipient_fields,
         }
         for key, entry in targets.items():
             if values.get(key):
@@ -357,28 +357,28 @@ class CoverSheetDialog(tk.Toplevel):
         """Build a formatted window sender line from the main sender fields."""
         line = build_window_line(
             self.ent_abs_name.get(),
-            self.ent_abs_strasse.get(),
+            self.ent_abs_street.get(),
             self.ent_abs_plz_ort.get(),
         )
-        self.ent_fensterzeile.delete(0, tk.END)
-        self.ent_fensterzeile.insert(0, line)
+        self.ent_window_line.delete(0, tk.END)
+        self.ent_window_line.insert(0, line)
 
     def _on_generate_pdf(self) -> None:
         """Collects form inputs, prompts for output file location, and creates PDF."""
         # Compile dictionary of values
         data = {
             "absender_name": self.ent_abs_name.get().strip(),
-            "absender_strasse": self.ent_abs_strasse.get().strip(),
+            "absender_strasse": self.ent_abs_street.get().strip(),
             "absender_plz_ort": self.ent_abs_plz_ort.get().strip(),
-            "absender_telefon": self.ent_abs_telefon.get().strip(),
+            "absender_telefon": self.ent_abs_phone.get().strip(),
             "absender_email": self.ent_abs_email.get().strip(),
-            "absender_fensterzeile": self.ent_fensterzeile.get().strip(),
-            "empfaenger_zeile1": self.ent_empf_1.get().strip(),
-            "empfaenger_zeile2": self.ent_empf_2.get().strip(),
-            "empfaenger_zeile3": self.ent_empf_3.get().strip(),
+            "absender_fensterzeile": self.ent_window_line.get().strip(),
+            "empfaenger_zeile1": self.ent_recv_1.get().strip(),
+            "empfaenger_zeile2": self.ent_recv_2.get().strip(),
+            "empfaenger_zeile3": self.ent_recv_3.get().strip(),
         }
 
-        for key, entry in self.entries_daten.items():
+        for key, entry in self.entries_data.items():
             data[key] = entry.get().strip()
 
         # Suggest default file name based on invoice number & date

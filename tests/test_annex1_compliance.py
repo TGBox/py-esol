@@ -10,13 +10,13 @@ each test modifies exactly one location so only the diff appears in the test
 
 import pytest
 from tests.annex_base import (
-    basis_zeilen,
+    basis_lines,
     codes,
-    echte_dateien,
-    ersetzt,
+    real_files,
+    replaced,
     mit_segment,
-    ohne,
-    zusammensetzen,
+    without,
+    assemble,
 )
 
 from py_esol.core.correction import read_esol_file_text
@@ -26,7 +26,7 @@ from py_esol.schema.schema import SchemaFactory
 
 def test_base_file_is_error_free():
     """Without this guarantee, no other test in this file is meaningful."""
-    assert codes(zusammensetzen(basis_zeilen())) == set()
+    assert codes(assemble(basis_lines())) == set()
 
 
 # --- Level 1 and level 2 findings must not disappear ------------------------
@@ -46,7 +46,7 @@ def test_level_2_findings_reach_the_result():
     """
     validator = EsolValidator()
     validator.register_default_rules()
-    result = validator.validate_string(ohne("FKT"))
+    result = validator.validate_string(without("FKT"))
 
     assert result.error_count() > 0
     assert result.has_level_errors(2)
@@ -62,7 +62,7 @@ def test_level_2_aborts_and_level_3_does_not_run():
     """
     validator = EsolValidator()
     validator.register_default_rules()
-    result = validator.validate_string(ohne("FKT"))
+    result = validator.validate_string(without("FKT"))
 
     levels = {e.level for e in result.get_errors()}
     assert levels == {2}, levels
@@ -73,26 +73,26 @@ def test_level_2_aborts_and_level_3_does_not_run():
 
 def test_missing_nad_is_detected():
     """NAD is mandatory, 1 per INV (Annex 1, 5.5.3.1)."""
-    assert "1.2.1.6" in codes(ohne("NAD"))
+    assert "1.2.1.6" in codes(without("NAD"))
 
 
 def test_missing_zhe_is_detected():
     """ZHE is mandatory, 1 per billing case (Annex 1, 5.5.3.3)."""
-    assert "1.2.1.6" in codes(ohne("ZHE"))
+    assert "1.2.1.6" in codes(without("ZHE"))
 
 
 def test_missing_nam_is_detected():
     """NAM is mandatory, 1 per SLGA (Annex 1, 5.5.2)."""
-    assert "1.2.1.6" in codes(ohne("NAM"))
+    assert "1.2.1.6" in codes(without("NAM"))
 
 
 def test_zhe_cannot_appear_twice_in_block():
     lines = []
-    for line in basis_zeilen():
+    for line in basis_lines():
         lines.append(line)
         if line.startswith("ZHE"):
             lines.append(line)
-    assert "1.2.1.6" in codes(zusammensetzen(lines))
+    assert "1.2.1.6" in codes(assemble(lines))
 
 
 def test_slga_requires_at_least_two_ges():
@@ -101,14 +101,14 @@ def test_slga_requires_at_least_two_ges():
     per insured status (Annex 1, 5.5.2).
     """
     lines, seen = [], False
-    for line in basis_zeilen():
+    for line in basis_lines():
         if line.startswith("GES"):
             if not seen:
                 seen = True
                 lines.append(line)
         else:
             lines.append(line)
-    assert "1.2.1.6" in codes(zusammensetzen(lines))
+    assert "1.2.1.6" in codes(assemble(lines))
 
 
 def test_bes_and_gzf_are_mutually_exclusive():
@@ -124,7 +124,7 @@ def test_excess_field_in_segment():
     than specified happens due to an extra '+' or a leftover field from another
     service area.
     """
-    assert "1.2.2.8" in codes(ersetzt("++0+1+2'", "++0+1+2+00501'"))
+    assert "1.2.2.8" in codes(replaced("++0+1+2'", "++0+1+2+00501'"))
 
 
 # --- Field specifications against the annex ---------------------------------
@@ -208,13 +208,13 @@ def test_minus_sign_and_comma_do_not_count_toward_length():
     decimal places. "99999999,99" has eleven characters but ten digits and is
     therefore valid; one more digit is not.
     """
-    assert "1.2.2.6" not in codes(ersetzt("BES+100,00+", "BES+99999999,99+"))
-    assert "1.2.2.6" in codes(ersetzt("BES+100,00+", "BES+999999999,99+"))
+    assert "1.2.2.6" not in codes(replaced("BES+100,00+", "BES+99999999,99+"))
+    assert "1.2.2.6" in codes(replaced("BES+100,00+", "BES+999999999,99+"))
 
 
 def test_letter_in_numeric_field_is_detected():
     """Chapter 6.2 explicitly lists this case as a reason for rejection."""
-    assert "1.2.2.5" in codes(ersetzt("+20250528+0+EN1", "+2025X528+0+EN1"))
+    assert "1.2.2.5" in codes(replaced("+20250528+0+EN1", "+2025X528+0+EN1"))
 
 
 # --- EVO: Minimum length of eVO-ID ------------------------------------------
@@ -236,7 +236,7 @@ def test_evo_id_minimum_length():
 # --- Cross-check on real files ----------------------------------------------
 
 
-@pytest.mark.skipif(not echte_dateien(), reason="testdata/in is not available")
+@pytest.mark.skipif(not real_files(), reason="testdata/in is not available")
 def test_real_files_remain_without_new_findings():
     """
     Cross-check for everything above: none of the tightened rules may trigger
@@ -246,7 +246,7 @@ def test_real_files_remain_without_new_findings():
     testdata/ is not in the repository — in CI this test is skipped.
     """
     unexpected = {}
-    for path in echte_dateien():
+    for path in real_files():
         found = codes(read_esol_file_text(path)) - {"1.2.3.1"}
         if found:
             unexpected[path.name] = sorted(found)

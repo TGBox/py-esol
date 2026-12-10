@@ -208,7 +208,7 @@ def test_parse_records_summary_and_selective_filtering(tmp_path: Path):
     res_file = generate_correction_file(
         orig_file,
         target_vk="03",
-        selected_belegnr_list=["00002"],
+        selected_record_nr_list=["00002"],
         new_rec_nr="05100",
     )
 
@@ -228,7 +228,7 @@ def test_parse_records_summary_and_selective_filtering(tmp_path: Path):
     res_file_vk02 = generate_correction_file(
         orig_file,
         target_vk="02",
-        selected_belegnr_list=["00002"],
+        selected_record_nr_list=["00002"],
         new_rec_nr="05100",
     )
     content_vk02 = res_file_vk02.read_text(encoding="iso-8859-1")
@@ -458,7 +458,7 @@ def test_custom_copayment_indicator(tmp_path: Path):
         target_vk="02",
         new_rec_nr="99",
         new_rec_date="20260813",
-        zuzahlungskennzeichen="1",
+        copayment_indicator="1",
     )
     content = res_file.read_text(encoding="iso-8859-1")
 
@@ -506,7 +506,7 @@ def test_vk03_rejects_missing_statutory_copayment(tmp_path: Path):
 
     with pytest.raises(ValueError, match="No record is left for a co-payment claim"):
         generate_correction_file(
-            orig_file, target_vk="03", new_rec_nr="99", zuzahlungskennzeichen="0"
+            orig_file, target_vk="03", new_rec_nr="99", copayment_indicator="0"
         )
 
 
@@ -765,7 +765,7 @@ def test_vk03_zkz1_flat_rate_matches_in_ges_and_gzf(tmp_path: Path):
         target_vk="03",
         new_rec_nr="05100",
         new_rec_date="20260325",
-        beleg_modifications=_mods_zkz1(orig, 10.0),
+        record_modifications=_mods_zkz1(orig, 10.0),
     )
     content = res_file.read_text(encoding="iso-8859-1")
     ges_segs, gzf_segs = _ges_and_gzf(content)
@@ -788,7 +788,7 @@ def test_vk03_zkz1_without_flat_rate(tmp_path: Path):
         target_vk="03",
         new_rec_nr="05100",
         new_rec_date="20260325",
-        beleg_modifications=_mods_zkz1(orig, 0.0),
+        record_modifications=_mods_zkz1(orig, 0.0),
     )
     content = res_file.read_text(encoding="iso-8859-1")
     ges_segs, gzf_segs = _ges_and_gzf(content)
@@ -806,7 +806,7 @@ def test_vk04_zkz1_no_flat_rate_in_bes_and_ges(tmp_path: Path):
         target_vk="04",
         new_rec_nr="05100",
         new_rec_date="20260325",
-        beleg_modifications=_mods_zkz1(orig, 10.0),
+        record_modifications=_mods_zkz1(orig, 10.0),
     )
     content = res_file.read_text(encoding="iso-8859-1")
     segs = [s.strip() for s in content.replace("\n", "").split("'") if s.strip()]

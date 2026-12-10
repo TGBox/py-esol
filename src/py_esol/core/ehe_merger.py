@@ -166,17 +166,17 @@ def merge_ehe_segments(text: str) -> tuple[str, list[str]]:
     return "".join(chunks) + remainder, report
 
 
-def target_path(quelle: Path, out_dir: Path | None) -> Path:
+def target_path(source: Path, out_dir: Path | None) -> Path:
     """Compute target output path without ever overwriting the original file.
 
     Without a distinct *out_dir*, writes into the ``bereinigt`` subdirectory.
     """
-    if out_dir is None or out_dir.resolve() == quelle.parent.resolve():
-        out_dir = quelle.parent / SUBDIR
-    return out_dir / quelle.name
+    if out_dir is None or out_dir.resolve() == source.parent.resolve():
+        out_dir = source.parent / SUBDIR
+    return out_dir / source.name
 
 
-def merge_ehe_file(quelle: Path, out_dir: Path | None = None) -> tuple[Path | None, list[str]]:
+def merge_ehe_file(source: Path, out_dir: Path | None = None) -> tuple[Path | None, list[str]]:
     """Write a cleaned copy of *quelle* with identical same-day EHE segments merged.
 
     Args:
@@ -190,7 +190,7 @@ def merge_ehe_file(quelle: Path, out_dir: Path | None = None) -> tuple[Path | No
     Raises:
         ValueError: If the merged content contains characters not encodable in ISO-8859-1.
     """
-    text = read_esol_file_text(quelle)
+    text = read_esol_file_text(source)
     new_text, report = merge_ehe_segments(text)
     if new_text == text:
         return None, report
@@ -205,7 +205,7 @@ def merge_ehe_file(quelle: Path, out_dir: Path | None = None) -> tuple[Path | No
             ).format(zeile=line_no, spalte=col_no, zeichen=char, v2=ord(char))
         )
 
-    dst_path = target_path(quelle, out_dir)
+    dst_path = target_path(source, out_dir)
     dst_path.parent.mkdir(parents=True, exist_ok=True)
     dst_path.write_bytes(new_text.encode("iso-8859-1"))
     return dst_path, report

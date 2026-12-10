@@ -124,12 +124,12 @@ class RecipeTreeFrame(ttk.Frame):
 
     # ----------------------------------------------------------------- Focus
 
-    def focus_beleg(self, belegnr: str) -> None:
+    def focus_record(self, record_nr: str) -> None:
         """Locate the record node matching belegnr, expand it, and select it."""
-        if not belegnr:
+        if not record_nr:
             return
 
-        hit = self._find_record_iid(self.tree_nodes, str(belegnr))
+        hit = self._find_record_iid(self.tree_nodes, str(record_nr))
         if not hit:
             return
 

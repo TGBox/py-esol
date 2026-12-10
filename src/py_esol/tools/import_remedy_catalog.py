@@ -45,8 +45,8 @@ from typing import Any
 from py_esol.i18n import add_lang_argument, tr
 from py_esol.paths import PROJECT_ROOT, get_sources_dir
 
-STANDARD_QUELLEN = get_sources_dir()
-STANDARD_ZIEL = PROJECT_ROOT / "data" / "heilmittelkatalog.json"
+DEFAULT_SOURCES = get_sources_dir()
+DEFAULT_TARGET = PROJECT_ROOT / "data" / "heilmittelkatalog.json"
 
 # Chapters 1..5 from heilmittelpreise.csv. Same structure as in the KBV
 # remedy catalog (Roman I..V there).
@@ -99,8 +99,8 @@ def _store_entry(
             existing[key] = value
 
 
-def lade_heilmittelpreise_csv(
-    pfad: Path, ziel: dict[str, dict[str, str]], doppelt: list[str]
+def load_remedy_prices_csv(
+    path: Path, target: dict[str, dict[str, str]], duplicate: list[str]
 ) -> int:
     """Load ``heilmittelpreise.csv`` (columns: ``kapitel;hmcode;preis;bezeichnung``).
 
@@ -109,14 +109,14 @@ def lade_heilmittelpreise_csv(
     lists the suffix ("bei motorischen Störungen"). Prices are discarded.
     """
     count = 0
-    for row in _read_csv(pfad):
+    for row in _read_csv(path):
         code = normalize_text(row.get("hmcode"))
         description = normalize_text(row.get("bezeichnung"))
         if not code or not description:
             continue
         chapter = normalize_text(row.get("kapitel"))
         _store_entry(
-            ziel,
+            target,
             code,
             {
                 "bezeichnung": description,
@@ -124,13 +124,13 @@ def lade_heilmittelpreise_csv(
                 "kapitel": chapter,
                 "quelle": "heilmittelpreise",
             },
-            doppelt,
+            duplicate,
         )
         count += 1
     return count
 
 
-def lade_codes_csv(pfad: Path, ziel: dict[str, dict[str, str]], doppelt: list[str]) -> int:
+def load_codes_csv(path: Path, target: dict[str, dict[str, str]], duplicate: list[str]) -> int:
     """Load ``codes.csv`` (columns: ``code;hmcode;leistung``).
 
     The service text is often only the suffix to the service group. The group
@@ -138,26 +138,26 @@ def lade_codes_csv(pfad: Path, ziel: dict[str, dict[str, str]], doppelt: list[st
     from ``leistungsgruppen`` during lookup.
     """
     count = 0
-    for row in _read_csv(pfad):
+    for row in _read_csv(path):
         code = normalize_text(row.get("hmcode") or row.get("code"))
         description = normalize_text(row.get("leistung"))
         if not code or not description or description.upper() == "UNBESETZT":
             continue
         _store_entry(
-            ziel,
+            target,
             code,
             {
                 "bezeichnung": description,
                 "gruppe": code[1:3] if len(code) >= 3 else "",
                 "quelle": "heilmittelkatalog",
             },
-            doppelt,
+            duplicate,
         )
         count += 1
     return count
 
 
-def lade_bgleistungen(pfad: Path, ziel: dict[str, dict[str, str]], doppelt: list[str]) -> int:
+def load_bg_services(path: Path, target: dict[str, dict[str, str]], duplicate: list[str]) -> int:
     """Load UV carrier item CSV (columns: ``bezeichnung;code;einzelpreis;gruppe;hmcode``).
 
     Uses the UV carriers' own numbering scheme (8401, 9401, 11.1.). ``gruppe``
@@ -165,51 +165,51 @@ def lade_bgleistungen(pfad: Path, ziel: dict[str, dict[str, str]], doppelt: list
     different numbering scheme and is unused. Prices are discarded.
     """
     count = 0
-    for row in _read_csv(pfad):
+    for row in _read_csv(path):
         code = normalize_text(row.get("code"))
         description = normalize_text(row.get("bezeichnung"))
         if not code or not description:
             continue
         _store_entry(
-            ziel,
+            target,
             code,
             {
                 "bezeichnung": description,
                 "bereich": normalize_text(row.get("gruppe")),
                 "quelle": "bg",
             },
-            doppelt,
+            duplicate,
         )
         count += 1
     return count
 
 
-def lade_heilpraktiker(pfad: Path, ziel: dict[str, dict[str, str]], doppelt: list[str]) -> int:
+def load_naturopath(path: Path, target: dict[str, dict[str, str]], duplicate: list[str]) -> int:
     """Load alternative practitioner CSV (columns: ``code;bezeichnung;einzelpreis;gruppe``).
 
     Prices are discarded.
     """
     count = 0
-    for row in _read_csv(pfad):
+    for row in _read_csv(path):
         code = normalize_text(row.get("code"))
         description = normalize_text(row.get("bezeichnung"))
         if not code or not description:
             continue
         _store_entry(
-            ziel,
+            target,
             code,
             {
                 "bezeichnung": description,
                 "bereich": normalize_text(row.get("gruppe")),
                 "quelle": "heilpraktiker",
             },
-            doppelt,
+            duplicate,
         )
         count += 1
     return count
 
 
-def lade_leistungsgruppen(pfad: Path) -> dict[str, str]:
+def load_service_groups(path: Path) -> dict[str, str]:
     """Load two-digit service groups from ``codesgroups.csv`` (``id;group``).
 
     The source file contains mid-word line breaks ("Nagelspangenbehand lung")
@@ -218,7 +218,7 @@ def lade_leistungsgruppen(pfad: Path) -> dict[str, str]:
     "Hausbesuch/Wegegeld"), so purely numeric descriptions are discarded.
     """
     groups: dict[str, str] = {}
-    for row in _read_csv(pfad):
+    for row in _read_csv(path):
         code = normalize_text(row.get("id"))
         description = normalize_text(row.get("group"))
         if not code or not description or description.isdigit():
@@ -227,7 +227,7 @@ def lade_leistungsgruppen(pfad: Path) -> dict[str, str]:
     return groups
 
 
-def build_catalog(quellen: Path) -> dict[str, Any]:
+def build_catalog(sources: Path) -> dict[str, Any]:
     """Build the fallback remedy catalog structure from CSV files in *quellen*.
 
     Args:
@@ -246,23 +246,23 @@ def build_catalog(quellen: Path) -> dict[str, Any]:
     service_groups: dict[str, str] = {}
 
     order = [
-        ("heilmittelpreise.csv", lade_heilmittelpreise_csv),
-        ("codes.csv", lade_codes_csv),
-        ("bgleistungen.csv", lade_bgleistungen),
-        ("bgleistungen_alt.csv", lade_bgleistungen),
-        ("heilmittelleistungen_heilpraktiker.csv", lade_heilpraktiker),
+        ("heilmittelpreise.csv", load_remedy_prices_csv),
+        ("codes.csv", load_codes_csv),
+        ("bgleistungen.csv", load_bg_services),
+        ("bgleistungen_alt.csv", load_bg_services),
+        ("heilmittelleistungen_heilpraktiker.csv", load_naturopath),
     ]
 
     for filename, reader in order:
-        path = quellen / filename
+        path = sources / filename
         if not path.is_file():
             missing_files.append(filename)
             continue
         read_counts[filename] = reader(path, positions, duplicates)
 
-    groups_path = quellen / "codesgroups.csv"
+    groups_path = sources / "codesgroups.csv"
     if groups_path.is_file():
-        service_groups = lade_leistungsgruppen(groups_path)
+        service_groups = load_service_groups(groups_path)
         read_counts["codesgroups.csv"] = len(service_groups)
     else:
         missing_files.append("codesgroups.csv")
@@ -270,7 +270,7 @@ def build_catalog(quellen: Path) -> dict[str, Any]:
     if not positions:
         raise ValueError(
             tr("No item directories found in {quellen}. Expected: {liste}").format(
-                quellen=quellen, liste=", ".join(name for name, _ in order)
+                quellen=sources, liste=", ".join(name for name, _ in order)
             )
         )
 
@@ -323,12 +323,12 @@ def main() -> None:
     parser.add_argument(
         "--sources",
         "-s",
-        default=str(STANDARD_QUELLEN),
+        default=str(DEFAULT_SOURCES),
         help=tr("Directory with the source files (default: {name}/)").format(
-            name=STANDARD_QUELLEN.name
+            name=DEFAULT_SOURCES.name
         ),
     )
-    parser.add_argument("--out", "-o", default=str(STANDARD_ZIEL), help=tr("Target file"))
+    parser.add_argument("--out", "-o", default=str(DEFAULT_TARGET), help=tr("Target file"))
     args = parser.parse_args()
 
     try:

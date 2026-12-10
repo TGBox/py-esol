@@ -163,13 +163,13 @@ def parse_esol_records_summary(raw_content: str) -> list[dict[str, Any]]:
             if in_inv and current_record:
                 records.append(_finalize_record(current_record))
             in_inv = True
-            belegnr = str(fields[3]) if len(fields) > 3 and fields[3] else ""
-            vers_nr = str(fields[0]) if len(fields) > 0 and fields[0] else ""
-            vers_status = str(fields[1]) if len(fields) > 1 and fields[1] else "00"
+            record_nr = str(fields[3]) if len(fields) > 3 and fields[3] else ""
+            insured_nr = str(fields[0]) if len(fields) > 0 and fields[0] else ""
+            insured_status_code = str(fields[1]) if len(fields) > 1 and fields[1] else "00"
             current_record = {
-                "belegnr": belegnr,
-                "versichertennummer": vers_nr,
-                "versichertenstatus": vers_status,
+                "belegnr": record_nr,
+                "versichertennummer": insured_nr,
+                "versichertenstatus": insured_status_code,
                 "beleginformation": str(fields[2]) if len(fields) > 2 and fields[2] else "",
                 "versorgungsform": str(fields[4]) if len(fields) > 4 and fields[4] else "",
                 "nachname": "",
@@ -424,13 +424,13 @@ def parse_esol_records_summary(raw_content: str) -> list[dict[str, Any]]:
 # section 8.1.3). Only "0" (no statutory co-payment): "1" (exempt due to
 # reaching the burden limit) is explicitly listed as a valid VK 03 claim case
 # in Annex 1 section 7.4.2.2 and must NOT be excluded here.
-ZKZ_OHNE_ZUZAHLUNG = ("0",)
+ZKZ_WITHOUT_COPAYMENT = ("0",)
 
 # Co-payment indicators mapped to specific VK 03 claim scenarios by Annex 1
 # section 7.4.2; must not be overwritten with default "2":
 #   1 = exempt due to burden limit                  (7.4.2.2)
 #   5 = transition exempt -> co-payment required    (7.4.2.3)
-ZKZ_EIGENER_VK03_FALL = ("1", "5")
+ZKZ_OWN_VK03_CASE = ("1", "5")
 
 _ZKZ_TEXT = {
     "0": tr("No statutory co-payment"),
@@ -439,7 +439,7 @@ _ZKZ_TEXT = {
 
 
 def effective_copayment_indicator(
-    beleg: dict[str, Any],
+    record: dict[str, Any],
     mods: dict[str, Any] | None = None,
     global_zkz: str | None = None,
     target_vk: str = "03",
@@ -456,14 +456,14 @@ def effective_copayment_indicator(
     Note: indicator ``"4"`` (required -> exempt) is not covered by 7.4.2 and
     falls back to ``"2"``. This precedence must stay identical to the write pass.
     """
-    rec_mod = _get_record_mod(str(beleg.get("belegnr", "")), mods)
+    rec_mod = _get_record_mod(str(record.get("belegnr", "")), mods)
     if rec_mod and "zuzahlungskennzeichen" in rec_mod:
         return str(rec_mod["zuzahlungskennzeichen"])
     if global_zkz is not None:
         return str(global_zkz)
-    original = str(beleg.get("zuzahlungskennzeichen", "") or "").strip()
+    original = str(record.get("zuzahlungskennzeichen", "") or "").strip()
     if target_vk == "03":
-        if original in ZKZ_EIGENER_VK03_FALL:
+        if original in ZKZ_OWN_VK03_CASE:
             return original
         return "2"
     return original
@@ -476,7 +476,7 @@ def copayment_without_flat_fee(target_vk: str) -> tuple[str, ...]:
     (burden-limit exemption) where the insurer deducted the flat fee and the
     claim recovers it. For all other VKZ values, ``"1"`` still means exempt.
     """
-    return ZKZ_OHNE_ZUZAHLUNG if target_vk == "03" else ("0", "1")
+    return ZKZ_WITHOUT_COPAYMENT if target_vk == "03" else ("0", "1")
 
 
 def _record_copay_indicator(
@@ -496,7 +496,7 @@ def _record_copay_indicator(
     if global_zkz is not None:
         return str(global_zkz)
     if target_vk == "03":
-        return zhe_original if zhe_original in ZKZ_EIGENER_VK03_FALL else "2"
+        return zhe_original if zhe_original in ZKZ_OWN_VK03_CASE else "2"
     return ""
 
 
@@ -538,9 +538,9 @@ def _record_copayment(record: dict[str, Any], mods: dict[str, Any] | None = None
 
 def vk03_excluded_records(
     raw_content: str,
-    selected_belegnr_list: list[str] | None = None,
-    zuzahlungskennzeichen: str | None = None,
-    beleg_modifications: dict[str, Any] | None = None,
+    selected_record_nr_list: list[str] | None = None,
+    copayment_indicator: str | None = None,
+    record_modifications: dict[str, Any] | None = None,
 ) -> list[dict[str, str]]:
     """Return records that cannot be included in a co-payment claim (VKZ 03).
 
@@ -551,8 +551,8 @@ def vk03_excluded_records(
         List of dicts with keys ``belegnr``, ``grund``, ``zuzahlungskennzeichen``,
         and ``zuzahlung``. Empty if all selected records are claimable.
     """
-    mods = beleg_modifications or {}
-    selected = set(selected_belegnr_list) if selected_belegnr_list else None
+    mods = record_modifications or {}
+    selected = set(selected_record_nr_list) if selected_record_nr_list else None
     excluded: list[dict[str, str]] = []
 
     for record in parse_esol_records_summary(raw_content):
@@ -560,11 +560,11 @@ def vk03_excluded_records(
         if selected is not None and rec_nr not in selected:
             continue
 
-        zkz = effective_copayment_indicator(record, mods, zuzahlungskennzeichen, "03")
+        zkz = effective_copayment_indicator(record, mods, copayment_indicator, "03")
         copay = _record_copayment(record, mods)
 
         reason = ""
-        if zkz in ZKZ_OHNE_ZUZAHLUNG:
+        if zkz in ZKZ_WITHOUT_COPAYMENT:
             text = _ZKZ_TEXT.get(zkz, "keine Zuzahlung")
             reason = tr(
                 "Co-payment indicator {zkz} ({text}) — there is no co-payment that could be claimed"
@@ -585,13 +585,13 @@ def vk03_excluded_records(
     return excluded
 
 
-def _get_record_mod(belegnr: str, mods: dict[str, Any] | None) -> dict[str, Any] | None:
+def _get_record_mod(record_nr: str, mods: dict[str, Any] | None) -> dict[str, Any] | None:
     """Retrieve record modifications matching *belegnr* regardless of leading zeros."""
-    if not mods or not belegnr:
+    if not mods or not record_nr:
         return None
-    if belegnr in mods:
-        return mods[belegnr]
-    clean_nr = belegnr.lstrip("0") or "0"
+    if record_nr in mods:
+        return mods[record_nr]
+    clean_nr = record_nr.lstrip("0") or "0"
     if clean_nr in mods:
         return mods[clean_nr]
     for k, v in mods.items():
@@ -624,9 +624,9 @@ def _time_interval_codes() -> dict[str, str]:
 
 def quantity_diff_modifications(
     raw_content: str,
-    selected_belegnr_list: list[str] | None = None,
-    differenz: float = 1.0,
-    zeitintervall_codes: Any | None = None,
+    selected_record_nr_list: list[str] | None = None,
+    difference: float = 1.0,
+    time_interval_codes: Any | None = None,
 ) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
     """Build ``beleg_modifications`` for a VKZ 02 quantity-difference claim.
 
@@ -639,12 +639,12 @@ def quantity_diff_modifications(
     Returns:
         Tuple ``(modifications, report)``.
     """
-    if differenz <= 0:
+    if difference <= 0:
         raise ValueError(tr("The claimed quantity must be greater than 0."))
 
-    if zeitintervall_codes is None:
-        zeitintervall_codes = _time_interval_codes()
-    codes = {str(c).strip() for c in zeitintervall_codes}
+    if time_interval_codes is None:
+        time_interval_codes = _time_interval_codes()
+    codes = {str(c).strip() for c in time_interval_codes}
     if not codes:
         raise ValueError(
             tr(
@@ -654,7 +654,7 @@ def quantity_diff_modifications(
             )
         )
 
-    selected = set(selected_belegnr_list) if selected_belegnr_list else None
+    selected = set(selected_record_nr_list) if selected_record_nr_list else None
     mods: dict[str, dict[str, Any]] = {}
     report: list[dict[str, Any]] = []
 
@@ -678,11 +678,11 @@ def quantity_diff_modifications(
                         "abr_code": pos.get("abr_code", ""),
                         "tarif_kz": pos.get("tarif_kz", ""),
                         "datum": pos.get("datum", ""),
-                        "anzahl": float(differenz),
+                        "anzahl": float(difference),
                         "einzelbetrag": unit_price,
-                        "gesamtbetrag": round(differenz * unit_price, 2),
+                        "gesamtbetrag": round(difference * unit_price, 2),
                         "zuzahlung": copay,
-                        "zuzahlung_gesamt": round(differenz * copay, 2),
+                        "zuzahlung_gesamt": round(difference * copay, 2),
                     }
                 )
             else:
@@ -721,16 +721,16 @@ def _positions_signature(positions: list[dict[str, Any]]) -> list[tuple[Any, ...
 
 def vk02_unchanged_records(
     raw_content: str,
-    selected_belegnr_list: list[str] | None = None,
-    beleg_modifications: dict[str, Any] | None = None,
+    selected_record_nr_list: list[str] | None = None,
+    record_modifications: dict[str, Any] | None = None,
 ) -> list[dict[str, str]]:
     """Return records whose items in a VKZ 02 claim match the initial invoice verbatim.
 
     Returns:
         List of dicts with keys ``belegnr``, ``name``, and ``grund``.
     """
-    mods = beleg_modifications or {}
-    selected = set(selected_belegnr_list) if selected_belegnr_list else None
+    mods = record_modifications or {}
+    selected = set(selected_record_nr_list) if selected_record_nr_list else None
     matches: list[dict[str, str]] = []
 
     for record in parse_esol_records_summary(raw_content):
@@ -754,11 +754,11 @@ def vk02_unchanged_records(
 def generate_correction_esol(
     raw_content: str,
     target_vk: str = "03",  # "02" supplementary, "03" co-payment, "04" corrective invoice
-    selected_belegnr_list: list[str] | None = None,
+    selected_record_nr_list: list[str] | None = None,
     new_rec_nr: str | None = None,
     new_rec_date: str | None = None,
-    zuzahlungskennzeichen: str | None = None,
-    beleg_modifications: dict[str, Any] | None = None,
+    copayment_indicator: str | None = None,
+    record_modifications: dict[str, Any] | None = None,
 ) -> str:
     """Generate a new ESOL string with target VKZ (02, 03, 04, 10) from *raw_content*.
 
@@ -776,17 +776,17 @@ def generate_correction_esol(
     if not new_rec_date:
         new_rec_date = today_str
 
-    selected_set = set(selected_belegnr_list) if selected_belegnr_list else None
-    mods = beleg_modifications or {}
+    selected_set = set(selected_record_nr_list) if selected_record_nr_list else None
+    mods = record_modifications or {}
 
     # For co-payment claims, drop records with nothing to claim before Pass 1
     # so GES totals and output records stay in sync.
     if target_vk == "03":
         excluded = vk03_excluded_records(
             raw_content,
-            selected_belegnr_list=selected_belegnr_list,
-            zuzahlungskennzeichen=zuzahlungskennzeichen,
-            beleg_modifications=beleg_modifications,
+            selected_record_nr_list=selected_record_nr_list,
+            copayment_indicator=copayment_indicator,
+            record_modifications=record_modifications,
         )
         if excluded:
             if selected_set is None:
@@ -866,7 +866,7 @@ def generate_correction_esol(
             # Derive the GES total status directly from the record's insured
             # status (Annex 3, 8.1.6) rather than matching arbitrary GES lines
             # present in the original file.
-            current_ges_code_p1 = ContentHelper.summenstatus(ins_status)
+            current_ges_code_p1 = ContentHelper.summary_status(ins_status)
 
             keep_block_p1 = (selected_set is None) or (current_rec_nr_p1 in selected_set)
             current_inv_copay_pct_p1 = 0.0
@@ -891,7 +891,7 @@ def generate_correction_esol(
                         for p in mod_positions
                     )
                     zkz = _record_copay_indicator(
-                        rec_mod, zuzahlungskennzeichen, target_vk, current_zhe_zkz_p1
+                        rec_mod, copayment_indicator, target_vk, current_zhe_zkz_p1
                     )
                     mod_copay_flat = _record_flat_copay(zkz, rec_mod, fields, target_vk)
 
@@ -988,7 +988,7 @@ def generate_correction_esol(
                     )
 
                     zkz = _record_copay_indicator(
-                        rec_mod, zuzahlungskennzeichen, target_vk, current_zhe_zkz_p1
+                        rec_mod, copayment_indicator, target_vk, current_zhe_zkz_p1
                     )
                     current_inv_copay_flat_p1 = _record_flat_copay(zkz, rec_mod, fields, target_vk)
                     inv_copay = round(current_inv_copay_pct_p1 + current_inv_copay_flat_p1, 2)
@@ -1254,10 +1254,10 @@ def generate_correction_esol(
                 current_inv_zhe_zkz = zhe_original
                 if rec_mod and "zuzahlungskennzeichen" in rec_mod:
                     zkz_val = rec_mod.get("zuzahlungskennzeichen")
-                elif zuzahlungskennzeichen is not None:
-                    zkz_val = zuzahlungskennzeichen
+                elif copayment_indicator is not None:
+                    zkz_val = copayment_indicator
                 elif target_vk == "03":
-                    zkz_val = zhe_original if zhe_original in ZKZ_EIGENER_VK03_FALL else "2"
+                    zkz_val = zhe_original if zhe_original in ZKZ_OWN_VK03_CASE else "2"
                 else:
                     zkz_val = None
                 if zkz_val is not None and len(fields) > 3:
@@ -1388,7 +1388,7 @@ def generate_correction_esol(
                 # Must use the same precedence as the ZHE pass above so a global
                 # exemption indicator also zeros the flat co-payment.
                 zkz = _record_copay_indicator(
-                    rec_mod, zuzahlungskennzeichen, target_vk, current_inv_zhe_zkz
+                    rec_mod, copayment_indicator, target_vk, current_inv_zhe_zkz
                 )
                 current_inv_copay_flat = _record_flat_copay(zkz, rec_mod, fields, target_vk)
 
@@ -1467,7 +1467,7 @@ def generate_correction_esol(
         if tag == "UNH":
             unh_seg_index = len(final_segments)
             seg_counter = 1
-            final_segments.append(_unh_auf_aktuelle_version(seg_str))
+            final_segments.append(_unh_to_current_version(seg_str))
         elif tag == "UNT":
             seg_counter += 1
             if len(fields) > 0:
@@ -1486,11 +1486,11 @@ def generate_correction_esol(
 # even if the initial invoice used the previous version. Only the known 20 -> 21
 # step in the UNH message identifier is upgraded; rule compliance is checked by
 # the validator afterwards.
-AKTUELLE_TA_VERSION = "21"
+CURRENT_TA_VERSION = "21"
 _PREV_TA_VERSION = "20"
 
 
-def _unh_auf_aktuelle_version(seg_str: str) -> str:
+def _unh_to_current_version(seg_str: str) -> str:
     """Upgrade ``UNH+00001+SLGA:20:0:0`` to ``21`` (SLGA/SLLA only, 20 -> 21 only)."""
     tag, fields = parse_segment_fields(seg_str)
     if len(fields) < 2:
@@ -1498,13 +1498,13 @@ def _unh_auf_aktuelle_version(seg_str: str) -> str:
     msg_id = fields[1]
     parts = list(msg_id) if isinstance(msg_id, list) else str(msg_id).split(":")
     if len(parts) >= 2 and parts[0] in ("SLGA", "SLLA") and str(parts[1]) == _PREV_TA_VERSION:
-        parts[1] = AKTUELLE_TA_VERSION
+        parts[1] = CURRENT_TA_VERSION
         fields[1] = parts if isinstance(msg_id, list) else ":".join(parts)
         return build_segment_string(tag, fields)
     return seg_str
 
 
-def next_free_esol_number(*ordner: Path | None) -> str:
+def next_free_esol_number(*folder: Path | None) -> str:
     """Return the next free invoice number (highest ``ESOL<digits>`` number + 1).
 
     Counts any file starting with ``ESOL`` followed by digits (including
@@ -1513,7 +1513,7 @@ def next_free_esol_number(*ordner: Path | None) -> str:
     written. Non-existent directories are skipped.
     """
     highest = 0
-    for directory in ordner:
+    for directory in folder:
         if not directory or not Path(directory).is_dir():
             continue
         for file_entry in Path(directory).iterdir():
@@ -1527,12 +1527,12 @@ def generate_correction_file(
     input_path: Path,
     output_path: Path | None = None,
     target_vk: str = "03",
-    selected_belegnr_list: list[str] | None = None,
+    selected_record_nr_list: list[str] | None = None,
     new_rec_nr: str | None = None,
     new_rec_date: str | None = None,
-    zuzahlungskennzeichen: str | None = None,
+    copayment_indicator: str | None = None,
     out_dir: Path | None = None,
-    beleg_modifications: dict[str, Any] | None = None,
+    record_modifications: dict[str, Any] | None = None,
     content_override: str | None = None,
 ) -> Path:
     """Read an ESOL file and write the generated correction/claim file.
@@ -1586,11 +1586,11 @@ def generate_correction_file(
         new_content = generate_correction_esol(
             raw_content=content,
             target_vk=target_vk,
-            selected_belegnr_list=selected_belegnr_list,
+            selected_record_nr_list=selected_record_nr_list,
             new_rec_nr=new_rec_nr,
             new_rec_date=new_rec_date,
-            zuzahlungskennzeichen=zuzahlungskennzeichen,
-            beleg_modifications=beleg_modifications,
+            copayment_indicator=copayment_indicator,
+            record_modifications=record_modifications,
         )
     output_path.write_text(new_content, encoding="iso-8859-1")
     return output_path

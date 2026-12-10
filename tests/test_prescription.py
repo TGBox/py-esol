@@ -309,7 +309,7 @@ def test_code_lists_describe_with_plain_text():
 
 def test_code_lists_describe_empty():
     assert code_lists.describe("verordnungsart", "") == "—"
-    assert code_lists.describe("verordnungsart", None, leer_text="n/a") == "n/a"
+    assert code_lists.describe("verordnungsart", None, empty_text="n/a") == "n/a"
 
 
 def test_code_lists_unknown_code_is_not_guessed():

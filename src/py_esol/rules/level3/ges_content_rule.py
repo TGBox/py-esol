@@ -11,7 +11,7 @@ class GesContentRule(RuleInterface):
     """Rule 1.3.13 — GES segment content validation (SLGA invoice totals)."""
 
     # Total status key, Annex 3 section 8.1.6
-    VALID_SUMMENSTATUS = {"00", "11", "31", "51", "99"}
+    VALID_SUMMARY_STATUS = {"00", "11", "31", "51", "99"}
 
     def get_level(self) -> int:
         return 3
@@ -62,7 +62,7 @@ class GesContentRule(RuleInterface):
 
             for ges_item in ges_segments:
                 status = (ContentHelper.get_field(ges_item["seg"], 0) or "").strip()
-                if status and status not in self.VALID_SUMMENSTATUS:
+                if status and status not in self.VALID_SUMMARY_STATUS:
                     errors.append(
                         ValidationError.error(
                             3,
@@ -71,7 +71,7 @@ class GesContentRule(RuleInterface):
                                 'GES: Total status "{status}" is not a key value according to '
                                 "Annex 3 section 8.1.6. Permitted: {liste}."
                             ).format(
-                                status=status, liste=", ".join(sorted(self.VALID_SUMMENSTATUS))
+                                status=status, liste=", ".join(sorted(self.VALID_SUMMARY_STATUS))
                             ),
                             "GES",
                             ges_item["index"],
@@ -279,7 +279,7 @@ class GesContentRule(RuleInterface):
                 # insured status counts (e.g., "10", "30", "50" are not valid
                 # total status keys).
                 insured_status = ContentHelper.get_field(block[0], 1)
-                status_key = ContentHelper.summenstatus(insured_status)
+                status_key = ContentHelper.summary_status(insured_status)
 
                 for seg in block:
                     if seg.get("tag") == "BES":

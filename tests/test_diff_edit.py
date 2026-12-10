@@ -63,7 +63,7 @@ def test_content_override_is_written_unchanged(tmp_path: Path):
     target = generate_correction_file(
         input_path=src,
         target_vk="03",
-        selected_belegnr_list=["00001"],
+        selected_record_nr_list=["00001"],
         new_rec_nr="9999",
         out_dir=tmp_path / "out",
         content_override=custom_text,
@@ -79,7 +79,7 @@ def test_without_content_override_is_generated(tmp_path: Path):
     target = generate_correction_file(
         input_path=src,
         target_vk="03",
-        selected_belegnr_list=["00001"],
+        selected_record_nr_list=["00001"],
         new_rec_nr="9999",
         out_dir=tmp_path / "out",
     )
@@ -108,7 +108,7 @@ def _create_editor_dialog(tmp_path: Path, target_vk: str = "03"):
     dlg = VKZCorrectionEditorDialog(
         parent=root,
         file_path=str(src),
-        selected_belegnr_list=["00001"],
+        selected_record_nr_list=["00001"],
         target_vk=target_vk,
         output_dir=str(tmp_path / "out"),
     )
@@ -212,11 +212,11 @@ def test_changed_invoice_number_updates_rec_and_filename(tmp_path: Path):
 
 
 def _verify_delete(editor):
-    record = editor.belege_map[editor.active_belegnr]
+    record = editor.records_map[editor.active_record_nr]
     record["positions"].append(dict(record["positions"][0], datum="20260116"))
     editor._refresh_positions_table()
     editor._update_sums_display()
-    editor._mark_active_beleg_modified()
+    editor._mark_active_record_modified()
     editor._update_diff_preview()
     editor.update()
     assert editor.txt_mod.get("1.0", "end-1c").count("EHE+") == 2
@@ -227,7 +227,7 @@ def _verify_delete(editor):
 
     assert editor.manual_content is None
     assert editor.txt_mod.get("1.0", "end-1c").count("EHE+") == 1
-    assert len(editor.modifications[editor.active_belegnr]["positions"]) == 1
+    assert len(editor.modifications[editor.active_record_nr]["positions"]) == 1
 
 
 def test_record_view_is_read_only(editor):
@@ -267,7 +267,7 @@ def test_valid_manual_edit_is_approved_for_saving(editor):
     original = editor.txt_mod.get("1.0", "end-1c")
     _type_text(editor, original.replace("Physio Praxis", "Praxis Neu"))
 
-    result = editor._pruefe_und_bestaetige_handarbeit()
+    result = editor._check_and_confirm_manual_edit()
 
     assert isinstance(result, str)
     assert "Praxis Neu" in result
@@ -277,7 +277,7 @@ def test_broken_unt_counter_blocks_saving(editor, dialog_log):
     original = editor.txt_mod.get("1.0", "end-1c")
     _type_text(editor, original.replace("UNT+000007", "UNT+000099"))
 
-    assert editor._pruefe_und_bestaetige_handarbeit() is False
+    assert editor._check_and_confirm_manual_edit() is False
     assert dialog_log.was_called("showerror")
 
 
@@ -285,19 +285,19 @@ def test_unencodable_character_blocks_saving(editor, dialog_log):
     original = editor.txt_mod.get("1.0", "end-1c")
     _type_text(editor, original.replace("Physio Praxis", "Praxis „Neu“"))
 
-    assert editor._pruefe_und_bestaetige_handarbeit() is False
+    assert editor._check_and_confirm_manual_edit() is False
     assert dialog_log.was_called("showerror")
 
 
 def test_empty_manual_edit_blocks_saving(editor, dialog_log):
     _type_text(editor, "   ")
 
-    assert editor._pruefe_und_bestaetige_handarbeit() is False
+    assert editor._check_and_confirm_manual_edit() is False
     assert dialog_log.was_called("showerror")
 
 
 def test_without_manual_edit_generates_normally(editor):
-    assert editor._pruefe_und_bestaetige_handarbeit() is None
+    assert editor._check_and_confirm_manual_edit() is None
 
 
 def test_generate_writes_manual_edit(editor, tmp_path: Path):
@@ -349,7 +349,7 @@ def test_manual_edit_with_nonzero_gross_amount_is_flagged(editor):
     fields[3] = "100,00"
     _type_text(editor, original.replace(line, "+".join(fields) + "'"))
 
-    errors, _, _ = editor._pruefe_manuelle_fassung(editor.manual_content)
+    errors, _, _ = editor._check_manual_version(editor.manual_content)
 
     assert any("1.3.13.5" in str(e) for e in errors), errors
 
@@ -362,10 +362,10 @@ def test_generated_version_is_error_free(editor):
     original = editor.txt_mod.get("1.0", "end-1c")
     _type_text(editor, original.replace("Physio Praxis", "Praxis Neu"))
 
-    errors, _, _ = editor._pruefe_manuelle_fassung(editor.manual_content)
+    errors, _, _ = editor._check_manual_version(editor.manual_content)
 
     assert errors == [], errors
-    assert isinstance(editor._pruefe_und_bestaetige_handarbeit(), str)
+    assert isinstance(editor._check_and_confirm_manual_edit(), str)
 
 
 def test_no_gross_amount_warning_dialog_before_saving(editor, dialog_log):
