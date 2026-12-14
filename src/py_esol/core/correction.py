@@ -33,20 +33,18 @@ def read_esol_file_text(file_path: Path) -> str:
         return raw_bytes.decode("iso-8859-1")
 
 
+_TOKENIZER = SegmentTokenizer()
+
+
 def parse_segment_fields(raw_segment: str) -> tuple[str, list[Any]]:
-    """Splits a raw EDIFACT segment into tag and field elements."""
-    raw = raw_segment.strip().rstrip("'")
-    if not raw:
-        return "", []
-    parts = raw.split("+")
-    tag = parts[0]
-    fields: list[Any] = []
-    for p in parts[1:]:
-        if ":" in p:
-            fields.append(p.split(":"))
-        else:
-            fields.append(p)
-    return tag, fields
+    """Split a raw EDIFACT segment into tag and field elements.
+
+    Escaped separators (``?+``, ``?:``, ``?'``) do not split a field. Escape
+    sequences are kept in the values so that :func:`build_segment_string`
+    reproduces an unchanged segment byte for byte.
+    """
+    tag, fields = _TOKENIZER.split_segment(raw_segment)
+    return tag, list(fields)
 
 
 def format_date_german(date_str: str) -> str:

@@ -3,6 +3,8 @@
 and assets/Muster13_2_1280x1280.jpg (back).
 """
 
+from __future__ import annotations
+
 import tkinter as tk
 from datetime import datetime, timedelta
 from pathlib import Path
