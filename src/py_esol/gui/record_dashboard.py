@@ -2,6 +2,8 @@
 quick filter/full-text search, status indicators, and support action items.
 """
 
+from __future__ import annotations
+
 import tkinter as tk
 from collections.abc import Callable
 from tkinter import ttk

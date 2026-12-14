@@ -96,6 +96,29 @@ class SegmentTokenizer:
             "fields": parsed_fields,
         }
 
+    def split_segment(self, raw_segment: str) -> tuple[str, list[str | list[str]]]:
+        """Split a raw segment into tag and fields while keeping escape sequences.
+
+        Unlike :meth:`parse_segment`, values are returned exactly as written in
+        the file (``Meier?+Schulz`` stays ``Meier?+Schulz``), so a segment that
+        is split and joined again is byte-identical. An escaped separator never
+        splits a field. A trailing unescaped segment terminator is ignored.
+        """
+        raw = raw_segment.strip()
+        if raw.endswith(self.SEGMENT_TERMINATOR):
+            escapes = len(raw) - 1 - len(raw[:-1].rstrip(self.ESCAPE_CHAR))
+            if escapes % 2 == 0:
+                raw = raw[:-1]
+        if not raw:
+            return "", []
+
+        parts = self._split_by_delimiter(raw, self.FIELD_SEPARATOR)
+        fields: list[str | list[str]] = []
+        for part in parts[1:]:
+            sub_elements = self._split_by_delimiter(part, self.COMPOSITE_SEPARATOR)
+            fields.append(sub_elements if len(sub_elements) > 1 else part)
+        return parts[0], fields
+
     def _split_by_delimiter(self, input_str: str, delimiter: str) -> list[str]:
         """Split a string by a delimiter, respecting the EDIFACT escape character."""
         parts: list[str] = []

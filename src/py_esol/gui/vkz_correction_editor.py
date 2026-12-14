@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import contextlib
 import copy
 import datetime
@@ -155,9 +157,12 @@ class PositionEditDialog(tk.Toplevel):
         position_data: dict[str, Any] | None = None,
         default_tariff_code: str = "",
         default_abr_code: str = "",
+        title: str | None = None,
     ) -> None:
         super().__init__(parent)
-        self.title(tr("Edit service item") if position_data else tr("Add new service item"))
+        self.title(
+            title or (tr("Edit service item") if position_data else tr("Add new service item"))
+        )
         self.geometry("540x560")
         self.minsize(480, 450)
         self.resizable(True, True)
@@ -321,6 +326,8 @@ class PositionEditDialog(tk.Toplevel):
                 "tag": tag,
                 "code": code,
                 "code_klartext": code_lists.lookup_position(code, self.abr_code),
+                # Without it the generator falls back to billing code "26"
+                "abr_code": self.abr_code,
                 "tarif_kz": tariff_code,
                 "datum": date_iso,
                 "anzahl": qty,
@@ -895,6 +902,9 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
         ttk.Button(bar, text=tr("✏ Edit item"), command=self._edit_position).pack(
             side="left", padx=2
         )
+        ttk.Button(bar, text=tr("📋 Duplicate item"), command=self._duplicate_position).pack(
+            side="left", padx=2
+        )
         ttk.Button(bar, text=tr("❌ Remove item"), command=self._delete_position).pack(
             side="left", padx=2
         )
@@ -965,6 +975,7 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
         self.pos_tree.pack(side="left", fill="both", expand=True)
 
         self.pos_tree.bind("<Double-1>", lambda e: self._edit_position())
+        self.pos_tree.bind("<Control-d>", lambda e: self._duplicate_position())
 
     def _setup_diff_tab(self) -> None:
         bar = ttk.Frame(self.tab_diff)
@@ -1287,6 +1298,70 @@ class VKZCorrectionEditorDialog(tk.Toplevel):
             self._update_sums_display()
             self._mark_active_record_modified()
             self._update_diff_preview()
+
+    def _duplicate_position(self) -> None:
+        """Copy the selected items within the active record.
+
+        A single item opens the edit dialog pre-filled with the copy (cancel
+        discards it); several items are copied unchanged. Each copy is placed
+        directly below its original.
+        """
+        if not self.active_record_nr:
+            return
+        sel = self.pos_tree.selection()
+        if not sel:
+            messagebox.showwarning(
+                tr("No item"), tr("Please select at least one service item to duplicate.")
+            )
+            return
+
+        b = self.records_map[self.active_record_nr]
+        positions = b.get("positions", [])
+
+        copies: dict[int, dict[str, Any]] = {}
+        for p_idx in sorted(int(x) for x in sel):
+            if 0 <= p_idx < len(positions):
+                duplicate = copy.deepcopy(positions[p_idx])
+                # The parsed segment fields describe the original, not the copy
+                duplicate.pop("raw_fields", None)
+                copies[p_idx] = duplicate
+        if not copies:
+            return
+
+        if len(copies) == 1:
+            p_idx, duplicate = next(iter(copies.items()))
+            dlg = PositionEditDialog(
+                self,
+                position_data=duplicate,
+                default_tariff_code=b.get("tarifkennzeichen", ""),
+                default_abr_code=b.get("abrechnungscode", ""),
+                title=tr("Duplicate service item"),
+            )
+            self.wait_window(dlg)
+            if not dlg.result:
+                return
+            # Keep keys the dialog does not know (e.g. abr_code, verordnungskz)
+            copies[p_idx] = {**duplicate, **dlg.result}
+
+        next_id = max((int(p.get("id", -1)) for p in positions), default=-1) + 1
+        new_positions: list[dict[str, Any]] = []
+        new_rows: list[str] = []
+        for p_idx, pos in enumerate(positions):
+            new_positions.append(pos)
+            if p_idx in copies:
+                copies[p_idx]["id"] = next_id
+                next_id += 1
+                new_rows.append(str(len(new_positions)))
+                new_positions.append(copies[p_idx])
+        b["positions"] = new_positions
+
+        self._refresh_positions_table()
+        self._update_sums_display()
+        self._mark_active_record_modified()
+        self._update_diff_preview()
+
+        self.pos_tree.selection_set(new_rows)
+        self.pos_tree.see(new_rows[-1])
 
     def _delete_position(self) -> None:
         if not self.active_record_nr:

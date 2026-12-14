@@ -2,6 +2,16 @@
 
 All notable changes to `py-esol` are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- Correction editor: `📋 Duplicate item` (`Ctrl+D`) copies the selected service items within the record. A single item opens the edit dialog pre-filled with the copy; several items are copied unchanged, each directly below its original.
+
+### Fixed
+
+- Correction editor: editing or adding a service item no longer drops its billing code, so the generated segment keeps it instead of falling back to `26`.
+
 ## [1.3.0] - 2026-12-10 (Interactive Tutorial & Help Reference)
 
 ### Added

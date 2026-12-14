@@ -74,6 +74,29 @@ def test_position_edit_dialog_live_lookup():
         root.destroy()
 
 
+def test_position_edit_dialog_keeps_billing_code():
+    """An edited or new item must not fall back to billing code "26" in the generator."""
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        edited = PositionEditDialog(
+            root,
+            position_data={"code": "54103", "tarif_kz": "00501", "abr_code": "22"},
+            default_abr_code="26",
+        )
+        edited._save()
+        assert edited.result is not None
+        assert edited.result["abr_code"] == "22"
+
+        new = PositionEditDialog(root, default_tariff_code="00501", default_abr_code="22")
+        new.code_entry.insert(0, "54103")
+        new._save()
+        assert new.result is not None
+        assert new.result["abr_code"] == "22"
+    finally:
+        root.destroy()
+
+
 def test_record_dashboard_positions_tab_and_text():
     root = tk.Tk()
     root.withdraw()
