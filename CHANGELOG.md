@@ -2,7 +2,7 @@
 
 All notable changes to `py-esol` are documented in this file.
 
-## [Unreleased]
+## [1.4.0] - 2026-12-14 (Position Duplication & Language-Switch Fix)
 
 ### Added
 
@@ -11,6 +11,7 @@ All notable changes to `py-esol` are documented in this file.
 ### Fixed
 
 - Correction editor: editing or adding a service item no longer drops its billing code, so the generated segment keeps it instead of falling back to `26`.
+- Standalone Windows EXE: switching the GUI language multiple times no longer crashes with `_tkinter.TclError` (`init.tcl` not found), because the restarted process resets the PyInstaller environment and extracts a fresh `_MEI*` directory.
 
 ## [1.3.0] - 2026-12-10 (Interactive Tutorial & Help Reference)
 
