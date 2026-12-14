@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import os
 import sys
+from collections.abc import Mapping
+from pathlib import Path
 
 from py_esol.i18n import tr
 
@@ -24,6 +27,43 @@ def build_gui_argv() -> list[str]:
     if getattr(sys, "frozen", False):
         return [sys.executable]
     return [sys.executable, "-m", "py_esol"]
+
+
+def build_gui_restart_env(base_env: Mapping[str, str] | None = None) -> dict[str, str]:
+    """Build the subprocess environment for restarting the desktop GUI.
+
+    Args:
+        base_env: Optional environment mapping to copy instead of ``os.environ``.
+
+    Returns:
+        Sanitized environment dictionary for launching an independent GUI process.
+    """
+    env = dict(os.environ if base_env is None else base_env)
+    # Drop any inherited language override so the newly persisted config takes effect.
+    env.pop("PYESOL_LANG", None)
+
+    if getattr(sys, "frozen", False):
+        # Tell PyInstaller 6.9+ to unpack a fresh _MEI* folder instead of reusing
+        # the exiting parent's temporary directory, and clear stale Tcl/Tk paths.
+        env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+        meipass = getattr(sys, "_MEIPASS", None)
+        if isinstance(meipass, str) and meipass:
+            try:
+                meipass_path = Path(meipass).resolve()
+            except OSError:
+                meipass_path = None
+            if meipass_path is not None:
+                for var in ("TCL_LIBRARY", "TK_LIBRARY"):
+                    raw = env.get(var)
+                    if not raw:
+                        continue
+                    try:
+                        if Path(raw).resolve().is_relative_to(meipass_path):
+                            env.pop(var, None)
+                    except OSError:
+                        pass
+
+    return env
 
 
 def main() -> None:

@@ -12,7 +12,11 @@ from typing import Any
 
 from py_esol import i18n
 from py_esol import theme as theme_manager
-from py_esol.cli.dispatcher import build_gui_argv, build_subcommand_argv
+from py_esol.cli.dispatcher import (
+    build_gui_argv,
+    build_gui_restart_env,
+    build_subcommand_argv,
+)
 from py_esol.core import anonymizer
 from py_esol.core.correction import parse_esol_records_summary, read_esol_file_text
 from py_esol.core.order_record import find_order_file
@@ -296,7 +300,11 @@ class EsolValidatorGUI(tk.Tk):
             self._restart_app()
 
     def _restart_app(self) -> None:
-        subprocess.Popen(build_gui_argv(), close_fds=True)
+        subprocess.Popen(
+            build_gui_argv(),
+            env=build_gui_restart_env(),
+            close_fds=True,
+        )
         self.destroy()
 
     def _maybe_show_first_run_tutorial(self) -> None:
