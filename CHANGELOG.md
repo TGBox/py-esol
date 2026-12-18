@@ -2,7 +2,7 @@
 
 All notable changes to `py-esol` are documented in this file.
 
-## [Unreleased]
+## [1.5.0] - 2026-12-18 (Cover Sheet Practice Storage & Payer Auto-Fill)
 
 ### Added
 

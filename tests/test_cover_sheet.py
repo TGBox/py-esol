@@ -1,6 +1,8 @@
-import os
 from pathlib import Path
+from typing import Any
 from unittest.mock import patch
+
+import pytest
 
 from py_esol import theme as theme_manager
 from py_esol.core.cover_sheet import generate_cover_sheet_pdf
@@ -17,9 +19,9 @@ from py_esol.gui.cover_sheet_dialog import (
 )
 
 
-def test_generate_cover_sheet_pdf(tmp_path):
+def test_generate_cover_sheet_pdf(tmp_path: Path) -> None:
     out_pdf = str(tmp_path / "test_cover_sheet.pdf")
-    data = {
+    data: dict[str, Any] = {
         "absender_name": "Praxis Dr. Test",
         "absender_strasse": "Musterstraße 42",
         "absender_plz_ort": "12345 Musterstadt",
@@ -41,18 +43,19 @@ def test_generate_cover_sheet_pdf(tmp_path):
     }
 
     res_path = generate_cover_sheet_pdf(data, out_pdf)
-    assert os.path.exists(res_path)
-    assert os.path.getsize(res_path) > 1000
+    pdf_file = Path(res_path)
+    assert pdf_file.exists()
+    assert pdf_file.stat().st_size > 1000
 
 
-def test_extract_cover_sheet_defaults_nonexistent():
+def test_extract_cover_sheet_defaults_nonexistent() -> None:
     defaults = extract_cover_sheet_defaults(Path("nonexistent_file.txt"))
     assert defaults["ik_kostentraeger"] == ""
     assert defaults["rechnungsnummer"] == ""
     assert defaults["anzahl_urbelege"] == "0"
 
 
-def test_extract_cover_sheet_defaults_sample(tmp_path):
+def test_extract_cover_sheet_defaults_sample(tmp_path: Path) -> None:
     sample_esol = (
         "UNB+UNOC:3+987654321+660510336+20260827:1200+00005+B+SL051293S04+2'\n"
         "UNH+00001+SLGA:21:0:0'\n"
@@ -85,7 +88,7 @@ def test_extract_cover_sheet_defaults_sample(tmp_path):
     assert defaults["anzahl_urbelege"] == "2"
 
 
-def test_build_window_line_joins_with_comma():
+def test_build_window_line_joins_with_comma() -> None:
     assert build_window_line("Praxis Dr. Test", "Musterstraße 42", "12345 Musterstadt") == (
         "Praxis Dr. Test, Musterstraße 42, 12345 Musterstadt"
     )
@@ -97,7 +100,7 @@ def test_build_window_line_joins_with_comma():
     assert build_window_line("", "", "") == ""
 
 
-def test_save_and_load_remembered_values(tmp_path):
+def test_save_and_load_remembered_values(tmp_path: Path) -> None:
     fake_config = tmp_path / "test_config.json"
     with patch.object(theme_manager, "CONFIG_FILE", fake_config):
         assert load_remembered_values() == {}
@@ -139,7 +142,7 @@ def test_save_and_load_remembered_values(tmp_path):
         assert theme_manager.get_current_theme() == "light"
 
 
-def test_practice_details_are_stored_per_invoicing_ik(tmp_path):
+def test_practice_details_are_stored_per_invoicing_ik(tmp_path: Path) -> None:
     practice_a = {
         "ik_rechnungssteller": "480000001",
         "absender_name": "Praxis A für Ergotherapie und Neurofeedback",
@@ -178,8 +181,8 @@ def test_practice_details_are_stored_per_invoicing_ik(tmp_path):
     assert practice_defaults(values, "")["absender_name"] == "Praxis B"
 
 
-def test_practice_defaults_keep_values_saved_before_per_ik_storage():
-    legacy = {
+def test_practice_defaults_keep_values_saved_before_per_ik_storage() -> None:
+    legacy: dict[str, Any] = {
         "absender_name": "Praxis für Ergotherapie und Neurofeedback",
         "absender_strasse": "Musterstraße 2",
         "name_rechnungssteller": "Praxis für Ergotherapie und Neurofeedback",
@@ -191,8 +194,8 @@ def test_practice_defaults_keep_values_saved_before_per_ik_storage():
     assert "absender_strasse" not in practice_defaults(legacy, "480000009", other)
 
 
-def test_payer_defaults_suggest_paper_receiving_office(monkeypatch):
-    directory = {
+def test_payer_defaults_suggest_paper_receiving_office(monkeypatch: pytest.MonkeyPatch) -> None:
+    directory: dict[str, dict[str, str]] = {
         "104212505": {"name": "AOK Rheinland/Hamburg"},
         "104212538": {
             "name": "AOK Rheinland/Hamburg",
@@ -202,13 +205,16 @@ def test_payer_defaults_suggest_paper_receiving_office(monkeypatch):
         },
         "104080005": {"name": "BARMER", "strasse": "Lichtscheider Str. 89", "ort": "Wuppertal"},
     }
-    offices = {"104212505": {"ik": "104212538"}}
-    monkeypatch.setattr(cover_sheet_dialog, "payer_info", lambda ik: directory.get(ik, {}))
-    monkeypatch.setattr(
-        cover_sheet_dialog,
-        "receiving_office",
-        lambda ik, art: offices.get(ik, {}) if art == "papier" else {},
-    )
+    offices: dict[str, dict[str, str]] = {"104212505": {"ik": "104212538"}}
+
+    def _fake_payer_info(ik: str) -> dict[str, str]:
+        return directory.get(ik, {})
+
+    def _fake_receiving_office(ik: str, art: str) -> dict[str, str]:
+        return offices.get(ik, {}) if art == "papier" else {}
+
+    monkeypatch.setattr(cover_sheet_dialog, "payer_info", _fake_payer_info)
+    monkeypatch.setattr(cover_sheet_dialog, "receiving_office", _fake_receiving_office)
 
     assert payer_defaults({}, "104212505") == {
         "name_krankenkasse": "AOK Rheinland/Hamburg",
@@ -220,7 +226,7 @@ def test_payer_defaults_suggest_paper_receiving_office(monkeypatch):
     assert payer_defaults({}, "104080005") == {"name_krankenkasse": "BARMER"}
 
     # An address the user saved for the payer wins over the directory
-    remembered = {
+    remembered: dict[str, Any] = {
         "kostentraeger": {
             "104212505": {"name_krankenkasse": "AOK RH", "empfaenger_zeile1": "Scanzentrum"}
         }
