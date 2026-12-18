@@ -4,12 +4,16 @@ from unittest.mock import patch
 
 from py_esol import theme as theme_manager
 from py_esol.core.cover_sheet import generate_cover_sheet_pdf
+from py_esol.gui import cover_sheet_dialog
 from py_esol.gui.cover_sheet_dialog import (
     build_window_line,
     extract_cover_sheet_defaults,
     load_remembered_values,
+    payer_defaults,
+    practice_defaults,
     save_remembered_values,
     values_for_ik,
+    values_for_practice,
 )
 
 
@@ -50,23 +54,34 @@ def test_extract_cover_sheet_defaults_nonexistent():
 
 def test_extract_cover_sheet_defaults_sample(tmp_path):
     sample_esol = (
-        "UNB+UNOA:2+987654321:00+108310400:00+260827:1200+1'\n"
-        "UNH+1+SLD:0:1:0'\n"
-        "FKT+01+20260042+20260827'\n"
-        "INV+123456789+00++101'\n"
-        "INV+123456790+00++102'\n"
-        "UNT+5+1'\n"
-        "UNZ+1+1'\n"
+        "UNB+UNOC:3+987654321+660510336+20260827:1200+00005+B+SL051293S04+2'\n"
+        "UNH+00001+SLGA:21:0:0'\n"
+        "FKT+01++987654321+108310400+108310411+987654321'\n"
+        "REC+42:0+20260827+1'\n"
+        "NAM+Praxis Dr. Test ?+ Kollegen+++praxis@test.de'\n"
+        "UNT+5+00001'\n"
+        "UNH+00002+SLLA:21:0:0'\n"
+        "FKT+01++987654321+108310400+108310411'\n"
+        "REC+42:0+20260827+1'\n"
+        "INV+A123456789+30000+1+00101'\n"
+        "INV+B123456789+30000+1+00102'\n"
+        "UNT+6+00002'\n"
+        "UNZ+000002+00005'\n"
     )
     esol_file = tmp_path / "test.esol"
-    esol_file.write_text(sample_esol, encoding="utf-8")
+    esol_file.write_text(sample_esol, encoding="iso-8859-1")
 
     defaults = extract_cover_sheet_defaults(esol_file)
     assert defaults["ik_rechnungssteller"] == "987654321"
+    # Payer from FKT, not the data receiving office addressed in UNB
     assert defaults["ik_kostentraeger"] == "108310400"
-    assert defaults["rechnungsnummer"] == "20260042"
-    assert defaults["erste_belegnummer"] == "101"
-    assert defaults["letzte_belegnummer"] == "102"
+    assert defaults["ik_krankenkasse"] == "108310411"
+    assert defaults["rechnungsnummer"] == "42"
+    assert defaults["rechnungsdatum"] == "27.08.2026"
+    assert defaults["name_rechnungssteller"] == "Praxis Dr. Test + Kollegen"
+    assert defaults["absender_email"] == "praxis@test.de"
+    assert defaults["erste_belegnummer"] == "00101"
+    assert defaults["letzte_belegnummer"] == "00102"
     assert defaults["anzahl_urbelege"] == "2"
 
 
@@ -122,3 +137,97 @@ def test_save_and_load_remembered_values(tmp_path):
         assert "rechnungsnummer" not in values
         # Other settings are preserved
         assert theme_manager.get_current_theme() == "light"
+
+
+def test_practice_details_are_stored_per_invoicing_ik(tmp_path):
+    practice_a = {
+        "ik_rechnungssteller": "480000001",
+        "absender_name": "Praxis A für Ergotherapie und Neurofeedback",
+        "absender_strasse": "A-Straße 1",
+        "absender_plz_ort": "11111 A-Stadt",
+        "absender_telefon": "0111 1",
+        "absender_email": "a@test.de",
+        "absender_fensterzeile": "Praxis A, A-Straße 1, 11111 A-Stadt",
+        "name_rechnungssteller": "Praxis A für Ergotherapie und Neurofeedback",
+    }
+    practice_b = {
+        "ik_rechnungssteller": "480000002",
+        "absender_name": "Praxis B",
+        "absender_strasse": "B-Weg 2",
+        "name_rechnungssteller": "Praxis B",
+    }
+    with patch.object(theme_manager, "CONFIG_FILE", tmp_path / "test_config.json"):
+        save_remembered_values(practice_a)
+        save_remembered_values(practice_b)
+        values = load_remembered_values()
+
+    stored_a = values_for_practice(values, "480000001")
+    assert stored_a == {k: v for k, v in practice_a.items() if k != "ik_rechnungssteller"}
+    assert practice_defaults(values, "480000001") == stored_a
+    assert practice_defaults(values, "480000002")["absender_strasse"] == "B-Weg 2"
+    assert values_for_practice(values, "480000003") == {}
+
+    # Unknown practice: only the ESOL values, never the address of the practice used last
+    esol = {"name_rechnungssteller": "Praxis C", "absender_email": "c@test.de"}
+    assert practice_defaults(values, "480000003", esol) == {
+        "absender_name": "Praxis C",
+        "name_rechnungssteller": "Praxis C",
+        "absender_email": "c@test.de",
+    }
+    # Without an IK (no ESOL file loaded) the last-used values are offered
+    assert practice_defaults(values, "")["absender_name"] == "Praxis B"
+
+
+def test_practice_defaults_keep_values_saved_before_per_ik_storage():
+    legacy = {
+        "absender_name": "Praxis für Ergotherapie und Neurofeedback",
+        "absender_strasse": "Musterstraße 2",
+        "name_rechnungssteller": "Praxis für Ergotherapie und Neurofeedback",
+    }
+    # NAM holds the practice name cut to 30 characters
+    esol = {"name_rechnungssteller": "Praxis für Ergotherapie und N"}
+    assert practice_defaults(legacy, "480000001", esol)["absender_strasse"] == "Musterstraße 2"
+    other = {"name_rechnungssteller": "Logopädie Beispiel"}
+    assert "absender_strasse" not in practice_defaults(legacy, "480000009", other)
+
+
+def test_payer_defaults_suggest_paper_receiving_office(monkeypatch):
+    directory = {
+        "104212505": {"name": "AOK Rheinland/Hamburg"},
+        "104212538": {
+            "name": "AOK Rheinland/Hamburg",
+            "strasse": "Wanheimer Str. 72",
+            "plz": "40468",
+            "ort": "Düsseldorf",
+        },
+        "104080005": {"name": "BARMER", "strasse": "Lichtscheider Str. 89", "ort": "Wuppertal"},
+    }
+    offices = {"104212505": {"ik": "104212538"}}
+    monkeypatch.setattr(cover_sheet_dialog, "payer_info", lambda ik: directory.get(ik, {}))
+    monkeypatch.setattr(
+        cover_sheet_dialog,
+        "receiving_office",
+        lambda ik, art: offices.get(ik, {}) if art == "papier" else {},
+    )
+
+    assert payer_defaults({}, "104212505") == {
+        "name_krankenkasse": "AOK Rheinland/Hamburg",
+        "empfaenger_zeile1": "AOK Rheinland/Hamburg",
+        "empfaenger_zeile2": "Wanheimer Str. 72",
+        "empfaenger_zeile3": "40468 Düsseldorf",
+    }
+    # No paper receiving office listed: name only, the address is not guessed
+    assert payer_defaults({}, "104080005") == {"name_krankenkasse": "BARMER"}
+
+    # An address the user saved for the payer wins over the directory
+    remembered = {
+        "kostentraeger": {
+            "104212505": {"name_krankenkasse": "AOK RH", "empfaenger_zeile1": "Scanzentrum"}
+        }
+    }
+    assert payer_defaults(remembered, "104212505") == {
+        "name_krankenkasse": "AOK RH",
+        "empfaenger_zeile1": "Scanzentrum",
+        "empfaenger_zeile2": "",
+        "empfaenger_zeile3": "",
+    }
