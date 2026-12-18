@@ -2,6 +2,18 @@
 
 All notable changes to `py-esol` are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- Cover sheet dialog: practice details (full name, street, postal code & city, phone, e-mail, window line) are stored per invoicing party IK in `~/.pyesol_config.json` when a PDF is created and filled in automatically the next time a file of that practice is loaded. A hint below the sender fields shows whether saved details were used.
+- Cover sheet dialog: insurer name and, if listed in `data/kostentraeger.json`, the address of the payer's paper receiving office are suggested when no recipient has been saved for the payer yet.
+
+### Fixed
+
+- Cover sheet dialog: payer IK now comes from `FKT` instead of the `UNB` recipient (the data receiving office); invoice number and date are read from `REC`, practice name and e-mail from `NAM`.
+- Cover sheet dialog: sender and recipient of the previously created sheet are no longer pre-filled for a different practice or payer.
+
 ## [1.4.0] - 2026-12-14 (Position Duplication & Language-Switch Fix)
 
 ### Added

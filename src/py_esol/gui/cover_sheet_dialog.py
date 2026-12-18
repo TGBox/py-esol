@@ -12,6 +12,7 @@ from tkinter import filedialog, messagebox, ttk
 from typing import Any
 
 from py_esol import theme as theme_manager
+from py_esol.core.code_lists import payer_info, receiving_office
 from py_esol.core.correction import format_date_german, parse_segment_fields, read_esol_file_text
 from py_esol.core.cover_sheet import generate_cover_sheet_pdf
 from py_esol.i18n import tr
@@ -41,6 +42,21 @@ FIELDS_PER_IK = (
     "empfaenger_zeile2",
     "empfaenger_zeile3",
 )
+RECIPIENT_FIELDS = FIELDS_PER_IK[1:]
+
+# Practice details the ESOL file does not (fully) contain. They are stored per
+# invoicing party IK so they only have to be looked up once per practice.
+FIELDS_PER_PRACTICE = (
+    "absender_name",
+    "absender_strasse",
+    "absender_plz_ort",
+    "absender_telefon",
+    "absender_email",
+    "absender_fensterzeile",
+    "name_rechnungssteller",
+)
+
+_TOKENIZER = SegmentTokenizer()
 
 
 def build_window_line(*split: str) -> str:
@@ -54,42 +70,140 @@ def load_remembered_values() -> dict[str, Any]:
     return stored if isinstance(stored, dict) else {}
 
 
+def _store_per_ik(
+    values: dict[str, Any], group: str, ik: str, fields: tuple[str, ...], data: dict[str, str]
+) -> None:
+    """Store *fields* of *data* under ``values[group][ik]`` unless IK or all fields are empty."""
+    entry = {key: data.get(key, "").strip() for key in fields}
+    if not ik or not any(entry.values()):
+        return
+    per_ik = values.get(group)
+    if not isinstance(per_ik, dict):
+        per_ik = {}
+    per_ik[ik] = entry
+    values[group] = per_ik
+
+
+def _stored_per_ik(
+    remembered: dict[str, Any], group: str, ik: str, fields: tuple[str, ...]
+) -> dict[str, str]:
+    """Return the entry stored under ``remembered[group][ik]`` (or {} if none)."""
+    per_ik = remembered.get(group, {})
+    if not isinstance(per_ik, dict):
+        return {}
+    entry = per_ik.get(ik.strip(), {})
+    if not isinstance(entry, dict) or not entry:
+        return {}
+    return {key: str(entry.get(key, "")) for key in fields}
+
+
 def save_remembered_values(data: dict[str, str]) -> None:
-    """Persist constant fields as well as insurer name and recipient per payer IK."""
+    """Persist last-used fields, practice details per invoicing IK and recipient per payer IK."""
     values = load_remembered_values()
     for key in REMEMBERED_FIELDS:
         values[key] = data.get(key, "")
 
-    ik = data.get("ik_kostentraeger", "").strip()
-    per_ik = {key: data.get(key, "").strip() for key in FIELDS_PER_IK}
-    if ik and any(per_ik.values()):
-        payer_info = values.get("kostentraeger")
-        if not isinstance(payer_info, dict):
-            payer_info = {}
-        payer_info[ik] = per_ik
-        values["kostentraeger"] = payer_info
+    _store_per_ik(
+        values, "kostentraeger", data.get("ik_kostentraeger", "").strip(), FIELDS_PER_IK, data
+    )
+    _store_per_ik(
+        values, "praxen", data.get("ik_rechnungssteller", "").strip(), FIELDS_PER_PRACTICE, data
+    )
 
     theme_manager.save_config({CONFIG_KEY: values})
 
 
 def values_for_ik(remembered: dict[str, Any], ik: str) -> dict[str, str]:
     """Return stored insurer name and recipient lines for this IK (or {} if none)."""
-    payer_info = remembered.get("kostentraeger", {})
-    if not isinstance(payer_info, dict):
-        return {}
-    entry = payer_info.get(ik.strip(), {})
-    if not isinstance(entry, dict) or not entry:
-        return {}
-    return {key: str(entry.get(key, "")) for key in FIELDS_PER_IK}
+    return _stored_per_ik(remembered, "kostentraeger", ik, FIELDS_PER_IK)
+
+
+def values_for_practice(remembered: dict[str, Any], ik: str) -> dict[str, str]:
+    """Return the stored practice details for this invoicing party IK (or {} if none)."""
+    return _stored_per_ik(remembered, "praxen", ik, FIELDS_PER_PRACTICE)
+
+
+def practice_defaults(
+    remembered: dict[str, Any], ik: str, esol: dict[str, str] | None = None
+) -> dict[str, str]:
+    """Return the sender fields to prefill for the invoicing party *ik*.
+
+    Stored details for the IK win. Without an IK the last-used values are
+    returned. For a practice that is not stored yet only the values from the
+    ESOL file (*esol*: name cut to 30 characters, e-mail) are returned, so the
+    address of the previously used practice never ends up on the sheet.
+    """
+    stored = values_for_practice(remembered, ik)
+    if stored:
+        return stored
+
+    last_used = {key: str(remembered.get(key, "")) for key in FIELDS_PER_PRACTICE}
+    if not ik.strip():
+        return last_used
+
+    esol = esol or {}
+    esol_name = esol.get("name_rechnungssteller", "")
+    # Values saved before practices were stored per IK: keep them if they
+    # evidently belong to this practice (NAM holds the cut-off practice name).
+    if esol_name and last_used["name_rechnungssteller"].startswith(esol_name):
+        return last_used
+    return {
+        "absender_name": esol_name,
+        "name_rechnungssteller": esol_name,
+        "absender_email": esol.get("absender_email", ""),
+    }
+
+
+def payer_defaults(remembered: dict[str, Any], ik: str, insurer_ik: str = "") -> dict[str, str]:
+    """Return insurer name and recipient lines to prefill for the payer *ik*.
+
+    Values the user stored for the IK win. Otherwise the name comes from the
+    payer directory (*insurer_ik* if given) and the recipient is the paper
+    receiving office listed there for the payer, if any.
+    """
+    stored = values_for_ik(remembered, ik)
+    result = {
+        "name_krankenkasse": stored.get("name_krankenkasse")
+        or payer_info(insurer_ik or ik).get("name", "")
+    }
+    if any(stored.get(key) for key in RECIPIENT_FIELDS):
+        result.update({key: stored[key] for key in RECIPIENT_FIELDS})
+        return result
+
+    office_ik = receiving_office(ik, "papier").get("ik") or receiving_office(
+        insurer_ik, "papier"
+    ).get("ik")
+    office = payer_info(office_ik) if office_ik else {}
+    if office.get("strasse") and office.get("ort"):
+        result["empfaenger_zeile1"] = str(office.get("name", ""))
+        result["empfaenger_zeile2"] = str(office["strasse"])
+        result["empfaenger_zeile3"] = f"{office.get('plz', '')} {office['ort']}".strip()
+    return result
+
+
+def _field_text(fields: list[Any], index: int) -> str:
+    """Return field *index* (first component of a composite) without EDIFACT escapes."""
+    if index >= len(fields):
+        return ""
+    value = fields[index]
+    if isinstance(value, list):
+        value = value[0] if value else ""
+    return _TOKENIZER.unescape(str(value)).strip()
 
 
 def extract_cover_sheet_defaults(file_path: Path) -> dict[str, str]:
-    """Extract default billing values from an ESOL file for the cover sheet form."""
+    """Extract default billing values from an ESOL file for the cover sheet form.
+
+    Besides the form fields the result holds ``ik_krankenkasse`` (for the
+    insurer name lookup) and ``absender_email`` (from NAM).
+    """
     defaults = {
         "ik_kostentraeger": "",
+        "ik_krankenkasse": "",
         "name_krankenkasse": "",
         "ik_rechnungssteller": "",
         "name_rechnungssteller": "",
+        "absender_email": "",
         "rechnungsnummer": "",
         "rechnungsdatum": datetime.date.today().strftime("%d.%m.%Y"),
         "erste_belegnummer": "",
@@ -102,44 +216,50 @@ def extract_cover_sheet_defaults(file_path: Path) -> dict[str, str]:
 
     try:
         content = read_esol_file_text(file_path)
-        tokenizer = SegmentTokenizer()
-        segments = tokenizer.tokenize_segments(content)
+        segments = _TOKENIZER.tokenize_segments(content)
 
         record_numbers = []
+        seen: set[str] = set()
 
         for seg_str in segments:
             tag, fields = parse_segment_fields(seg_str)
+            first = tag not in seen
+            seen.add(tag)
 
             if tag == "UNB":
-                # UNB+UNOA:2+SenderIK:Qual+ReceiverIK:Qual+Date:Time+Ref'
-                if len(fields) > 1:
-                    sender_field = fields[1]
-                    if isinstance(sender_field, list) and len(sender_field) > 0:
-                        defaults["ik_rechnungssteller"] = sender_field[0]
-                    elif isinstance(sender_field, str):
-                        defaults["ik_rechnungssteller"] = sender_field.split(":")[0]
+                # UNB+UNOC:3+sender IK+receiver IK+...; the receiver is the data
+                # receiving office, so both are only a fallback for a missing FKT.
+                defaults["ik_rechnungssteller"] = _field_text(fields, 1)
+                defaults["ik_kostentraeger"] = _field_text(fields, 2)
 
-                if len(fields) > 2:
-                    rec_field = fields[2]
-                    if isinstance(rec_field, list) and len(rec_field) > 0:
-                        defaults["ik_kostentraeger"] = rec_field[0]
-                    elif isinstance(rec_field, str):
-                        defaults["ik_kostentraeger"] = rec_field.split(":")[0]
+            elif tag == "FKT" and first:
+                # SLGA: FKT+01++service provider IK+payer IK+insurer IK+invoicing party IK
+                payer_ik = _field_text(fields, 3)
+                if payer_ik:
+                    defaults["ik_kostentraeger"] = payer_ik
+                defaults["ik_krankenkasse"] = _field_text(fields, 4) or payer_ik
+                invoicing_ik = _field_text(fields, 5) or _field_text(fields, 2)
+                if invoicing_ik:
+                    defaults["ik_rechnungssteller"] = invoicing_ik
 
-            elif tag in ["FKT", "SLD"]:
-                if len(fields) > 1 and fields[1]:
-                    defaults["rechnungsnummer"] = str(fields[1])
+            elif tag == "REC" and first:
+                # REC+invoice number:single invoice number+invoice date+invoice kind
+                defaults["rechnungsnummer"] = _field_text(fields, 0)
+                invoice_date = _field_text(fields, 1)
+                if len(invoice_date) == 8 and invoice_date.isdigit():
+                    defaults["rechnungsdatum"] = format_date_german(invoice_date)
 
-                # Search for date in FKT/SLD if present
-                for f in fields:
-                    if isinstance(f, str) and len(f) == 8 and f.isdigit():
-                        defaults["rechnungsdatum"] = format_date_german(f)
+            elif tag == "NAM" and first:
+                # NAM+name 1+name 2+name 3+e-mail (each name line is cut to 30 characters)
+                defaults["name_rechnungssteller"] = " ".join(
+                    part for part in (_field_text(fields, i) for i in range(3)) if part
+                )
+                defaults["absender_email"] = _field_text(fields, 3)
 
             elif tag == "INV":
-                if len(fields) > 3 and fields[3]:
-                    record_numbers.append(str(fields[3]))
-                elif len(fields) > 0 and fields[0]:
-                    record_numbers.append(str(fields[0]))
+                record_number = _field_text(fields, 3) or _field_text(fields, 0)
+                if record_number:
+                    record_numbers.append(record_number)
 
         if record_numbers:
             defaults["erste_belegnummer"] = record_numbers[0]
@@ -209,6 +329,9 @@ class CoverSheetDialog(tk.Toplevel):
         ttk.Label(sec_sender, text=tr("E-mail:")).grid(row=2, column=0, sticky="w", pady=2)
         self.ent_abs_email = ttk.Entry(sec_sender)
         self.ent_abs_email.grid(row=2, column=1, columnspan=3, sticky="ew", padx=4, pady=2)
+
+        self.lbl_practice_hint = ttk.Label(sec_sender, text="", wraplength=680)
+        self.lbl_practice_hint.grid(row=3, column=0, columnspan=4, sticky="w", pady=(4, 0))
 
         # --- Section 2: Envelope window sender line (short address) ---
         sec_window = ttk.LabelFrame(
@@ -298,60 +421,96 @@ class CoverSheetDialog(tk.Toplevel):
 
         remembered = load_remembered_values()
 
-        # ESOL file values take precedence; empty fields fall back to the
-        # most recently used values.
-        if not defaults.get("name_rechnungssteller"):
-            defaults["name_rechnungssteller"] = remembered.get("name_rechnungssteller", "")
-
         for key, entry in self.entries_data.items():
-            val = defaults.get(key, "")
-            entry.delete(0, tk.END)
-            entry.insert(0, val)
+            self._set_entry(entry, defaults.get(key, ""))
 
         self.recipient_fields = {
             "empfaenger_zeile1": self.ent_recv_1,
             "empfaenger_zeile2": self.ent_recv_2,
             "empfaenger_zeile3": self.ent_recv_3,
         }
-        fixed_fields = {
+        self.practice_fields = {
             "absender_name": self.ent_abs_name,
             "absender_strasse": self.ent_abs_street,
             "absender_plz_ort": self.ent_abs_plz_ort,
             "absender_telefon": self.ent_abs_phone,
             "absender_email": self.ent_abs_email,
             "absender_fensterzeile": self.ent_window_line,
-            **self.recipient_fields,
+            "name_rechnungssteller": self.entries_data["name_rechnungssteller"],
         }
-        for key, entry in fixed_fields.items():
-            entry.delete(0, tk.END)
-            entry.insert(0, str(remembered.get(key, "")))
 
-        # If values are already stored for this payer IK, they override the last-used values.
+        # Sender: stored details of this practice, otherwise only what the ESOL file knows.
+        practice_ik = defaults.get("ik_rechnungssteller", "")
+        for key, value in practice_defaults(remembered, practice_ik, defaults).items():
+            self._set_entry(self.practice_fields[key], value)
+        self._last_practice_ik = practice_ik
+        self._update_practice_hint(remembered, practice_ik)
+        self.entries_data["ik_rechnungssteller"].bind(
+            "<FocusOut>", lambda _e: self._apply_values_for_practice()
+        )
+
+        # Recipient: without a payer IK fall back to the last-used address.
         self._last_ik = ""
-        self._apply_values_for_ik()
+        if defaults.get("ik_kostentraeger"):
+            self._apply_values_for_ik(defaults.get("ik_krankenkasse", ""))
+        else:
+            for key, entry in self.recipient_fields.items():
+                self._set_entry(entry, str(remembered.get(key, "")))
         self.entries_data["ik_kostentraeger"].bind(
             "<FocusOut>", lambda _e: self._apply_values_for_ik()
         )
 
-    def _apply_values_for_ik(self) -> None:
-        """Fill insurer name and recipient when values are stored for the (changed) IK."""
+    @staticmethod
+    def _set_entry(entry: ttk.Entry, value: str) -> None:
+        entry.delete(0, tk.END)
+        entry.insert(0, value)
+
+    def _update_practice_hint(self, remembered: dict[str, Any], ik: str) -> None:
+        """Tell the user whether the sender fields come from stored practice details."""
+        if not ik:
+            text = ""
+        elif values_for_practice(remembered, ik):
+            text = tr("Practice details for IK {ik} were filled in from your saved data.").format(
+                ik=ik
+            )
+        else:
+            text = tr(
+                "No practice details saved for IK {ik} yet. Complete the sender fields; "
+                "they are saved for this practice when the PDF is created."
+            ).format(ik=ik)
+        self.lbl_practice_hint.config(text=text)
+
+    def _apply_values_for_practice(self) -> None:
+        """Fill the sender fields when details are stored for the (changed) invoicing IK."""
+        ik = self.entries_data["ik_rechnungssteller"].get().strip()
+        if not ik or ik == self._last_practice_ik:
+            return
+        self._last_practice_ik = ik
+
+        remembered = load_remembered_values()
+        for key, value in values_for_practice(remembered, ik).items():
+            self._set_entry(self.practice_fields[key], value)
+        self._update_practice_hint(remembered, ik)
+
+    def _apply_values_for_ik(self, insurer_ik: str = "") -> None:
+        """Fill insurer name and recipient for the (changed) payer IK.
+
+        Uses the values stored for the IK, otherwise the payer directory. Fields
+        without a value keep what the user typed.
+        """
         ik = self.entries_data["ik_kostentraeger"].get().strip()
         if not ik or ik == self._last_ik:
             return
         self._last_ik = ik
 
-        values = values_for_ik(load_remembered_values(), ik)
-        if not values:
-            return
-
+        values = payer_defaults(load_remembered_values(), ik, insurer_ik)
         targets = {
             "name_krankenkasse": self.entries_data["name_krankenkasse"],
             **self.recipient_fields,
         }
         for key, entry in targets.items():
             if values.get(key):
-                entry.delete(0, tk.END)
-                entry.insert(0, values[key])
+                self._set_entry(entry, values[key])
 
     def _generate_window_line(self) -> None:
         """Build a formatted window sender line from the main sender fields."""
